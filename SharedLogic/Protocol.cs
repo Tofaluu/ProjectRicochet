@@ -380,6 +380,12 @@ namespace SharedLogic
         public bool RoundOver { get; set; }
     }
 
+    public static class AccountPasswordPolicy
+    {
+        public const int MinimumLength = 8;
+        public const int MaximumLength = 256;
+    }
+
     /// <summary>A signed-in account (<see cref="HubMethods.SignInWithGoogle"/>, <see cref="HubMethods.GetAccount"/>).</summary>
     public class AccountInfo
     {

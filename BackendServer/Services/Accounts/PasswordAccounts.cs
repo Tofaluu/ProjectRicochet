@@ -17,6 +17,7 @@ public partial class AccountService
     private static readonly string DummyHash = Hasher.HashPassword("", Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
 
     private readonly IAccountMail? _mail;
+    private readonly IPasswordBreachCheck _passwordBreachCheck;
     private readonly Dictionary<(string Mode, string Email, string Guest), PasswordCode> _codes = new();
     private readonly Dictionary<(string Action, string Key), AttemptWindow> _attempts = new();
     private readonly byte[] _codeKey = RandomNumberGenerator.GetBytes(32);
@@ -82,17 +83,21 @@ public partial class AccountService
         string normalized = address.ToUpperInvariant();
         if (mode is not ("sign-in" or "create" or "reset" or "link"))
             throw new HubException("Choose an account action.");
-        if (password == null || password.Length > 256 || password.Length == 0 || (mode != "sign-in" && password.Length < 15))
-            throw new HubException(mode == "sign-in" ? BadLogin : "Use a password between 15 and 256 characters.");
+        if (password == null || password.Length > AccountPasswordPolicy.MaximumLength || password.Length == 0 ||
+            (mode != "sign-in" && password.Length < AccountPasswordPolicy.MinimumLength))
+            throw new HubException(mode == "sign-in" ? BadLogin :
+                $"Use a password between {AccountPasswordPolicy.MinimumLength} and {AccountPasswordPolicy.MaximumLength} characters.");
 
+        var key = (mode, normalized, guestId);
+        PasswordCode challenge;
         await _gate.WaitAsync();
         try
         {
             DateTime now = _time.GetUtcNow().UtcDateTime;
             Limit(mode == "sign-in" ? "sign-in" : "code", ip, normalized, now, perIp: 30, perEmail: 10, global: 120);
-            AccountLoginRecord? login = await _accounts.FindPasswordAsync(normalized);
             if (mode == "sign-in")
             {
+                AccountLoginRecord? login = await _accounts.FindPasswordAsync(normalized);
                 var result = Hasher.VerifyHashedPassword(normalized, login?.PasswordHash ?? DummyHash, password);
                 if (login?.PasswordHash == null || result == PasswordVerificationResult.Failed)
                     throw new HubException(BadLogin);
@@ -103,13 +108,31 @@ public partial class AccountService
                 return await FinishSignInAsync(guestId, Password, new ExternalIdentity(normalized, address), name, rename, account, now);
             }
 
-            var key = (mode, normalized, guestId);
-            if (!_codes.TryGetValue(key, out var challenge) || challenge.Expires <= now || challenge.Tries >= 5)
+            if (!_codes.TryGetValue(key, out var activeCode) || activeCode.Expires <= now || activeCode.Tries >= 5)
                 throw new HubException(BadCode);
-            challenge.Tries++;
+            challenge = activeCode;
             if (code?.Length != 8 || !CryptographicOperations.FixedTimeEquals(challenge.Hash, HashCode(code)))
+            {
+                challenge.Tries++;
                 throw new HubException(BadCode);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
 
+        await CheckNewPasswordAsync(password);
+
+        await _gate.WaitAsync();
+        try
+        {
+            // A resend or another successful request may have replaced the code during the lookup.
+            DateTime now = _time.GetUtcNow().UtcDateTime;
+            if (!_codes.TryGetValue(key, out var activeCode) || !ReferenceEquals(activeCode, challenge) ||
+                challenge.Expires <= now || challenge.Tries >= 5)
+                throw new HubException(BadCode);
+            AccountLoginRecord? login = await _accounts.FindPasswordAsync(normalized);
             if (mode == "reset")
             {
                 if (challenge.CurrentPasswordHash == null || login?.PasswordHash != challenge.CurrentPasswordHash ||
@@ -140,6 +163,21 @@ public partial class AccountService
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private async Task CheckNewPasswordAsync(string password)
+    {
+        try
+        {
+            if (await _passwordBreachCheck.IsBreachedAsync(password))
+                throw new HubException("This password appeared in a data breach. Choose a different password.");
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            // Avoid logging the request path, which contains a password hash prefix.
+            _log.LogWarning("Password breach check unavailable.");
+            throw new HubException("We couldn't check that password right now. Try again in a moment.");
         }
     }
 

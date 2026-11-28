@@ -27,13 +27,36 @@ public class AccountTests
 
     private sealed record Setup(AccountService Accounts, DailyService Daily, IDailyStore Store, IUsageStore Usage, FakeTimeProvider Time);
 
-    private static Setup Create(IDailyStore store, IUsageStore usage, IAccountStore accounts, IAccountMail? mail = null)
+    private static Setup Create(IDailyStore store, IUsageStore usage, IAccountStore accounts, IAccountMail? mail = null,
+        IPasswordBreachCheck? breachCheck = null)
     {
         var time = new FakeTimeProvider(LaunchNoon);
         var daily = new DailyService(store, Options.Create(new DailyOptions { LaunchDate = Launch, Seed = 7, MinMoves = 4, MaxMoves = 5 }),
             time, NullLogger<DailyService>.Instance);
-        var service = new AccountService(accounts, store, usage, new FakeGoogle(), time, NullLogger<AccountService>.Instance, mail);
+        var service = new AccountService(accounts, store, usage, new FakeGoogle(), time, NullLogger<AccountService>.Instance,
+            breachCheck ?? new FakeBreachCheck(), mail);
         return new Setup(service, daily, store, usage, time);
+    }
+
+    private sealed class FakeBreachCheck : IPasswordBreachCheck
+    {
+        public const string Breached = "password";
+
+        public Task<bool> IsBreachedAsync(string password) => password == "unavailable"
+            ? Task.FromException<bool>(new HttpRequestException())
+            : Task.FromResult(password == Breached);
+    }
+
+    private sealed class PendingBreachCheck : IPasswordBreachCheck
+    {
+        public TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<bool> Finish { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<bool> IsBreachedAsync(string password)
+        {
+            Started.SetResult(true);
+            return Finish.Task;
+        }
     }
 
     private sealed class FakeMail : IAccountMail
@@ -65,8 +88,8 @@ public class AccountTests
             : Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore(), mail);
         const string email = "puzzle@example.test";
         const string googleEmail = "google-player@example.test";
-        var firstPassword = Guid.NewGuid().ToString();
-        var secondPassword = Guid.NewGuid().ToString();
+        const string firstPassword = "blue jay";
+        const string secondPassword = "red fox!";
         const string ip = "192.0.2.20";
 
         Task Begin(string guest, string mode, string address, string? token = null) =>
@@ -78,7 +101,11 @@ public class AccountTests
         string createCode = Assert.Single(mail.Messages).Code;
         Assert.Null(await s.Accounts.GetAccountAsync(Laptop));
         await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "create", email, createCode, firstPassword));
-        await Assert.ThrowsAsync<HubException>(() => Finish(Laptop, "create", email, createCode, "short"));
+        var tooShort = await Assert.ThrowsAsync<HubException>(() => Finish(Laptop, "create", email, createCode, "s e v e"));
+        Assert.Contains("between 8 and", tooShort.Message);
+        await RejectBreached(Laptop, "create", email, createCode);
+        var unavailable = await Assert.ThrowsAsync<HubException>(() => Finish(Laptop, "create", email, createCode, "unavailable"));
+        Assert.Contains("Try again in a moment", unavailable.Message);
         var created = await Finish(Laptop, "create", email, createCode, firstPassword, "Sam");
         Assert.Equal(Laptop, created!.GuestId);
         Assert.True(created.HasPassword);
@@ -95,6 +122,7 @@ public class AccountTests
         Assert.Single(mail.Messages);
         await Begin(Phone, "reset", email);
         var resetCode = mail.Messages.Last().Code;
+        await RejectBreached(Phone, "reset", email, resetCode);
         Assert.Null(await Finish(Phone, "reset", email, resetCode, secondPassword));
         await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "reset", email, resetCode, firstPassword));
         await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "sign-in", email, null, firstPassword));
@@ -103,13 +131,21 @@ public class AccountTests
         await s.Accounts.SignInWithGoogleAsync(Tablet, "google:sam");
         await Assert.ThrowsAsync<HubException>(() => Begin(Tablet, "link", googleEmail, "google:alex"));
         await Begin(Tablet, "link", googleEmail, "google:sam");
-        var linked = await Finish(Tablet, "link", googleEmail, mail.Messages.Last().Code, firstPassword);
+        var linkCode = mail.Messages.Last().Code;
+        await RejectBreached(Tablet, "link", googleEmail, linkCode);
+        var linked = await Finish(Tablet, "link", googleEmail, linkCode, firstPassword);
         Assert.True(linked!.HasPassword);
         Assert.Equal(Tablet, (await Finish(Phone, "sign-in", googleEmail, null, firstPassword))!.GuestId);
         Assert.Equal(Tablet, (await s.Accounts.SignInWithGoogleAsync(Phone, "google:sam")).GuestId);
 
         await s.Accounts.DeleteAccountAsync(Tablet);
         await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "sign-in", googleEmail, null, firstPassword));
+
+        async Task RejectBreached(string guest, string mode, string address, string code)
+        {
+            var rejected = await Assert.ThrowsAsync<HubException>(() => Finish(guest, mode, address, code, FakeBreachCheck.Breached));
+            Assert.Contains("appeared in a data breach", rejected.Message);
+        }
     }
 
     [Fact]
@@ -137,6 +173,32 @@ public class AccountTests
         await Begin();
         await Assert.ThrowsAsync<HubException>(Begin);
         Assert.Equal(4, mail.Messages.Count);
+    }
+
+    [Fact]
+    public async Task ResendReplacesCodeWhilePasswordCheckIsPending()
+    {
+        var mail = new FakeMail();
+        var check = new PendingBreachCheck();
+        var s = Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore(), mail, check);
+        const string email = "puzzle@example.test";
+        const string ip = "192.0.2.20";
+        Task Begin() => s.Accounts.BeginPasswordAsync(Laptop, "create", email, null, ip);
+
+        await Begin();
+        var pending = s.Accounts.FinishPasswordAsync(Laptop, "create", email, mail.Messages.Single().Code,
+            Guid.NewGuid().ToString(), "Sam", false, ip);
+        await check.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            await Begin().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            check.Finish.SetResult(false);
+        }
+        await Assert.ThrowsAsync<HubException>(() => pending);
+        Assert.Null(await s.Accounts.GetAccountAsync(Laptop));
     }
 
     private static byte[] Shortest(DailyPuzzleInfo info) => MoveCodec.Encode(Solver.Solve(BoardCodec.Decode(info.Board)).Moves);

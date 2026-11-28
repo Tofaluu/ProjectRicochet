@@ -64,7 +64,7 @@ namespace BackendServer.Services
         private readonly SemaphoreSlim _gate = new(1, 1); // one sign-in at a time: no duplicate accounts from a double tap
 
         public AccountService(IAccountStore accounts, IDailyStore daily, IUsageStore usage, IGoogleTokenValidator google,
-            TimeProvider time, ILogger<AccountService> log, IAccountMail? mail = null)
+            TimeProvider time, ILogger<AccountService> log, IPasswordBreachCheck passwordBreachCheck, IAccountMail? mail = null)
         {
             _accounts = accounts;
             _daily = daily;
@@ -73,6 +73,7 @@ namespace BackendServer.Services
             _time = time;
             _log = log;
             _mail = mail;
+            _passwordBreachCheck = passwordBreachCheck;
         }
 
         /// <param name="name">The device's name (see <see cref="SignInAsync"/> for which name the account keeps).</param>

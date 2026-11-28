@@ -59,7 +59,7 @@ window.ricochetPassword = (() => {
       ? addField(view.signIn ? 'Password' : 'New password', 'password', 'password',
         view.signIn ? 'current-password' : 'new-password', 256)
       : null;
-    if (password && !view.signIn) password.minLength = 15;
+    if (password && !view.signIn) password.minLength = view.minimumPasswordLength ?? 15;
 
     status = element('p', 'rc-password-status');
     status.setAttribute('role', 'status');

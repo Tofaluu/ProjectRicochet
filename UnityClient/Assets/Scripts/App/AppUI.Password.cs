@@ -1,6 +1,7 @@
 using System;
 using Newtonsoft.Json;
 using Ricochet.Client.Network;
+using SharedLogic;
 using UnityEngine;
 using UnityEngine.UIElements;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -175,7 +176,7 @@ namespace Ricochet.Client.App
             };
             string note = _passwordCodeSent
                 ? (_passwordMode == "reset" ? "If that email has a password account, we'll send a code." : "Check your inbox for a code.")
-                    + " Use at least 15 characters for your password."
+                    + $" Use at least {AccountPasswordPolicy.MinimumLength} characters for your password."
                 : "";
             string submit = !showPassword ? "Send code" : (_passwordMode == "reset" ? "Save password" : title);
             if (signIn)
@@ -186,6 +187,7 @@ namespace Ricochet.Client.App
             {
                 mode = _passwordMode, title, note, submit, back, email = _passwordAddress,
                 status = _passwordFeedback, busy = _passwordBusy, code = _passwordCodeSent, signIn, showPassword,
+                minimumPasswordLength = AccountPasswordPolicy.MinimumLength,
             }), OnWebPasswordAction);
 #else
             _profileDetails.style.display = DisplayStyle.None;

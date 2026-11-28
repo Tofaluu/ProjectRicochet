@@ -33,6 +33,14 @@ builder.Services.AddSingleton<UsageService>();
 builder.Services.AddSingleton<DailyService>();
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddHttpClient(nameof(AccountMail), client => client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient(nameof(PasswordBreachCheck), client =>
+{
+    client.BaseAddress = new Uri("https://api.pwnedpasswords.com/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+    client.MaxResponseContentBufferSize = 128 * 1024;
+}).RemoveAllLoggers();
+builder.Services.AddSingleton<IPasswordBreachCheck>(services =>
+    new PasswordBreachCheck(services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PasswordBreachCheck))));
 builder.Services.AddSingleton<AccountMail>();
 builder.Services.AddSingleton<IAccountMail>(services => services.GetRequiredService<AccountMail>());
 builder.Services.AddHostedService(services => services.GetRequiredService<AccountMail>());
