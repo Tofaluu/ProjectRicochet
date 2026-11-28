@@ -209,7 +209,8 @@ namespace Ricochet.Client.App
             }
             _tutorialSkip = Click("tutorial-skip", () => EndTutorial(finished: false));
             _tutorialDone = Click("tutorial-done", () => EndTutorial(finished: true));
-            Click("practice-tutorial", () => StartTutorial(automatic: false));
+            Click("practice-tutorial", StartTutorial);
+            Click("home-tutorial", StartTutorial);
             _overlayCaption = _root.Q<Label>("overlay-caption");
             _overlayNumber = _root.Q<Label>("overlay-number");
             _overlayHint = _root.Q<Label>("overlay-hint");
@@ -837,6 +838,8 @@ namespace Ricochet.Client.App
         {
             if (_root == null)
                 return;
+            PrepareTutorial();
+            _app.EnableInClassList("app--tutorial", _tutorial.IsActive);
             ApplyLayout();
             // The palette's ground behind the board (the board view sets its own when it builds a board).
             if (Scratchpad.Camera != null)
@@ -1906,8 +1909,8 @@ namespace Ricochet.Client.App
             bool practice = Session.IsPractice;
             bool replay = Session.CanControlReplay;
             _undo.style.display = !replay ? DisplayStyle.Flex : DisplayStyle.None;
-            _newBoard.style.display = practice ? DisplayStyle.Flex : DisplayStyle.None;
-            _shortest.style.display = practice && !replay ? DisplayStyle.Flex : DisplayStyle.None;
+            _newBoard.style.display = practice && !_tutorial.IsActive ? DisplayStyle.Flex : DisplayStyle.None;
+            _shortest.style.display = practice && !replay && !_tutorial.IsActive ? DisplayStyle.Flex : DisplayStyle.None;
             _undo.SetEnabled(Scratchpad.CanPerform(ControlAction.Undo));
             _reset.SetEnabled(Scratchpad.CanPerform(ControlAction.Reset));
             _newBoard.SetEnabled(Scratchpad.CanPerform(ControlAction.NewBoard));
@@ -1977,13 +1980,11 @@ namespace Ricochet.Client.App
             _boardTip.style.top = board.yMax - 64f;
         }
 
-        // ---- The first-time tutorial (TutorialState): a hand-made board with a prompt card over its bottom ----
+        // ---- The full-board tutorial (TutorialState) ----
 
-        // automatic = a new player's first visit: on a computer it runs on Home's own board (no jump to the Practice tab,
-        // which looked like a flicker); phones hide the board on Home, and the Practice button's tutorial stays on Practice.
-        private void StartTutorial(bool automatic)
+        private void StartTutorial()
         {
-            if (_game.Match.InLobby)
+            if (_game.Match.InLobby || _tutorial.IsActive)
                 return;
             PlayerPrefs.SetInt(TutorialDoneKey, 1);
             PlayerPrefs.SetInt(TipSeenKey, 1); // the card says how to move
@@ -1992,9 +1993,7 @@ namespace Ricochet.Client.App
             _tutorialShown = null;
             UsageTracker.Track("tutorial_start");
             Scratchpad.ShowTutorial(_tutorial.Round, TutorialState.BestMoves);
-            if (!automatic || Compact)
-                _chosen = Screen.Practice;
-            _sheetTarget = 0f; // phones: the panel slides down to show the board (pressed from Practice, it's up)
+            _chosen = Screen.Home;
         }
 
         // Skip or Start playing: Home (the daily puzzle and Play with friends come next), a normal practice board behind it.
@@ -2005,9 +2004,10 @@ namespace Ricochet.Client.App
             _tutorialCard.RemoveFromClassList("is-visible");
             Scratchpad.PlayOffline();
             _chosen = Screen.Home;
+            _scrolledFor = null;
         }
 
-        private void ShowTutorial()
+        private void PrepareTutorial()
         {
             if (!_tutorialChecked)
             {
@@ -2015,15 +2015,18 @@ namespace Ricochet.Client.App
                 // from a lobby link starts here.
                 _tutorialChecked = true;
                 if (_newPlayer && !_game.LaunchedIntoLobby && !_game.SkipTutorial)
-                    StartTutorial(automatic: true);
+                    StartTutorial();
             }
             if (_tutorial.IsActive && Session.Round != _tutorial.Round)
                 _tutorial.End(); // another board took over (the daily, a lobby): the tutorial is over
-            if (!_tutorial.IsActive)
-            {
-                _tutorialCard.RemoveFromClassList("is-visible");
+        }
+
+        private void ShowTutorial()
+        {
+            bool show = _tutorial.IsActive && !BoardHidden;
+            _tutorialCard.EnableInClassList("is-visible", show);
+            if (!show)
                 return;
-            }
 
             int moves = Session.Moves.Count;
             _tutorial.Update(Session.Robots, moves, Session.IsSolved);
@@ -2035,15 +2038,8 @@ namespace Ricochet.Client.App
                     Scratchpad.SelectRobot(robot);
             }
             bool solved = _tutorial.Step == TutorialStep.Solved;
-            // A solve shows its slide and burst before the card comes back.
-            bool show = !BoardHidden && !SheetCoversBoard && (!solved || Time.time - _tutorialStepAt > 1.2f);
-            _tutorialCard.EnableInClassList("is-visible", show);
-            if (!show)
+            if (solved && Time.time - _tutorialStepAt <= 1.2f)
                 return;
-            // Where it goes depends on its height (phones), unknown until it has been laid out once: invisible until then,
-            // so it never shows in a wrong spot for a frame.
-            float measured = _tutorialCard.layout.height;
-            _tutorialCard.style.visibility = !float.IsNaN(measured) && measured > 1f ? Visibility.Visible : Visibility.Hidden;
 
             bool touch = Touch || Compact;
             _tutorialBadge.text = (_tutorial.Progress + 1).ToString();
@@ -2057,32 +2053,6 @@ namespace Ricochet.Client.App
             }
             _tutorialSkip.style.display = solved ? DisplayStyle.None : DisplayStyle.Flex;
             _tutorialDone.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
-
-            // Over the bottom of the board (the lesson happens in its upper half); on a phone the board is too small for
-            // that, so under the Undo / Reset row, over the panel (not needed meanwhile).
-            Rect board = BoardOnPanel();
-            if (Compact)
-            {
-                // Under the controls if it fits above the tab bar and the bottom of what the browser shows (its toolbar
-                // can cover the page's bottom); else over the board's bottom rows, as on a computer (Undo / Reset stay free).
-                float bottom = _nav.worldBound.yMin;
-                if (Viewport.VisibleArea(out float topCss, out float heightCss))
-                    bottom = Mathf.Min(bottom, (topCss + heightCss) * Viewport.PixelRatio / PanelScale);
-                float height = float.IsNaN(_tutorialCard.layout.height) ? 0f : _tutorialCard.layout.height;
-                Rect controls = _boardControls.worldBound;
-                float top = controls.yMax + 10f + height <= bottom - 8f ? controls.yMax + 10f : controls.yMin - 8f - height;
-                _tutorialCard.style.left = board.x;
-                _tutorialCard.style.width = board.width;
-                _tutorialCard.style.top = top - _root.worldBound.y;
-                _tutorialCard.style.bottom = StyleKeyword.Auto;
-                return;
-            }
-            // Anchored by its bottom edge, so it's in place from the first frame (its height isn't known until laid out).
-            float inset = board.width * 0.06f;
-            _tutorialCard.style.left = board.x + inset;
-            _tutorialCard.style.width = board.width - 2f * inset;
-            _tutorialCard.style.top = StyleKeyword.Auto;
-            _tutorialCard.style.bottom = _root.layout.height - (board.yMax - inset);
         }
 
         // Whether the goal text fits on one line in the room beside the icon (the goal's width doesn't depend on its text).

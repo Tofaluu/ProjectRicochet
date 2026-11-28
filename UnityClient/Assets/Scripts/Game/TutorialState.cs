@@ -44,8 +44,7 @@ namespace Ricochet.Client.Game
 
         /// <summary>
         /// The board: green near the top left, its target below and to the right in a corner of walls, red below the wall
-        /// that stops it beside the cell above the target. The rest is decoration away from those paths; everything that
-        /// matters sits above the bottom rows, which the prompt card covers on a computer.
+        /// that stops it beside the cell above the target. The other targets and walls sit away from those paths.
         /// </summary>
         public static RoundSetup Board()
         {
