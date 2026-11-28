@@ -241,6 +241,7 @@ namespace Ricochet.Client.App
             _accountMessage = _root.Q<Label>("account-message");
             _accountActions = _root.Q("account-actions");
             _accountConfirm = _root.Q("account-confirm");
+            BindPasswordForm();
             _signIn = Click("account-sign-in", () =>
             {
                 ClosePopover(_profilePopover); // Google's dialog takes over
@@ -910,6 +911,8 @@ namespace Ricochet.Client.App
             popover.RemoveFromClassList("is-open");
             if (HasFocus(_profileNameField) && popover == _profilePopover)
                 _profileNameField.Blur();
+            if (popover == _profilePopover && _passwordPanel?.style.display == DisplayStyle.Flex && !_passwordBusy)
+                ClosePasswordForm();
         }
 
         private void ClosePopoversOnOutsideClick()
@@ -1830,7 +1833,7 @@ namespace Ricochet.Client.App
 
         private const string PrivacyUrl = "https://ricochet.thomasliu.dev/privacy.html";
 
-        // The profile popover's account part: a guest gets "Sign in with Google", a signed-in player sign out / delete.
+        // Guests can sign in. Signed-in players can manage their account.
         private void ShowAccount()
         {
             bool signedIn = _account.SignedIn, open = _profilePopover.ClassListContains("is-open");
@@ -1845,14 +1848,14 @@ namespace Ricochet.Client.App
             _accountTitle.text = signedIn ? "Signed in as" : "Playing as a guest";
             _accountEmail.text = signedIn ? _account.Email : "";
             _accountEmail.style.display = signedIn ? DisplayStyle.Flex : DisplayStyle.None;
-            _accountBody.text = signedIn
-                ? "Your streak and daily results are saved to your account and follow you to every device you sign in on."
-                : GoogleSignIn.Supported
-                    ? "Your streak and daily results are saved in this browser only. Sign in to keep them on every device."
-                    : "Your streak and daily results are saved on this device. Signing in works in the browser version for now.";
-            _signIn.style.display = signedIn ? DisplayStyle.None : DisplayStyle.Flex;
-            _signIn.text = _account.Busy ? "Signing in..." : "Sign in with Google";
-            _signIn.SetEnabled(GoogleSignIn.Supported && !_account.Busy);
+            _accountBody.text = signedIn ? "Your streak and daily results sync across devices."
+                : "Sign in to sync your streak and daily results across devices.";
+            _signIn.style.display = !signedIn && GoogleSignIn.Supported ? DisplayStyle.Flex : DisplayStyle.None;
+            _signIn.SetEnabled(!_account.Busy && !_passwordBusy);
+            _emailSignIn.style.display = signedIn ? DisplayStyle.None : DisplayStyle.Flex;
+            _emailSignIn.SetEnabled(!_account.Busy && !_passwordBusy);
+            _addPassword.style.display = _account.CanAddPassword && !_account.ConfirmingDelete ? DisplayStyle.Flex : DisplayStyle.None;
+            _addPassword.SetEnabled(!_account.Busy && !_passwordBusy);
             _signOut.style.display = signedIn ? DisplayStyle.Flex : DisplayStyle.None;
             _deleteAccount.style.display = signedIn ? DisplayStyle.Flex : DisplayStyle.None;
             _signOut.SetEnabled(!_account.Busy);
@@ -2160,6 +2163,8 @@ namespace Ricochet.Client.App
         // Typing in a text field: the board ignores the keys.
         private bool IsTyping()
         {
+            if (_passwordMode != null)
+                return true;
             Focusable focused = _root?.panel?.focusController?.focusedElement;
             return focused is TextField || (focused is VisualElement element && element.GetFirstAncestorOfType<TextField>() != null);
         }

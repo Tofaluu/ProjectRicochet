@@ -38,6 +38,9 @@ namespace BackendServer.Migrations
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text");
+
                     b.HasKey("Provider", "Subject");
 
                     b.HasIndex("AccountId");
@@ -247,10 +250,15 @@ namespace BackendServer.Migrations
             modelBuilder.Entity("BackendServer.Services.AccountLoginRecord", b =>
                 {
                     b.HasOne("BackendServer.Services.AccountRecord", null)
-                        .WithMany()
+                        .WithMany("Logins")
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BackendServer.Services.AccountRecord", b =>
+                {
+                    b.Navigation("Logins");
                 });
 #pragma warning restore 612, 618
         }

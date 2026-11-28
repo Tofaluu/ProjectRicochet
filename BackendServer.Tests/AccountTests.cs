@@ -27,13 +27,116 @@ public class AccountTests
 
     private sealed record Setup(AccountService Accounts, DailyService Daily, IDailyStore Store, IUsageStore Usage, FakeTimeProvider Time);
 
-    private static Setup Create(IDailyStore store, IUsageStore usage, IAccountStore accounts)
+    private static Setup Create(IDailyStore store, IUsageStore usage, IAccountStore accounts, IAccountMail? mail = null)
     {
         var time = new FakeTimeProvider(LaunchNoon);
         var daily = new DailyService(store, Options.Create(new DailyOptions { LaunchDate = Launch, Seed = 7, MinMoves = 4, MaxMoves = 5 }),
             time, NullLogger<DailyService>.Instance);
-        var service = new AccountService(accounts, store, usage, new FakeGoogle(), time, NullLogger<AccountService>.Instance);
+        var service = new AccountService(accounts, store, usage, new FakeGoogle(), time, NullLogger<AccountService>.Instance, mail);
         return new Setup(service, daily, store, usage, time);
+    }
+
+    private sealed class FakeMail : IAccountMail
+    {
+        public bool Enabled => true;
+        public List<(string Address, string Code)> Messages { get; } = new();
+
+        public bool TrySend(string address, string code, bool reset, DateTime expires)
+        {
+            Messages.Add((address, code));
+            return true;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PasswordAccounts_CreateLinkResetAndDelete(bool database)
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<DailyDbContext>().UseSqlite(connection).Options;
+        using (var db = new DailyDbContext(options))
+            db.Database.EnsureCreated();
+        var factory = new Factory(options);
+        var mail = new FakeMail();
+        Setup s = database
+            ? Create(new EfDailyStore(factory), new EfUsageStore(factory), new EfAccountStore(factory), mail)
+            : Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore(), mail);
+        const string email = "puzzle@example.test";
+        const string googleEmail = "google-player@example.test";
+        var firstPassword = Guid.NewGuid().ToString();
+        var secondPassword = Guid.NewGuid().ToString();
+        const string ip = "192.0.2.20";
+
+        Task Begin(string guest, string mode, string address, string? token = null) =>
+            s.Accounts.BeginPasswordAsync(guest, mode, address, token, ip);
+        Task<AccountInfo?> Finish(string guest, string mode, string address, string? code, string password, string name = "") =>
+            s.Accounts.FinishPasswordAsync(guest, mode, address, code, password, name, false, ip);
+
+        await Begin(Laptop, "create", email);
+        string createCode = Assert.Single(mail.Messages).Code;
+        Assert.Null(await s.Accounts.GetAccountAsync(Laptop));
+        await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "create", email, createCode, firstPassword));
+        await Assert.ThrowsAsync<HubException>(() => Finish(Laptop, "create", email, createCode, "short"));
+        var created = await Finish(Laptop, "create", email, createCode, firstPassword, "Sam");
+        Assert.Equal(Laptop, created!.GuestId);
+        Assert.True(created.HasPassword);
+        await Assert.ThrowsAsync<HubException>(() => Finish(Laptop, "create", email, createCode, firstPassword));
+
+        var puzzle = await s.Daily.GetDailyAsync(Phone, "Other");
+        await s.Daily.SubmitAsync(Phone, puzzle.Number, Shortest(puzzle));
+        var signedIn = await Finish(Phone, "sign-in", email.ToUpperInvariant(), null, firstPassword);
+        Assert.Equal(Laptop, signedIn!.GuestId);
+        Assert.Equal("Sam", signedIn.Name);
+        Assert.True(signedIn.Merged);
+
+        await Begin(Phone, "reset", "unknown@example.test");
+        Assert.Single(mail.Messages);
+        await Begin(Phone, "reset", email);
+        var resetCode = mail.Messages.Last().Code;
+        Assert.Null(await Finish(Phone, "reset", email, resetCode, secondPassword));
+        await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "reset", email, resetCode, firstPassword));
+        await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "sign-in", email, null, firstPassword));
+        Assert.Equal(Laptop, (await Finish(Phone, "sign-in", email, null, secondPassword))!.GuestId);
+
+        await s.Accounts.SignInWithGoogleAsync(Tablet, "google:sam");
+        await Assert.ThrowsAsync<HubException>(() => Begin(Tablet, "link", googleEmail, "google:alex"));
+        await Begin(Tablet, "link", googleEmail, "google:sam");
+        var linked = await Finish(Tablet, "link", googleEmail, mail.Messages.Last().Code, firstPassword);
+        Assert.True(linked!.HasPassword);
+        Assert.Equal(Tablet, (await Finish(Phone, "sign-in", googleEmail, null, firstPassword))!.GuestId);
+        Assert.Equal(Tablet, (await s.Accounts.SignInWithGoogleAsync(Phone, "google:sam")).GuestId);
+
+        await s.Accounts.DeleteAccountAsync(Tablet);
+        await Assert.ThrowsAsync<HubException>(() => Finish(Phone, "sign-in", googleEmail, null, firstPassword));
+    }
+
+    [Fact]
+    public async Task PasswordCodes_ExpireAndHaveAttemptLimits()
+    {
+        var mail = new FakeMail();
+        var s = Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore(), mail);
+        const string email = "puzzle@example.test";
+        const string ip = "192.0.2.20";
+        string password = Guid.NewGuid().ToString();
+        Task Begin() => s.Accounts.BeginPasswordAsync(Laptop, "create", email, null, ip);
+        Task<AccountInfo?> Finish(string code) =>
+            s.Accounts.FinishPasswordAsync(Laptop, "create", email, code, password, "Sam", false, ip);
+
+        await Begin();
+        var expired = mail.Messages.Last().Code;
+        s.Time.Advance(TimeSpan.FromMinutes(15));
+        await Assert.ThrowsAsync<HubException>(() => Finish(expired));
+        await Begin();
+        var current = mail.Messages.Last().Code;
+        for (int i = 0; i < 5; i++)
+            await Assert.ThrowsAsync<HubException>(() => Finish("bad-code"));
+        await Assert.ThrowsAsync<HubException>(() => Finish(current));
+        await Begin();
+        await Begin();
+        await Assert.ThrowsAsync<HubException>(Begin);
+        Assert.Equal(4, mail.Messages.Count);
     }
 
     private static byte[] Shortest(DailyPuzzleInfo info) => MoveCodec.Encode(Solver.Solve(BoardCodec.Decode(info.Board)).Moves);

@@ -2,7 +2,9 @@
 ricochet.thomasliu.dev {
 	# The game server (SignalR; WebSockets pass through reverse_proxy as is).
 	handle /gamehub* {
-		reverse_proxy server:8080
+		reverse_proxy server:8080 {
+			header_up X-Ricochet-Client-IP {remote_host}
+		}
 	}
 
 	# Usage events from the game and the private stats page (Services/Usage).

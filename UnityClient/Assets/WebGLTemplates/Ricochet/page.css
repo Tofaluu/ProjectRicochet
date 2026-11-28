@@ -38,3 +38,49 @@
 [data-palette="toybox"] .rc-btn { border: 2px solid var(--line); border-bottom-width: 5px; }
 [data-palette="toybox"] .rc-btn:active { border-bottom-width: 2px; }
 [data-palette="table"] .rc-card, [data-palette="chalk"] .rc-card { border-color: var(--card-border); }
+
+.rc-password {
+  inset: var(--rc-visible-top, 0px) 0 auto;
+  margin: 0 auto;
+  top: calc(var(--rc-visible-top, 0px) + var(--rc-visible-height, 100dvh) / 2);
+  transform: translateY(-50%);
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(var(--rc-visible-height, 100dvh) - 24px);
+  overflow: auto;
+  font-family: "Nunito", system-ui, sans-serif;
+}
+.rc-password::backdrop { background: rgba(0, 0, 0, 0.55); }
+.rc-password .rc-body { margin-bottom: 12px; }
+.rc-password-form { display: grid; gap: 12px; }
+.rc-password-field { display: grid; gap: 4px; font-weight: 700; }
+.rc-password-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 400 16px "Nunito", system-ui, sans-serif;
+}
+.rc-password-field input[readonly] { color: var(--muted); }
+.rc-password :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.rc-password-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rc-password-actions .rc-btn { flex: 1 0 auto; min-height: 44px; border-radius: 8px; }
+.rc-password button:disabled { opacity: 0.65; cursor: default; }
+.rc-password-links { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.rc-password-links:empty { display: none; }
+.rc-password-link {
+  min-height: 40px;
+  background: transparent;
+  border: 0;
+  padding: 0 4px;
+  color: var(--text);
+  font: 700 15px "Nunito", system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rc-password-status { margin: 0; font-size: 14px; }
+.rc-password-status:empty { display: none; }

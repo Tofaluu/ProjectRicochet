@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Ricochet.Client.Network;
 using SharedLogic;
 using UnityEngine;
@@ -17,7 +18,8 @@ namespace Ricochet.Client.App
 
         private readonly GameController _game;
         private readonly DailyController _daily;
-        private bool _checked;
+        private bool _checked, _checking;
+        private float _checkRetryAt;
 
         public AccountController(GameController game, DailyController daily)
         {
@@ -44,7 +46,9 @@ namespace Ricochet.Client.App
         }
 
         public bool SignedIn => Email != null;
+        public bool CanAddPassword => SignedIn && _checked && !_hasPassword && GoogleSignIn.Supported;
         public bool Busy { get; private set; }
+        private bool _hasPassword;
 
         /// <summary>The outcome of the last action ("Signed in", an error), or null.</summary>
         public string Message { get; private set; }
@@ -62,27 +66,38 @@ namespace Ricochet.Client.App
         /// <summary>Once a visit (when the profile opens): still signed in? The account may have been deleted elsewhere.</summary>
         public async void Check()
         {
-            if (_checked || !SignedIn || Busy)
+            if (_checked || _checking || !SignedIn || Busy || Time.unscaledTime < _checkRetryAt)
                 return;
-            _checked = true;
+            _checking = true;
+            string guestId = GuestIdentity.Id;
             try
             {
                 Network.ServerUrl = _game.ServerUrl;
-                AccountInfo account = await Network.GetAccountAsync(GuestIdentity.Id);
-                if (Busy || !SignedIn)
+                AccountInfo account = await Network.GetAccountAsync(guestId);
+                if (Busy || !SignedIn || GuestIdentity.Id != guestId)
                     return;
+                _checkRetryAt = 0;
+                _checked = true;
                 if (account == null)
                 {
                     BecomeGuest();
                     Message = "Your account was deleted, so you're playing as a guest.";
                 }
-                else if (!string.IsNullOrEmpty(account.Email))
-                    Email = account.Email;
+                else
+                {
+                    _hasPassword = account.HasPassword;
+                    if (!string.IsNullOrEmpty(account.Email))
+                        Email = account.Email;
+                }
             }
             catch (Exception e)
             {
-                _checked = false; // offline: try again next time
+                _checkRetryAt = Time.unscaledTime + 10f;
                 Debug.LogWarning("[Account] Check failed: " + NetworkManager.DescribeError(e));
+            }
+            finally
+            {
+                _checking = false;
             }
         }
 
@@ -101,12 +116,7 @@ namespace Ricochet.Client.App
                 Network.ServerUrl = _game.ServerUrl;
                 string sentName = _game.PlayerName;
                 AccountInfo account = await Network.SignInWithGoogleAsync(GuestIdentity.Id, token, sentName, _game.NameChanged);
-                _game.AdoptName(sentName, account.Name); // before ChangePlayer reloads the daily with it
-                Email = string.IsNullOrEmpty(account.Email) ? "your Google account" : account.Email;
-                _checked = true;
-                if (account.GuestId != GuestIdentity.Id)
-                    _daily.ChangePlayer(account.GuestId);
-                Message = account.Merged ? "Signed in. This device's results were added to your account." : "Signed in.";
+                ApplySignIn(account, sentName);
             }
             catch (Exception e)
             {
@@ -119,6 +129,54 @@ namespace Ricochet.Client.App
                 Busy = false;
             }
         }
+
+        public async Task<string> ConfirmGoogleAsync()
+        {
+            Busy = true;
+            try
+            {
+                return await GoogleSignIn.RequestTokenAsync("Confirm your Google sign-in",
+                    "Use the Google account you signed in with to add a password.");
+            }
+            finally
+            {
+                Busy = false;
+            }
+        }
+
+        public Task BeginPasswordAsync(string mode, string email, string googleToken)
+        {
+            Network.ServerUrl = _game.ServerUrl;
+            return Network.BeginPasswordAsync(GuestIdentity.Id, mode, email, googleToken);
+        }
+
+        public async Task FinishPasswordAsync(string mode, string email, string code, string password)
+        {
+            Network.ServerUrl = _game.ServerUrl;
+            string sentName = _game.PlayerName;
+            AccountInfo account = await Network.FinishPasswordAsync(GuestIdentity.Id, mode, email, code, password, sentName,
+                _game.NameChanged);
+            if (mode == "link")
+            {
+                _hasPassword = account.HasPassword;
+                Message = "Password added.";
+            }
+            else if (mode != "reset")
+                ApplySignIn(account, sentName);
+        }
+
+        private void ApplySignIn(AccountInfo account, string sentName)
+        {
+            _game.AdoptName(sentName, account.Name); // before ChangePlayer reloads the daily with it
+            Email = string.IsNullOrEmpty(account.Email) ? "your Google account" : account.Email;
+            _hasPassword = account.HasPassword;
+            _checked = true;
+            if (account.GuestId != GuestIdentity.Id)
+                _daily.ChangePlayer(account.GuestId);
+            Message = account.Merged ? "Signed in. This device's results were added to your account." : "Signed in.";
+        }
+
+        public void ShowMessage(string message) => Message = message;
 
         public void SignOut()
         {
@@ -156,6 +214,8 @@ namespace Ricochet.Client.App
         private void BecomeGuest()
         {
             Email = null;
+            _checked = false;
+            _hasPassword = false;
             ConfirmingDelete = false;
             _daily.ChangePlayer(GuestIdentity.NewId());
         }

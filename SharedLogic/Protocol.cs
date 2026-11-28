@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 18;
+        public const int ProtocolVersion = 19;
 
         // Client -> server
 
@@ -133,6 +133,8 @@ namespace SharedLogic
         /// <see cref="AccountInfo.GuestId"/> as its guest id and <see cref="AccountInfo.Name"/> as its name.
         /// </summary>
         public const string SignInWithGoogle = "SignInWithGoogle";
+        public const string BeginPassword = "BeginPassword";
+        public const string FinishPassword = "FinishPassword";
 
         /// <summary>(string guestId) returns <see cref="AccountInfo"/>, or null when the id isn't an account's (plain guest, or deleted).</summary>
         public const string GetAccount = "GetAccount";
@@ -381,6 +383,7 @@ namespace SharedLogic
     /// <summary>A signed-in account (<see cref="HubMethods.SignInWithGoogle"/>, <see cref="HubMethods.GetAccount"/>).</summary>
     public class AccountInfo
     {
+        public bool HasPassword { get; set; }
         /// <summary>The account's home guest id: the device plays as it from now on (keep it secret, like any guest id).</summary>
         public string GuestId { get; set; }
 

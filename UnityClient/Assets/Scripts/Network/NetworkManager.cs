@@ -299,6 +299,20 @@ namespace Ricochet.Client.Network
             return await _connection.InvokeAsync<AccountInfo>(HubMethods.GetAccount, guestId);
         }
 
+        public async Task BeginPasswordAsync(string guestId, string mode, string email, string googleToken)
+        {
+            await EnsureConnectedAsync();
+            await _connection.InvokeAsync(HubMethods.BeginPassword, guestId, mode, email, googleToken, HubMethods.ProtocolVersion);
+        }
+
+        public async Task<AccountInfo> FinishPasswordAsync(string guestId, string mode, string email, string code,
+            string password, string playerName, bool nameChanged)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<AccountInfo>(HubMethods.FinishPassword, guestId, mode, email, code, password,
+                playerName, nameChanged, HubMethods.ProtocolVersion);
+        }
+
         public async Task DeleteAccountAsync(string guestId)
         {
             await EnsureConnectedAsync();

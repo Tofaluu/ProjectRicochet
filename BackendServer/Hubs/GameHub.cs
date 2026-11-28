@@ -1,5 +1,7 @@
 using BackendServer.Services;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
+using System.Net;
 using SharedLogic;
 
 namespace BackendServer.Hubs
@@ -33,6 +35,30 @@ namespace BackendServer.Hubs
 
         [HubMethodName(HubMethods.DeleteAccount)]
         public Task DeleteAccount(string guestId) => _accounts.DeleteAccountAsync(guestId);
+
+        [HubMethodName(HubMethods.BeginPassword)]
+        public Task BeginPassword(string guestId, string mode, string email, string? googleToken, int protocolVersion)
+        {
+            CheckVersion(protocolVersion);
+            return _accounts.BeginPasswordAsync(guestId, mode, email, googleToken, AccountClientIp());
+        }
+
+        [HubMethodName(HubMethods.FinishPassword)]
+        public Task<AccountInfo?> FinishPassword(string guestId, string mode, string email, string? code, string password,
+            string name, bool nameChanged, int protocolVersion)
+        {
+            CheckVersion(protocolVersion);
+            return _accounts.FinishPasswordAsync(guestId, mode, email, code, password, name, nameChanged, AccountClientIp());
+        }
+
+        private string AccountClientIp()
+        {
+            var http = Context.GetHttpContext();
+            if (http != null && http.RequestServices.GetRequiredService<IOptions<AccountOptions>>().Value.UseCaddyClientIp &&
+                IPAddress.TryParse(http.Request.Headers["X-Ricochet-Client-IP"], out var forwarded))
+                return forwarded.ToString();
+            return http?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        }
 
         private static void CheckVersion(int protocolVersion)
         {

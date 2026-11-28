@@ -7,9 +7,14 @@ namespace BackendServer.Services
     {
         Task<AccountRecord?> FindByLoginAsync(string provider, string subject);
         Task<AccountRecord?> FindByHomeAsync(string guestId);
+        Task<AccountLoginRecord?> FindPasswordAsync(string email);
+        Task<bool> HasPasswordAsync(long accountId);
+        Task AddPasswordAsync(long accountId, string email, string hash, DateTime now);
+        Task<bool> UpdatePasswordAsync(string email, string previousHash, string hash);
 
         /// <summary>A new account with its first login.</summary>
-        Task<AccountRecord> CreateAsync(string homeGuestId, string provider, string subject, string? email, DateTime now);
+        Task<AccountRecord> CreateAsync(string homeGuestId, string provider, string subject, string? email, DateTime now,
+            string? passwordHash = null);
 
         Task TouchAsync(long accountId, string? email, DateTime now);
 
@@ -41,7 +46,8 @@ namespace BackendServer.Services
             }
         }
 
-        public Task<AccountRecord> CreateAsync(string homeGuestId, string provider, string subject, string? email, DateTime now)
+        public Task<AccountRecord> CreateAsync(string homeGuestId, string provider, string subject, string? email, DateTime now,
+            string? passwordHash = null)
         {
             lock (_gate)
             {
@@ -51,8 +57,46 @@ namespace BackendServer.Services
                     CreatedUtc = now, LastSignInUtc = now,
                 };
                 _accounts.Add(account);
-                _logins.Add(new AccountLoginRecord { Provider = provider, Subject = subject, AccountId = account.Id, CreatedUtc = now });
+                _logins.Add(new AccountLoginRecord { Provider = provider, Subject = subject, AccountId = account.Id, CreatedUtc = now, PasswordHash = passwordHash });
                 return Task.FromResult(Copy(account));
+            }
+        }
+
+        public Task<AccountLoginRecord?> FindPasswordAsync(string email)
+        {
+            lock (_gate)
+            {
+                var login = _logins.Find(l => l.Provider == AccountService.Password && l.Subject == email);
+                return Task.FromResult(login == null ? null : new AccountLoginRecord
+                {
+                    AccountId = login.AccountId, Subject = login.Subject, PasswordHash = login.PasswordHash,
+                });
+            }
+        }
+
+        public Task<bool> HasPasswordAsync(long accountId)
+        {
+            lock (_gate)
+                return Task.FromResult(_logins.Exists(l => l.Provider == AccountService.Password && l.AccountId == accountId));
+        }
+
+        public Task AddPasswordAsync(long accountId, string email, string hash, DateTime now)
+        {
+            lock (_gate)
+                _logins.Add(new AccountLoginRecord { AccountId = accountId, Provider = AccountService.Password,
+                    Subject = email, PasswordHash = hash, CreatedUtc = now });
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> UpdatePasswordAsync(string email, string previousHash, string hash)
+        {
+            lock (_gate)
+            {
+                var login = _logins.Find(l => l.Provider == AccountService.Password && l.Subject == email);
+                if (login == null || login.PasswordHash != previousHash)
+                    return Task.FromResult(false);
+                login.PasswordHash = hash;
+                return Task.FromResult(true);
             }
         }
 
@@ -109,15 +153,44 @@ namespace BackendServer.Services
             return await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.HomeGuestId == guestId);
         }
 
-        public async Task<AccountRecord> CreateAsync(string homeGuestId, string provider, string subject, string? email, DateTime now)
+        public async Task<AccountRecord> CreateAsync(string homeGuestId, string provider, string subject, string? email, DateTime now,
+            string? passwordHash = null)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
             var account = new AccountRecord { HomeGuestId = homeGuestId, Email = email, CreatedUtc = now, LastSignInUtc = now };
+            account.Logins.Add(new AccountLoginRecord { Provider = provider, Subject = subject, CreatedUtc = now, PasswordHash = passwordHash });
             db.Accounts.Add(account);
             await db.SaveChangesAsync();
-            db.AccountLogins.Add(new AccountLoginRecord { Provider = provider, Subject = subject, AccountId = account.Id, CreatedUtc = now });
-            await db.SaveChangesAsync();
             return account;
+        }
+
+        public async Task<AccountLoginRecord?> FindPasswordAsync(string email)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.AccountLogins.AsNoTracking()
+                .FirstOrDefaultAsync(l => l.Provider == AccountService.Password && l.Subject == email);
+        }
+
+        public async Task<bool> HasPasswordAsync(long accountId)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.AccountLogins.AnyAsync(l => l.Provider == AccountService.Password && l.AccountId == accountId);
+        }
+
+        public async Task AddPasswordAsync(long accountId, string email, string hash, DateTime now)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            db.AccountLogins.Add(new AccountLoginRecord { AccountId = accountId, Provider = AccountService.Password,
+                Subject = email, PasswordHash = hash, CreatedUtc = now });
+            await db.SaveChangesAsync();
+        }
+
+        public async Task<bool> UpdatePasswordAsync(string email, string previousHash, string hash)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.AccountLogins.Where(l => l.Provider == AccountService.Password && l.Subject == email
+                    && l.PasswordHash == previousHash)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.PasswordHash, hash)) == 1;
         }
 
         public async Task TouchAsync(long accountId, string? email, DateTime now)

@@ -81,7 +81,7 @@ namespace BackendServer.Services
                 e.Property(x => x.Provider).HasMaxLength(16);
                 e.Property(x => x.Subject).HasMaxLength(255);
                 e.HasIndex(x => x.AccountId);
-                e.HasOne<AccountRecord>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<AccountRecord>().WithMany(x => x.Logins).HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
             });
         }
     }
