@@ -134,8 +134,8 @@ namespace Ricochet.Client.App
 
         public async void Open()
         {
-            if (State.Stage == DailyStage.Loading)
-                return;
+            if (State.Stage == DailyStage.Loading || OnDailyBoard)
+                return; // already loading, or already on today's board (a failed load still retries)
             if (Archive.IsOpen)
                 Archive.Close(); // the practice board it saved stays the one to go back to
             else if (!State.IsActive)

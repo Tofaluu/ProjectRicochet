@@ -223,18 +223,8 @@ namespace Ricochet.Client.App
                 pegs.Add(peg);
                 _tutorialPegs.Add(peg);
                 // The done screen's crew: the four robots pop up one after another.
-                var pawn = new VisualElement();
-                pawn.AddToClassList("tutorial-pawn");
+                VisualElement pawn = Pawn("tutorial-pawn", 40f);
                 pawn.AddToClassList("is-hidden");
-                for (int e = 0; e < 2; e++)
-                {
-                    var eye = new VisualElement();
-                    eye.AddToClassList("tutorial-eye");
-                    var pupil = new VisualElement();
-                    pupil.AddToClassList("tutorial-pupil");
-                    eye.Add(pupil);
-                    pawn.Add(eye);
-                }
                 crew.Add(pawn);
                 _tutorialPawns.Add(pawn);
             }
@@ -1926,7 +1916,7 @@ namespace Ricochet.Client.App
             {
                 var day = new VisualElement();
                 day.AddToClassList("home-day");
-                _homePawns[i] = Pawn("home-pawn");
+                _homePawns[i] = Pawn("home-pawn", 28f);
                 day.Add(_homePawns[i]);
                 _homeBars[i] = new VisualElement();
                 _homeBars[i].AddToClassList("home-bar");
@@ -1943,30 +1933,74 @@ namespace Ricochet.Client.App
             RobotColor[] colors = { RobotColor.Red, RobotColor.Blue, RobotColor.Yellow };
             for (int i = 0; i < colors.Length; i++)
             {
-                VisualElement pawn = Pawn("home-crew-pawn");
+                // Looking right, towards the title.
+                VisualElement pawn = Pawn("home-crew-pawn", 32f, new Vector2(1f, 0f), pad: 3f);
                 pawn.EnableInClassList("is-first", i == 0);
-                pawn.style.backgroundColor = Theme.RobotColor(colors[i]);
+                PaintPawn(pawn, Theme.RobotColor(colors[i]));
                 crew.Add(pawn);
             }
             _still = Viewport.ReducedMotion;
             _app.EnableInClassList("app--still", _still);
         }
 
-        // A round robot face: two eyes with pupils.
-        private static VisualElement Pawn(string className)
+        // The board's wooden pawn in UI elements (BoardView's Wood case, scaled to `size` px across): edge, body, band, head, eyes.
+        // look: where the pupils point (-1..1 each way; 0 = straight ahead). pad: a ring of the root's own background around it.
+        private static VisualElement Pawn(string className, float size, Vector2 look = default, float pad = 0f)
         {
             var pawn = new VisualElement { pickingMode = PickingMode.Ignore };
             pawn.AddToClassList(className);
+            float edge = size * 0.05f;
+            pawn.style.width = size + 2 * pad;
+            pawn.style.height = size + edge + 2 * pad;
+            pawn.style.borderTopLeftRadius = pawn.style.borderTopRightRadius = pawn.style.borderBottomLeftRadius = pawn.style.borderBottomRightRadius = size / 2 + pad;
+            Layer("pawn-edge", size, pad + edge);
+            Layer("pawn-body", size, pad);
+            float lift = size * 0.033f;
+            Layer("pawn-band", size * 0.78f, pad + size * 0.11f - lift);
+            Layer("pawn-head", size * 0.667f, pad + size * 0.1665f - lift);
+            float eyeW = size * 0.222f, eyeH = size * 0.261f, pupilW = size * 0.111f, pupilH = size * 0.133f;
             for (int e = 0; e < 2; e++)
             {
                 var eye = new VisualElement { pickingMode = PickingMode.Ignore };
-                eye.AddToClassList("home-eye");
+                eye.AddToClassList("pawn-eye");
+                eye.style.position = Position.Absolute;
+                eye.style.width = eyeW;
+                eye.style.height = eyeH;
+                eye.style.left = pad + size / 2 + (e == 0 ? -1 : 1) * size * 0.128f - eyeW / 2;
+                eye.style.top = pad + size / 2 - size * 0.056f - eyeH / 2;
+                eye.style.borderTopLeftRadius = eye.style.borderTopRightRadius = eye.style.borderBottomLeftRadius = eye.style.borderBottomRightRadius = eyeW / 2;
                 var pupil = new VisualElement { pickingMode = PickingMode.Ignore };
-                pupil.AddToClassList("home-pupil");
+                pupil.AddToClassList("pawn-pupil");
+                pupil.style.position = Position.Absolute;
+                pupil.style.width = pupilW;
+                pupil.style.height = pupilH;
+                pupil.style.left = (eyeW - pupilW) / 2 + look.x * size * 0.05f;
+                pupil.style.top = (eyeH - pupilH) / 2 - look.y * size * 0.055f;
+                pupil.style.borderTopLeftRadius = pupil.style.borderTopRightRadius = pupil.style.borderBottomLeftRadius = pupil.style.borderBottomRightRadius = pupilW / 2;
                 eye.Add(pupil);
                 pawn.Add(eye);
             }
             return pawn;
+
+            void Layer(string name, float d, float top)
+            {
+                var layer = new VisualElement { pickingMode = PickingMode.Ignore };
+                layer.AddToClassList(name);
+                layer.style.position = Position.Absolute;
+                layer.style.width = layer.style.height = d;
+                layer.style.left = pad + (size - d) / 2;
+                layer.style.top = top;
+                layer.style.borderTopLeftRadius = layer.style.borderTopRightRadius = layer.style.borderBottomLeftRadius = layer.style.borderBottomRightRadius = d / 2;
+                pawn.Add(layer);
+            }
+        }
+
+        private static void PaintPawn(VisualElement pawn, Color fill)
+        {
+            pawn.Q(className: "pawn-edge").style.backgroundColor = Color.Lerp(fill, Color.black, 0.35f);
+            pawn.Q(className: "pawn-body").style.backgroundColor = fill;
+            pawn.Q(className: "pawn-band").style.backgroundColor = Color.Lerp(fill, Color.black, 0.2f);
+            pawn.Q(className: "pawn-head").style.backgroundColor = Color.Lerp(fill, Color.white, 0.18f);
         }
 
         // Share copies the result when today's puzzle is loaded (browsers only copy straight from a click);
@@ -2035,8 +2069,7 @@ namespace Ricochet.Client.App
                 _homeLetters[i].text = bar.Letter;
                 _homeLetters[i].EnableInClassList("is-today", bar.IsToday);
                 _homePawns[i].style.display = bar.IsToday ? DisplayStyle.Flex : DisplayStyle.None;
-                _homePawns[i].style.backgroundColor = pawnColor;
-                _homePawns[i].style.borderBottomColor = Color.Lerp(pawnColor, Color.black, 0.35f);
+                PaintPawn(_homePawns[i], pawnColor);
             }
 
             if (!onHome)
@@ -2299,7 +2332,7 @@ namespace Ricochet.Client.App
                 Color off = new Color(0.925f, 0.871f, 0.757f, 0.18f);
                 _tutorialPegs[i].style.backgroundColor = reached ? color : off;
                 _tutorialPegs[i].EnableInClassList("is-current", !done && i == _tutorial.Lesson - 1);
-                _tutorialPawns[i].style.backgroundColor = color;
+                PaintPawn(_tutorialPawns[i], color);
                 if (done && _tutorialPawns[i].ClassListContains("is-hidden"))
                 {
                     VisualElement pawn = _tutorialPawns[i];

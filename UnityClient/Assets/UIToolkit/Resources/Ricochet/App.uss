@@ -318,10 +318,8 @@
 .tutorial-line.is-fresh { opacity: 0; translate: 0 6px; transition-duration: 0s; }
 .tutorial-sub { display: none; margin-top: 10px; font-size: 17px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); -unity-text-align: middle-center; }
 .tutorial-crew { display: none; flex-direction: row; justify-content: center; margin: 18px 0 26px; }
-.tutorial-pawn { width: 40px; height: 40px; border-radius: 20px; margin: 0 7px; flex-direction: row; justify-content: center; align-items: center; transition-property: translate, opacity; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
+.tutorial-pawn { margin: 0 7px; transition-property: translate, opacity; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
 .tutorial-pawn.is-hidden { translate: 0 18px; opacity: 0; }
-.tutorial-eye { width: 9px; height: 11px; border-radius: 5px; margin: 0 2px; background-color: #ffffff; justify-content: center; align-items: center; }
-.tutorial-pupil { width: 5px; height: 6px; border-radius: 3px; background-color: #1b140f; }
 /* Room for a button row on every step, so the card (and the phone board under it) never changes size. */
 .tutorial-foot { flex-direction: row; margin-top: 14px; min-height: 48px; }
 .app .tutorial-foot .btn { height: 48px; padding: 0 20px; font-size: 17px; margin: 0 10px 0 0; }
@@ -397,11 +395,12 @@
 /* Before the bars rise (Home opening): flat, then each grows in turn (delays set in code). */
 .home-week.is-hidden .home-bar { scale: 1 0; transition-duration: 0s; }
 /* Today's robot stands on its bar; it hops once when the day gets solved. */
-.home-pawn { width: 28px; height: 28px; border-radius: 14px; margin-bottom: 5px; border-bottom-width: 3px; flex-direction: row; justify-content: center; align-items: center; transition-property: translate, opacity; transition-duration: 0.16s; transition-timing-function: ease-out; }
+.home-pawn { margin-bottom: 4px; transition-property: translate, opacity; transition-duration: 0.16s; transition-timing-function: ease-out; }
 .home-pawn.is-hop { translate: 0 -12px; }
 .home-week.is-hidden .home-pawn { translate: 0 6px; opacity: 0; transition-duration: 0s; }
-.home-eye { width: 6px; height: 7px; border-radius: 3px; margin: 0 1px; background-color: #ffffff; justify-content: center; align-items: center; }
-.home-pupil { width: 3px; height: 4px; border-radius: 2px; background-color: #1b140f; }
+/* Pawns: the board's wooden robot (AppUI.Pawn sets the sizes). */
+.pawn-eye { background-color: #ffffff; }
+.pawn-pupil { background-color: #291708; }
 .app .home-daily-play { margin-top: 18px; height: 56px; font-size: 19px; }
 .home-daily-done { display: none; flex-direction: row; margin-top: 18px; }
 .home-daily.is-solved .home-daily-play { display: none; }
@@ -422,9 +421,8 @@
 .app .home-link { flex-direction: row; align-items: center; height: 78px; padding: 0 18px; margin: 0 0 18px 0; border-radius: 16px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); white-space: normal; -unity-text-align: middle-left; }
 .app .home-link:hover { background-color: var(--panel-2); }
 .home-crew { flex-direction: row; margin-right: 14px; flex-shrink: 0; }
-.home-crew-pawn { width: 34px; height: 34px; border-radius: 17px; border-width: 3px; border-color: var(--panel); margin-left: -9px; flex-direction: row; justify-content: center; align-items: center; }
+.home-crew-pawn { background-color: var(--panel); margin-left: -10px; }
 .home-crew-pawn.is-first { margin-left: 0; }
-.home-crew .home-eye { width: 7px; height: 8px; border-radius: 4px; }
 .home-link-text { flex-grow: 1; flex-shrink: 1; justify-content: center; }
 .home-link .home-link-title, .home-link .home-link-sub { margin: 0; padding: 0; }
 .home-link .home-link-sub { margin-top: 2px; }
