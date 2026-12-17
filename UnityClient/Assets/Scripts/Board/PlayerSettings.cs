@@ -33,10 +33,10 @@ namespace Ricochet.Client.Board
             set => Set(BigBurstPrefKey, value);
         }
 
-        /// <summary>The selected robot's ring as slowly turning dashes (the earlier look) instead of the chasing head.</summary>
+        /// <summary>The selected robot's ring as slowly turning dashes (the default) instead of the chasing head.</summary>
         public static bool DashedSelection
         {
-            get => Get(DashedSelectionPrefKey, false);
+            get => Get(DashedSelectionPrefKey, true);
             set => Set(DashedSelectionPrefKey, value);
         }
 

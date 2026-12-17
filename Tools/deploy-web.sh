@@ -6,18 +6,13 @@ set -euo pipefail
 
 KEY="${1:-$HOME/.ssh/ricochet.pem}"
 HOST="ubuntu@ricochet.thomasliu.dev"
-BUILD="$(cd "$(dirname "$0")/.." && pwd)/Builds/WebGL"
+TOOLS="$(cd "$(dirname "$0")" && pwd)"
+BUILD="$TOOLS/../Builds/WebGL"
 
 [ -f "$BUILD/index.html" ] || { echo "No browser build in $BUILD (run Tools/build-web.sh first)"; exit 1; }
 [ -f "$KEY" ] || { echo "SSH key not found: $KEY"; exit 1; }
 
 echo "Uploading $(du -sh "$BUILD" | cut -f1) to $HOST..."
-# Unpack next to the live folder, then swap the contents in (Caddy mounts ~/ricochet/web itself).
-tar -C "$BUILD" -czf - . | ssh -i "$KEY" "$HOST" '
-  set -e
-  rm -rf ~/ricochet/web.new && mkdir -p ~/ricochet/web.new ~/ricochet/web
-  tar -xzf - -C ~/ricochet/web.new
-  find ~/ricochet/web -mindepth 1 -delete
-  cp -a ~/ricochet/web.new/. ~/ricochet/web/
-  rm -rf ~/ricochet/web.new'
+printf -v publish_command 'bash -c %q' "$(cat "$TOOLS/publish-web-release.sh")"
+tar -C "$BUILD" -czf - . | ssh -i "$KEY" "$HOST" "$publish_command"
 echo "Done: https://ricochet.thomasliu.dev"
