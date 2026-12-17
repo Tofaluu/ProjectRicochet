@@ -300,19 +300,42 @@
 /* First visit only: how to move, floating over the bottom of the board until the first move. */
 .board-tip { position: absolute; display: none; padding: 8px 16px; border-radius: 10px; background-color: rgba(18, 20, 31, 0.88); color: #ecebf5; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); -unity-text-align: middle-center; }
 .board-tip.is-visible { display: flex; }
-.tutorial-card { display: none; width: 320px; flex-shrink: 0; margin-left: 24px; padding: 14px 16px 12px; border-radius: 14px; background-color: var(--panel); border-width: 2px; border-color: var(--ink); }
+/* The tutorial's card: lesson pegs + Skip, the lesson, one big line, then Show me / Next (the done screen: crew, line, two buttons). */
+.tutorial-card { display: none; width: 340px; flex-shrink: 0; margin-left: 24px; padding: 14px 18px 18px; border-radius: 18px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); }
 .tutorial-card.is-visible { display: flex; }
-.tutorial-head { flex-direction: row; align-items: center; }
-.tutorial-badge { width: 28px; height: 28px; border-radius: 8px; background-color: var(--daily); color: var(--on-daily); font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); -unity-text-align: middle-center; margin-right: 10px; flex-shrink: 0; }
-.tutorial-badge.is-solved { background-color: var(--action); color: var(--on-action); }
-.tutorial-title { flex-grow: 1; flex-shrink: 1; font-size: 18px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); white-space: normal; color: var(--text); }
-.tutorial-body { font-size: 15px; white-space: normal; color: var(--body); margin-top: 6px; margin-left: 38px; min-height: 60px; } /* 3 lines: every step's card the same size */
-.tutorial-foot { flex-direction: row; align-items: center; margin-top: 10px; margin-left: 38px; }
-.tutorial-dots { flex-direction: row; flex-grow: 1; }
-.tutorial-dot { width: 8px; height: 8px; border-radius: 3px; margin-right: 6px; background-color: var(--line); }
-.tutorial-dot.is-on { background-color: var(--daily); }
-.tutorial-dot.is-current { width: 20px; }
-.app .tutorial-foot .btn { height: 34px; padding: 0 14px; font-size: 14px; margin-left: 8px; }
+.tutorial-head { flex-direction: row; align-items: center; justify-content: space-between; }
+.tutorial-pegs { flex-direction: row; align-items: center; }
+.tutorial-peg { width: 30px; height: 10px; border-radius: 3px; margin-right: 8px; background-color: rgba(236, 222, 193, 0.18); }
+/* The current lesson's peg: a ring round it, drawn as a border. */
+.tutorial-peg.is-current { width: 36px; height: 16px; border-radius: 5px; border-width: 3px; border-color: var(--bg); margin-left: -3px; margin-right: 5px; }
+.app .tutorial-skip { height: 36px; padding: 0 4px 0 12px; margin: 0; background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--muted); font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.app .tutorial-skip:hover { color: var(--text); }
+.tutorial-kicker { margin-top: 6px; font-size: 12px; letter-spacing: 1px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+/* One line, big; the same room whatever it says, so the card never jumps. */
+.tutorial-line { margin-top: 8px; min-height: 64px; font-size: 24px; white-space: normal; color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); transition-property: opacity, translate; transition-duration: 0.18s; transition-timing-function: ease-out; }
+.tutorial-line.is-warning { color: var(--daily-text); }
+/* A new line rises in (is-fresh is set for one frame). */
+.tutorial-line.is-fresh { opacity: 0; translate: 0 6px; transition-duration: 0s; }
+.tutorial-sub { display: none; margin-top: 10px; font-size: 17px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); -unity-text-align: middle-center; }
+.tutorial-crew { display: none; flex-direction: row; justify-content: center; margin: 18px 0 26px; }
+.tutorial-pawn { width: 40px; height: 40px; border-radius: 20px; margin: 0 7px; flex-direction: row; justify-content: center; align-items: center; transition-property: translate, opacity; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
+.tutorial-pawn.is-hidden { translate: 0 18px; opacity: 0; }
+.tutorial-eye { width: 9px; height: 11px; border-radius: 5px; margin: 0 2px; background-color: #ffffff; justify-content: flex-end; align-items: center; }
+.tutorial-pupil { width: 5px; height: 6px; border-radius: 3px; margin-bottom: 1px; background-color: #1b140f; }
+/* Room for a button row on every step, so the card (and the phone board under it) never changes size. */
+.tutorial-foot { flex-direction: row; margin-top: 14px; min-height: 48px; }
+.app .tutorial-foot .btn { height: 48px; padding: 0 20px; font-size: 17px; margin: 0 10px 0 0; }
+.app .tutorial-foot .tutorial-next { flex-grow: 1; margin-right: 0; }
+.app .tutorial-foot .tutorial-wide { flex-grow: 1; margin: 12px 0 0 0; }
+/* The done screen: no board, the card in the middle. */
+.tutorial-card.is-done .tutorial-line { min-height: 0; margin-top: 0; font-size: 34px; -unity-text-align: middle-center; }
+.tutorial-card.is-done .tutorial-sub, .tutorial-card.is-done .tutorial-crew { display: flex; }
+.tutorial-card.is-done .tutorial-foot { flex-direction: column; margin-top: 22px; }
+.tutorial-card.is-done .tutorial-head { display: none; }
+.tutorial-card.is-done .tutorial-foot { min-height: 0; }
+#app.app--tutorial-done .stage { display: none; }
+.app.app--tutorial.app--tutorial-done .main { justify-content: center; }
+.app.app--tutorial-done .tutorial-card { margin: 0; width: 420px; border-width: 0; background-color: rgba(0, 0, 0, 0); }
 .app .tutorial-replay { margin-top: 14px; align-self: flex-start; }
 
 /* The countdown / "finding a board" layer, placed over the board itself. */
@@ -520,14 +543,10 @@
 .app--compact .banner { display: none; }
 .app--compact .board-area { flex-grow: 0; min-height: 0; margin: 6px 0; }
 .app--compact .board-tip { white-space: normal; }
-.app--compact .tutorial-card { padding: 10px 12px 10px; }
-/* Fixed room for a 2-line title and 3 lines of text whatever the step, so the card keeps its size exactly. */
-.app--compact .tutorial-title { font-size: 15px; margin-right: 112px; height: 50px; -unity-text-align: middle-left; }
-.app--compact .tutorial-body { font-size: 13px; margin-left: 0; margin-top: 4px; height: 60px; }
-/* Phones: Skip / Start playing sits beside the title to save space above the board. */
-.app--compact .tutorial-foot { position: absolute; top: 10px; right: 12px; margin: 0; }
-.app--compact .tutorial-dots { display: none; }
-.app.app--compact .tutorial-foot .btn { margin-left: 0; height: 32px; padding: 0 12px; font-size: 13px; }
+.app--compact .tutorial-card { padding: 10px 14px 12px; }
+.app--compact .tutorial-line { font-size: 20px; min-height: 52px; margin-top: 4px; }
+.app.app--compact .tutorial-foot .btn { height: 46px; font-size: 16px; }
+.app.app--compact.app--tutorial-done .tutorial-card { width: auto; }
 .app--compact .board-controls { margin: 0 -4px; }
 .app--compact .board-controls .btn { height: 44px; margin: 0 4px; padding: 0 6px; font-size: 15px; }
 .app--compact #replay-pause { width: 76px; }

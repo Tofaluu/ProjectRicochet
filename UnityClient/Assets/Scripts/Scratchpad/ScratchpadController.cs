@@ -99,6 +99,15 @@ namespace Ricochet.Client.Scratchpad
         /// <summary>Selects a robot for the player (the tutorial points them at the one to move).</summary>
         public void SelectRobot(RobotColor robot) => Select(robot);
 
+        /// <summary>The tutorial's suggested move (null = none): its stop dot pulses and a dotted trail leads there.</summary>
+        public void ShowHint(Move? hint)
+        {
+            GridPos? stop = null;
+            if (hint is Move move && Session.Round != null && Session.IsOnBoard(move.Robot))
+                stop = GameRules.ComputeStop(Session.Round.Grid, Session.Robots, move.Robot, move.Direction);
+            _boardView.ShowHint(hint?.Robot ?? RobotColor.Green, stop);
+        }
+
         /// <summary>Back to offline practice (e.g. between matches): a fresh random board, N / H enabled.</summary>
         public void PlayOffline() => NewBoard();
 
@@ -544,6 +553,7 @@ namespace Ricochet.Client.Scratchpad
             _shownShortest = 0;
             StopReplay();
             Session.Load(round, practice, seed);
+            _boardView.ShowHint(RobotColor.Green, null);
             _boardView.Build(round, Session.Robots);
             _boardView.ShowSelection(Session.Selected);
             FrameCamera();
@@ -566,8 +576,8 @@ namespace Ricochet.Client.Scratchpad
 
         private void Select(RobotColor robot)
         {
-            Session.Select(robot);
-            _boardView.ShowSelection(robot);
+            Session.Select(robot); // a robot off the board (a lesson that doesn't use it) stays unselected
+            _boardView.ShowSelection(Session.Selected);
         }
 
         private void TryMove(Direction direction)
@@ -662,7 +672,8 @@ namespace Ricochet.Client.Scratchpad
         // The move dots (PlayerSettings.MovePreview): where the selected robot would stop, while the player can move it.
         private void UpdateMovePreview()
         {
-            bool show = PlayerSettings.MovePreview && Session.AcceptsInput && !Session.IsHoldingReplay && !Session.IsSolved
+            // The tutorial teaches with the dots, so they show there even if the player turned them off.
+            bool show = (PlayerSettings.MovePreview || _tutorial) && Session.AcceptsInput && !Session.IsHoldingReplay && !Session.IsSolved
                 && _search == null;
             if (show)
             {

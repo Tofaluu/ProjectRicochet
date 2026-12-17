@@ -48,12 +48,15 @@ namespace Ricochet.Client.App
         // A device that has never played (checked before the first visit makes a guest id): gets the tutorial.
         private static bool _newPlayer;
         private bool _tutorialChecked;
-        private TutorialStep? _tutorialShown;
-        private float _tutorialStepAt;
+        // What the card last showed (to re-select the robot, rise in a new line, time the auto-undo).
+        private string _tutorialShown;
+        private Move? _tutorialHintShown;
+        private float _tutorialSolvedAt = -1f, _tutorialAstrayAt = -1f;
         private VisualElement _tutorialCard;
-        private readonly List<VisualElement> _tutorialDots = new List<VisualElement>();
-        private Label _tutorialBadge, _tutorialTitle, _tutorialBody;
-        private Button _tutorialSkip, _tutorialDone;
+        private readonly List<VisualElement> _tutorialPegs = new List<VisualElement>();
+        private readonly List<VisualElement> _tutorialPawns = new List<VisualElement>();
+        private Label _tutorialKicker, _tutorialLine;
+        private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialDaily, _tutorialPractice;
         private const string TutorialDoneKey = "Ricochet.TutorialDone";
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
@@ -196,19 +199,36 @@ namespace Ricochet.Client.App
             _banner = _root.Q<Label>("banner");
             _boardTip = _root.Q<Label>("board-tip");
             _tutorialCard = _root.Q("tutorial-card");
-            _tutorialBadge = _root.Q<Label>("tutorial-badge");
-            _tutorialTitle = _root.Q<Label>("tutorial-title");
-            _tutorialBody = _root.Q<Label>("tutorial-body");
-            VisualElement dots = _root.Q("tutorial-dots");
-            for (int i = 0; i < 4; i++)
+            _tutorialKicker = _root.Q<Label>("tutorial-kicker");
+            _tutorialLine = _root.Q<Label>("tutorial-line");
+            VisualElement pegs = _root.Q("tutorial-pegs"), crew = _root.Q("tutorial-crew");
+            for (int i = 0; i < TutorialState.LessonCount; i++)
             {
-                var dot = new VisualElement();
-                dot.AddToClassList("tutorial-dot");
-                dots.Add(dot);
-                _tutorialDots.Add(dot);
+                var peg = new VisualElement();
+                peg.AddToClassList("tutorial-peg");
+                pegs.Add(peg);
+                _tutorialPegs.Add(peg);
+                // The done screen's crew: the four robots pop up one after another.
+                var pawn = new VisualElement();
+                pawn.AddToClassList("tutorial-pawn");
+                pawn.AddToClassList("is-hidden");
+                for (int e = 0; e < 2; e++)
+                {
+                    var eye = new VisualElement();
+                    eye.AddToClassList("tutorial-eye");
+                    var pupil = new VisualElement();
+                    pupil.AddToClassList("tutorial-pupil");
+                    eye.Add(pupil);
+                    pawn.Add(eye);
+                }
+                crew.Add(pawn);
+                _tutorialPawns.Add(pawn);
             }
             _tutorialSkip = Click("tutorial-skip", () => EndTutorial(finished: false));
-            _tutorialDone = Click("tutorial-done", () => EndTutorial(finished: true));
+            _tutorialShowMe = Click("tutorial-showme", ShowMeTutorial);
+            _tutorialNext = Click("tutorial-next", NextTutorialLesson);
+            _tutorialDaily = Click("tutorial-daily", () => { EndTutorial(finished: true); OpenDaily(); });
+            _tutorialPractice = Click("tutorial-practice", () => { EndTutorial(finished: true); Choose(Screen.Practice); });
             Click("practice-tutorial", StartTutorial);
             Click("home-tutorial", StartTutorial);
             _overlayCaption = _root.Q<Label>("overlay-caption");
@@ -1287,7 +1307,7 @@ namespace Ricochet.Client.App
             {
                 bool mine = match.BestPlayer == match.MyName;
                 _matchBest.text = $"{(mine ? "You" : match.BestPlayer)}  ·  {match.BestMoves} moves";
-                _matchBestSub.text = mine ? "Best so far. Find a shorter one to stay ahead." : "Best so far. Beat it to take the round.";
+                _matchBestSub.text = mine ? "You have the shortest solution." : "Beat this to take the lead.";
             }
             _matchWatch.style.display = match.CanWatchBest ? DisplayStyle.Flex : DisplayStyle.None;
             _matchWatch.SetEnabled(!Session.IsReplaying);
@@ -1430,9 +1450,9 @@ namespace Ricochet.Client.App
             _dailyStreak.text = daily.Streak.ToString();
             _dailyDetail.text = error ? daily.Error
                 : loading ? ""
-                : daily.IsPerfect ? "You found the best possible solution. See you tomorrow!"
-                : solved ? "Keep going: a shorter solution beats your best, until midnight."
-                : "Solve it in as few moves as you can. Your time only counts while it's on screen (it pauses when you leave), and you can keep improving until midnight (Eastern).";
+                : daily.IsPerfect ? "That's the shortest solution. Nicely done!"
+                : solved ? "You can improve your score until midnight (Eastern)."
+                : "Fewest moves wins. Time breaks ties and pauses when you leave this screen.";
             _dailyCopy.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyRetry.style.display = error ? DisplayStyle.Flex : DisplayStyle.None;
             string notice = _daily.Notice ?? (daily.Submitting ? "Sending..." : null);
@@ -1873,10 +1893,9 @@ namespace Ricochet.Client.App
 
         private void ShowHome()
         {
-            string name = _game.PlayerName;
-            _homeTitle.text = name.Length > 0 ? $"Welcome back, {name}" : "Welcome to Ricochet";
+            _homeTitle.text = "Ricochet";
             int streak = _daily.KnownStreak;
-            _homeDailyTitle.text = "Daily Puzzle";
+            _homeDailyTitle.text = "Daily puzzle";
             _homeDailyStreak.text = $"{streak}-day streak";
             _homeDailyStreak.style.display = streak > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _playStatus.text = _game.Status.StartsWith("Join failed") || _game.Status.StartsWith("Enter") ? _game.Status : "";
@@ -1895,7 +1914,7 @@ namespace Ricochet.Client.App
             string color = ColorUtility.ToHtmlStringRGB(Readable(targetColor));
             // Always one line, so the board never shrinks: the short form ("Red robot to its target in 6") when the
             // sentence doesn't fit beside the banner (a narrow stage, a replay's longer banner), else an ellipsis.
-            string full = $"Get <b><color=#{color}>{robot}</color></b> to its target" + (best > 0 ? $" in {best} moves" : "");
+            string full = $"Get <b><color=#{color}>{robot}</color></b> to its target" + (best > 0 ? $" in {best} move{(best == 1 ? "" : "s")}" : "");
             string brief = $"<b><color=#{color}>{(target.Robot.HasValue ? $"{target.Robot.Value} robot" : "Any robot")}</color></b> to its target" + (best > 0 ? $" in {best}" : "");
             _goalLabel.text = Compact || !GoalFits(full) ? brief : full;
 
@@ -1990,21 +2009,48 @@ namespace Ricochet.Client.App
             PlayerPrefs.SetInt(TipSeenKey, 1); // the card says how to move
             PlayerPrefs.Save();
             _tutorial.Start();
-            _tutorialShown = null;
             UsageTracker.Track("tutorial_start");
-            Scratchpad.ShowTutorial(_tutorial.Round, TutorialState.BestMoves);
+            ShowTutorialLesson();
             _chosen = Screen.Home;
         }
 
-        // Skip or Start playing: Home (the daily puzzle and Play with friends come next), a normal practice board behind it.
+        // Skip, or one of the done screen's buttons: a normal practice board behind whatever comes next.
         private void EndTutorial(bool finished)
         {
             UsageTracker.Track(finished ? "tutorial_finish" : "tutorial_skip");
             _tutorial.End();
             _tutorialCard.RemoveFromClassList("is-visible");
+            Scratchpad.ShowHint(null);
             Scratchpad.PlayOffline();
             _chosen = Screen.Home;
             _scrolledFor = null;
+        }
+
+        private void NextTutorialLesson()
+        {
+            UsageTracker.Track("tutorial_lesson_" + _tutorial.Lesson);
+            _tutorial.NextLesson();
+            ShowTutorialLesson();
+        }
+
+        private void ShowTutorialLesson()
+        {
+            _tutorialShown = null;
+            _tutorialHintShown = null;
+            _tutorialSolvedAt = _tutorialAstrayAt = -1f;
+            Scratchpad.ShowHint(null);
+            if (_tutorial.Round != null)
+                Scratchpad.ShowTutorial(_tutorial.Round, _tutorial.BestMoves);
+            // The done screen's crew pops up again each time it opens.
+            foreach (VisualElement pawn in _tutorialPawns)
+                pawn.AddToClassList("is-hidden");
+        }
+
+        // Lesson 4: back to the start, with the best solution suggested one move at a time.
+        private void ShowMeTutorial()
+        {
+            _tutorial.ShowMe();
+            Scratchpad.ResetToStart();
         }
 
         private void PrepareTutorial()
@@ -2017,42 +2063,92 @@ namespace Ricochet.Client.App
                 if (_newPlayer && !_game.LaunchedIntoLobby && !_game.SkipTutorial)
                     StartTutorial();
             }
-            if (_tutorial.IsActive && Session.Round != _tutorial.Round)
+            if (_tutorial.IsActive && !_tutorial.IsDone && Session.Round != _tutorial.Round)
+            {
                 _tutorial.End(); // another board took over (the daily, a lobby): the tutorial is over
+                Scratchpad.ShowHint(null);
+            }
         }
 
         private void ShowTutorial()
         {
-            bool show = _tutorial.IsActive && !BoardHidden;
+            bool show = _tutorial.IsActive && _layout != Layout.Rotate;
             _tutorialCard.EnableInClassList("is-visible", show);
+            _app.EnableInClassList("app--tutorial-done", _tutorial.IsDone);
+            _tutorialCard.EnableInClassList("is-done", _tutorial.IsDone);
+            _undo.EnableInClassList("btn--primary", show && _tutorial.Overshooting);
             if (!show)
                 return;
 
-            int moves = Session.Moves.Count;
-            _tutorial.Update(Session.Robots, moves, Session.IsSolved);
-            if (_tutorial.Step != _tutorialShown)
+            bool done = _tutorial.IsDone;
+            if (!done)
             {
-                _tutorialShown = _tutorial.Step;
-                _tutorialStepAt = Time.time;
-                if (_tutorial.RobotToSelect is RobotColor robot && Session.AcceptsInput)
-                    Scratchpad.SelectRobot(robot);
-            }
-            bool solved = _tutorial.Step == TutorialStep.Solved;
-            if (solved && Time.time - _tutorialStepAt <= 1.2f)
-                return;
+                _tutorial.Update(Session.Robots, Session.Moves.Count, Session.IsSolved);
+                if (_tutorial.Solved && _tutorialSolvedAt < 0f)
+                    _tutorialSolvedAt = Time.time;
+                else if (!_tutorial.Solved)
+                    _tutorialSolvedAt = -1f;
 
-            bool touch = Touch || Compact;
-            _tutorialBadge.text = (_tutorial.Progress + 1).ToString();
-            _tutorialBadge.EnableInClassList("is-solved", solved);
-            _tutorialTitle.text = _tutorial.Title(moves);
-            _tutorialBody.text = _tutorial.Body(touch, moves);
-            for (int i = 0; i < _tutorialDots.Count; i++)
-            {
-                _tutorialDots[i].EnableInClassList("is-on", i <= _tutorial.Progress);
-                _tutorialDots[i].EnableInClassList("is-current", i == _tutorial.Progress);
+                // A move off the lesson's path: say so, then take it back.
+                if (_tutorial.WentAstray && _tutorialAstrayAt < 0f)
+                    _tutorialAstrayAt = Time.time;
+                else if (!_tutorial.WentAstray)
+                    _tutorialAstrayAt = -1f;
+                else if (Time.time - _tutorialAstrayAt > 0.8f && Session.AcceptsInput && !Session.IsSolved)
+                    Scratchpad.Perform(ControlAction.Undo);
+
+                if (!Equals(_tutorial.Hint, _tutorialHintShown))
+                {
+                    _tutorialHintShown = _tutorial.Hint;
+                    if (_tutorial.RobotToSelect is RobotColor robot && Session.AcceptsInput)
+                        Scratchpad.SelectRobot(robot);
+                }
+                // The hint waits for the slide to finish, so the dot shows where the robot will stop from where it stands.
+                Scratchpad.ShowHint(Session.AcceptsInput ? _tutorial.Hint : null);
             }
-            _tutorialSkip.style.display = solved ? DisplayStyle.None : DisplayStyle.Flex;
-            _tutorialDone.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // The solved line waits for the burst; until then the lesson's last line stays up.
+            bool celebrating = _tutorial.Solved && Time.time - _tutorialSolvedAt <= 1.2f;
+            string line = done ? "Fewest moves wins." : celebrating ? _tutorialLine.text : _tutorial.Line(Touch || Compact);
+            if (line != _tutorialShown)
+            {
+                _tutorialShown = line;
+                _tutorialLine.text = line;
+                // Rise in: start hidden for a frame, then let the transition bring it up.
+                _tutorialLine.AddToClassList("is-fresh");
+                _tutorialLine.schedule.Execute(() => _tutorialLine.RemoveFromClassList("is-fresh")).ExecuteLater(16);
+            }
+            _tutorialLine.EnableInClassList("is-warning", !done && (_tutorial.WentAstray || _tutorial.Overshooting));
+            _tutorialKicker.text = _tutorial.Kicker.ToUpperInvariant();
+            _tutorialKicker.style.display = done ? DisplayStyle.None : DisplayStyle.Flex;
+
+            for (int i = 0; i < _tutorialPegs.Count; i++)
+            {
+                Color color = Theme.RobotColor((RobotColor)i);
+                bool reached = done || i < _tutorial.Lesson;
+                Color off = new Color(0.925f, 0.871f, 0.757f, 0.18f);
+                _tutorialPegs[i].style.backgroundColor = reached ? color : off;
+                _tutorialPegs[i].EnableInClassList("is-current", !done && i == _tutorial.Lesson - 1);
+                _tutorialPawns[i].style.backgroundColor = color;
+                if (done && _tutorialPawns[i].ClassListContains("is-hidden"))
+                {
+                    VisualElement pawn = _tutorialPawns[i];
+                    pawn.schedule.Execute(() => pawn.RemoveFromClassList("is-hidden")).ExecuteLater(120 + 90 * i);
+                }
+            }
+
+            bool solved = !done && _tutorial.Solved && !celebrating;
+            _tutorialSkip.style.display = done ? DisplayStyle.None : DisplayStyle.Flex;
+            _tutorialShowMe.style.display = !done && !celebrating && _tutorial.CanShowMe ? DisplayStyle.Flex : DisplayStyle.None;
+            _tutorialNext.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
+            _tutorialNext.text = _tutorial.Lesson == TutorialState.LessonCount ? "Done" : "Next";
+            _tutorialDaily.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+            _tutorialPractice.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // Enter goes on, like the green button.
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (solved && keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
+                NextTutorialLesson();
         }
 
         // Whether the goal text fits on one line in the room beside the icon (the goal's width doesn't depend on its text).

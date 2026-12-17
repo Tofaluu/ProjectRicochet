@@ -42,7 +42,7 @@ namespace Ricochet.Client.Network
 
         /// <summary>
         /// One of the server's known kinds: visit, practice_solve, lobby_join, daily_open, daily_solve, tutorial_start,
-        /// tutorial_finish, tutorial_skip.
+        /// tutorial_finish, tutorial_skip, tutorial_lesson_1 to tutorial_lesson_4.
         /// </summary>
         public static void Track(string kind)
         {

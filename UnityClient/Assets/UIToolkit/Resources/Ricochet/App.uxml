@@ -46,14 +46,18 @@
         <ui:VisualElement name="main" class="main" picking-mode="Ignore">
             <ui:VisualElement name="tutorial-card" class="tutorial-card">
                 <ui:VisualElement class="tutorial-head">
-                    <ui:Label name="tutorial-badge" text="1" class="tutorial-badge" />
-                    <ui:Label name="tutorial-title" text="" class="tutorial-title" />
+                    <ui:VisualElement name="tutorial-pegs" class="tutorial-pegs" />
+                    <ui:Button name="tutorial-skip" text="Skip" class="tutorial-skip" />
                 </ui:VisualElement>
-                <ui:Label name="tutorial-body" text="" class="tutorial-body" />
+                <ui:Label name="tutorial-kicker" text="" class="tutorial-kicker" />
+                <ui:VisualElement name="tutorial-crew" class="tutorial-crew" />
+                <ui:Label name="tutorial-line" text="" class="tutorial-line" />
+                <ui:Label name="tutorial-sub" text="New puzzle every day." class="tutorial-sub" />
                 <ui:VisualElement class="tutorial-foot">
-                    <ui:VisualElement name="tutorial-dots" class="tutorial-dots" />
-                    <ui:Button name="tutorial-skip" text="Skip tutorial" class="btn btn--ghost btn--small" />
-                    <ui:Button name="tutorial-done" text="Start playing" class="btn btn--primary btn--small" />
+                    <ui:Button name="tutorial-showme" text="Show me" class="btn" />
+                    <ui:Button name="tutorial-next" text="Next" class="btn btn--primary tutorial-next" />
+                    <ui:Button name="tutorial-daily" text="Play today’s puzzle" class="btn btn--daily tutorial-wide" />
+                    <ui:Button name="tutorial-practice" text="Practice first" class="btn tutorial-wide" />
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="stage" class="stage" picking-mode="Ignore">
@@ -81,19 +85,19 @@
             <ui:ScrollView name="side" class="side">
 
                 <ui:VisualElement name="screen-home" class="screen">
-                    <ui:Label name="home-title" text="Welcome to Ricochet" class="h1 gap-s" />
-                    <ui:Label text="Slide the robots, find the shortest path to the target." class="muted body gap-l" />
+                    <ui:Label name="home-title" text="Ricochet" class="h1 gap-s" />
+                    <ui:Label text="Slide the robots. Reach the target in the fewest moves." class="muted body gap-l" />
 
                     <ui:VisualElement class="card card--daily">
                         <ui:VisualElement class="card-head">
                             <ui:VisualElement class="card-icon"><ui:VisualElement name="daily-icon-star" class="card-icon-star" /></ui:VisualElement>
                             <ui:VisualElement class="card-title">
-                                <ui:Label name="home-daily-title" text="Daily Puzzle" class="h2" />
-                                <ui:Label text="New every day at midnight (Eastern)" class="muted small" />
+                                <ui:Label name="home-daily-title" text="Daily puzzle" class="h2" />
+                                <ui:Label text="New puzzle at midnight (Eastern)" class="muted small" />
                             </ui:VisualElement>
                             <ui:Label name="home-daily-streak" text="5-day streak" class="pill pill--daily" />
                         </ui:VisualElement>
-                        <ui:Label text="One board for everyone. Fewest moves wins; your time only counts while the puzzle is on screen." class="body gap-m" />
+                        <ui:Label text="Same puzzle for everyone. Find the shortest solution." class="body gap-m" />
                         <ui:VisualElement class="row">
                             <ui:Button name="home-daily-play" text="Play today's puzzle" class="btn btn--daily" />
                         </ui:VisualElement>
@@ -101,25 +105,25 @@
 
                     <ui:VisualElement class="card">
                         <ui:Label text="Play with friends" class="h2 gap-s" />
-                        <ui:Label text="Race your friends on the same board: the shortest solution wins the round." class="muted body gap-m" />
+                        <ui:Label text="Same board. Shortest solution wins the round." class="muted body gap-m" />
                         <ui:VisualElement class="row">
-                            <ui:Button name="home-play" text="Create or join a lobby" class="btn btn--primary" />
+                            <ui:Button name="home-play" text="Create or join" class="btn btn--primary" />
                         </ui:VisualElement>
                     </ui:VisualElement>
 
                     <ui:VisualElement class="card">
                         <ui:Label text="Practice" class="h2 gap-s" />
-                        <ui:Label text="Play on a practice board any time. Puzzle mode deals boards that need exactly this many moves." class="muted body gap-m" />
+                        <ui:Label text="No timer, no score. Turn on puzzle mode to choose a move count." class="muted body gap-m" />
                         <ui:VisualElement name="home-puzzle-row" class="setting-row gap-s" />
                         <ui:VisualElement name="home-stepper-slot" />
-                        <ui:Button name="home-practice-open" text="Open the practice board" class="btn compact-only home-practice-open" />
+                        <ui:Button name="home-practice-open" text="Start practicing" class="btn compact-only home-practice-open" />
                     </ui:VisualElement>
                     <ui:Button name="home-tutorial" text="Play the tutorial" class="btn btn--ghost btn--small tutorial-replay" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-practice" class="screen">
                     <ui:Label text="Practice" class="h1 gap-s" />
-                    <ui:Label text="Free play: no timer, no score. Try to match the shortest possible solution." class="muted body gap-l" />
+                    <ui:Label text="Take your time. Find the shortest solution." class="muted body gap-l" />
                     <ui:VisualElement class="card">
                         <ui:Label text="PUZZLE MODE" class="h3 gap-s" />
                         <ui:VisualElement name="practice-puzzle-row" class="setting-row gap-s" />
@@ -127,7 +131,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement class="card">
                         <ui:Label text="HOW TO PLAY" class="h3 gap-s" />
-                        <ui:Label text="Robots slide until they hit a wall or another robot. Get the robot shown above onto its target in as few moves as you can." class="body gap-m" />
+                        <ui:Label text="Robots stop at walls and other robots. Get the marked robot to its target in the fewest moves." class="body gap-m" />
                         <ui:Label text="Click a robot, then a dot to move it, or drag it." class="muted small gap-s" />
                         <!-- Keys, one per row (1-4 and Tab still pick robots too; left out to keep it short). Hidden on touch screens. -->
                         <ui:VisualElement name="practice-keys" class="key-list">
@@ -138,13 +142,13 @@
                             <ui:VisualElement class="key-row"><ui:Label text="N" class="key-name" /><ui:Label text="New board" class="key-what" /></ui:VisualElement>
                             <ui:VisualElement class="key-row"><ui:Label text="H" class="key-name" /><ui:Label text="Shortest solution" class="key-what" /></ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:Button name="practice-tutorial" text="Play the tutorial" class="btn btn--small tutorial-replay" />
+                        <ui:Button name="practice-tutorial" text="Try the tutorial" class="btn btn--small tutorial-replay" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-play" class="screen">
                     <ui:Label text="Play with friends" class="h1 gap-s" />
-                    <ui:Label text="Everyone gets the same board. The first solution starts a timer, shorter ones extend it, and the shortest when time runs out wins the round." class="muted body gap-l" />
+                    <ui:Label text="Find a shorter solution than your friends before time runs out." class="muted body gap-l" />
                     <ui:VisualElement class="card">
                         <ui:Label text="Your name" class="field-label" />
                         <ui:TextField name="play-name" max-length="20" class="field gap-m" />
@@ -156,7 +160,7 @@
                         </ui:VisualElement>
                         <ui:Label name="play-status" text="" class="muted small" style="margin-top: 10px;" />
                     </ui:VisualElement>
-                    <ui:Label text="Share the lobby code with your friends. Whoever creates the lobby picks the settings and starts the match." class="muted small" />
+                    <ui:Label text="Share your lobby code to invite friends. The host chooses the settings and starts the match." class="muted small" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-daily" class="screen">
@@ -192,7 +196,7 @@
                             <ui:Button name="daily-see-all" text="See all" class="btn btn--small btn--ghost" />
                         </ui:VisualElement>
                         <ui:VisualElement name="daily-strip" class="strip gap-m" />
-                        <ui:Label text="Missed a day? Past puzzles are always playable." class="muted small" />
+                        <ui:Label text="Play any past puzzle." class="muted small" />
                     </ui:VisualElement>
                     <ui:Label name="daily-next" text="" class="muted small gap-m" style="-unity-text-align: middle-center;" />
                     <ui:Button name="daily-back" text="Back to practice" class="btn" />

@@ -2,85 +2,65 @@ using SharedLogic;
 
 namespace Ricochet.Client.Game
 {
-    public enum TutorialStep
-    {
-        /// <summary>Nothing moved yet: try moving green right.</summary>
-        Slide,
-        /// <summary>Green slid past the cell above its target, to the edge.</summary>
-        Overshot,
-        /// <summary>Back at the start after overshooting: move red up first.</summary>
-        Blocker,
-        /// <summary>Red is in place: now green right.</summary>
-        MoveRight,
-        /// <summary>Green stopped right above the target: now down into it.</summary>
-        MoveDown,
-        /// <summary>Some other position: reset and try again.</summary>
-        Astray,
-        Solved,
-    }
-
     /// <summary>
-    /// The first-time tutorial: a hand-made board solved in 3 moves. Like every target, green's sits in an L of two walls
-    /// (left and bottom), so it has to come in from above. Green going right slides past; red going up first stops under a
-    /// wall right where green needs to stop, then green right and down. Which prompt to show is worked out from where the
-    /// robots are. Plain C#: AppUI shows it.
+    /// The first-time tutorial: four short lessons on small 8x8 boards, one idea each, then a done screen.
+    /// 1 sliding (one move), 2 lining up (two moves), 3 a blocker (with a planned miss first), 4 on your own (a two-robot
+    /// board with no hints; "Show me" after a while). Robots a lesson doesn't use stand off the board, where nothing can
+    /// bump into them and the board doesn't draw them. What to say and which move to suggest come from where the robots
+    /// are. Plain C#: AppUI shows it.
     /// </summary>
     public sealed class TutorialState
     {
-        public static readonly GridPos GreenStart = new GridPos(2, 14);
-        public static readonly GridPos TargetCell = new GridPos(11, 11);
-        public static readonly GridPos Overshoot = new GridPos(15, 14);
-        public static readonly GridPos AboveTarget = new GridPos(11, 14);
-        public static readonly GridPos RedStart = new GridPos(12, 8);
-        public static readonly GridPos RedBlock = new GridPos(12, 14);
-        public const int BestMoves = 3;
+        public const int LessonCount = 4;
+
+        /// <summary>Where a robot the lesson doesn't use stands: off the board.</summary>
+        public static readonly GridPos OffBoard = new GridPos(-100, -100);
+
+        // Lesson 4 offers the answer after this many moves without solving it.
+        private const int ShowMeAfter = 5;
+
+        private static readonly string[] Titles = { "Sliding", "Lining up", "Blockers", "On your own" };
+        private static readonly int[] Best = { 1, 2, 3, 3 };
 
         private bool _overshot;
 
         public bool IsActive { get; private set; }
-        /// <summary>The tutorial's board while it runs (another board on screen means the player left it).</summary>
+
+        /// <summary>1 to <see cref="LessonCount"/>; past that, the done screen.</summary>
+        public int Lesson { get; private set; }
+
+        public bool IsDone => IsActive && Lesson > LessonCount;
+
+        /// <summary>The lesson's board (null on the done screen).</summary>
         public RoundSetup Round { get; private set; }
-        public TutorialStep Step { get; private set; }
 
-        /// <summary>
-        /// The board: green near the top left, its target below and to the right in a corner of walls, red below the wall
-        /// that stops it beside the cell above the target. The other targets and walls sit away from those paths.
-        /// </summary>
-        public static RoundSetup Board()
-        {
-            var grid = new GridState();
-            grid.AddBlockedArea(new GridPos(7, 7), 2, 2);
-            grid.AddTarget(new Target(TargetCell, RobotColor.Green));
-            grid.AddWall(TargetCell, Direction.Left);
-            grid.AddWall(TargetCell, Direction.Down);
-            grid.AddWall(RedBlock, Direction.Up); // red going up stops beside the cell above the target
-            // Decoration: other targets in their corners, a few edge stubs.
-            grid.AddTarget(new Target(new GridPos(4, 3), RobotColor.Red));
-            grid.AddWall(new GridPos(4, 3), Direction.Down);
-            grid.AddWall(new GridPos(4, 3), Direction.Left);
-            grid.AddTarget(new Target(new GridPos(13, 12), RobotColor.Blue));
-            grid.AddWall(new GridPos(13, 12), Direction.Down);
-            grid.AddWall(new GridPos(13, 12), Direction.Right);
-            grid.AddTarget(new Target(new GridPos(5, 12), RobotColor.Yellow));
-            grid.AddWall(new GridPos(5, 12), Direction.Down);
-            grid.AddWall(new GridPos(5, 12), Direction.Right);
-            grid.AddTarget(new Target(new GridPos(10, 2), RobotColor.Green));
-            grid.AddWall(new GridPos(10, 2), Direction.Down);
-            grid.AddWall(new GridPos(10, 2), Direction.Right);
-            grid.AddWall(new GridPos(0, 5), Direction.Up);
-            grid.AddWall(new GridPos(15, 4), Direction.Up);
-            grid.AddWall(new GridPos(6, 0), Direction.Right);
-            var robots = new RobotPositions(RedStart, new GridPos(5, 9), GreenStart, new GridPos(14, 9));
-            return new RoundSetup(grid, robots, 0);
-        }
+        public int BestMoves => Lesson >= 1 && Lesson <= LessonCount ? Best[Lesson - 1] : 0;
+        public string LessonTitle => Lesson >= 1 && Lesson <= LessonCount ? Titles[Lesson - 1] : "";
 
-        public void Start()
-        {
-            IsActive = true;
-            _overshot = false;
-            Step = TutorialStep.Slide;
-            Round = Board();
-        }
+        /// <summary>The move to suggest now (its stop dot pulses), or null.</summary>
+        public Move? Hint { get; private set; }
+
+        /// <summary>The robots are off the lesson's path: say so, then take the move back.</summary>
+        public bool WentAstray { get; private set; }
+
+        /// <summary>Lesson 3's planned miss is on the board: Undo is the way on.</summary>
+        public bool Overshooting { get; private set; }
+
+        public bool Solved { get; private set; }
+
+        /// <summary>Lesson 4: walking the player through the best solution.</summary>
+        public bool ShowingMe { get; private set; }
+
+        public bool CanShowMe { get; private set; }
+
+        public int Moves { get; private set; }
+
+        /// <summary>The robot to select for the player (the hint's, else the lesson's target robot).</summary>
+        public RobotColor? RobotToSelect => Hint?.Robot ?? Round?.Target.Robot;
+
+        public void Start() => Begin(1);
+
+        public void NextLesson() => Begin(Lesson + 1);
 
         public void End()
         {
@@ -88,74 +68,150 @@ namespace Ricochet.Client.Game
             Round = null;
         }
 
-        /// <summary>Works out the step from the board; true if it changed.</summary>
-        public bool Update(RobotPositions robots, int moves, bool solved)
+        /// <summary>Lesson 4: start the board again with the best solution suggested one move at a time.</summary>
+        public void ShowMe()
         {
-            TutorialStep before = Step;
-            GridPos green = robots[RobotColor.Green], red = robots[RobotColor.Red];
-            bool othersHome = Round == null || (robots[RobotColor.Blue] == Round.Robots[RobotColor.Blue]
-                && robots[RobotColor.Yellow] == Round.Robots[RobotColor.Yellow]);
-            if (solved)
-                Step = TutorialStep.Solved;
-            else if (moves == 0)
-                Step = _overshot ? TutorialStep.Blocker : TutorialStep.Slide;
-            else if (othersHome && green == Overshoot && red == RedStart)
-            {
-                Step = TutorialStep.Overshot;
-                _overshot = true;
-            }
-            else if (othersHome && red == RedBlock && green == GreenStart)
-                Step = TutorialStep.MoveRight;
-            else if (othersHome && red == RedBlock && green == AboveTarget)
-                Step = TutorialStep.MoveDown;
-            else
-                Step = TutorialStep.Astray;
-            return Step != before;
+            ShowingMe = true;
         }
 
-        /// <summary>Which of the 4 progress dots is lit (0-3).</summary>
-        public int Progress => Step switch
+        private void Begin(int lesson)
         {
-            TutorialStep.Slide => 0,
-            TutorialStep.Overshot => 1,
-            TutorialStep.Solved => 3,
-            _ => 2,
-        };
+            IsActive = true;
+            Lesson = lesson;
+            Round = lesson <= LessonCount ? Board(lesson) : null;
+            _overshot = false;
+            ShowingMe = false;
+            Hint = null;
+            WentAstray = Overshooting = Solved = CanShowMe = false;
+            Moves = 0;
+            if (Round != null)
+                Update(Round.Robots, 0, false);
+        }
 
-        /// <summary>The robot the step is about, selected for the player when the step starts.</summary>
-        public RobotColor? RobotToSelect => Step switch
+        /// <summary>Works out what to say from the board; true if anything shown changed.</summary>
+        public bool Update(RobotPositions robots, int moves, bool solved)
         {
-            TutorialStep.Slide => RobotColor.Green,
-            TutorialStep.Blocker => RobotColor.Red,
-            TutorialStep.MoveRight => RobotColor.Green,
-            TutorialStep.MoveDown => RobotColor.Green,
-            _ => (RobotColor?)null,
-        };
+            if (Round == null)
+                return false;
+            Move? hintBefore = Hint;
+            bool astrayBefore = WentAstray, overBefore = Overshooting, solvedBefore = Solved, showBefore = CanShowMe;
+            int movesBefore = Moves;
 
-        public string Title(int moves) => Step switch
-        {
-            TutorialStep.Slide => "Robots slide until they hit something",
-            TutorialStep.Overshot => "It slid right past",
-            TutorialStep.Blocker => "Use another robot as a blocker",
-            TutorialStep.MoveRight => "Now move green right",
-            TutorialStep.MoveDown => "Now down into the target",
-            TutorialStep.Astray => "Not quite",
-            _ => moves <= BestMoves ? $"Solved in {moves} moves!" : $"Solved in {moves} moves",
-        };
+            Moves = moves;
+            Solved = solved;
+            Hint = null;
+            WentAstray = Overshooting = false;
+            bool At(RobotColor robot, int x, int y) => robots[robot] == new GridPos(x, y);
 
-        /// <summary>The prompt, worded for a touch screen (tap, swipe) or a mouse and keyboard.</summary>
-        public string Body(bool touch, int moves) => Step switch
+            if (!solved)
+            {
+                switch (Lesson)
+                {
+                    case 1:
+                        if (moves == 0) Hint = new Move(RobotColor.Green, Direction.Right);
+                        else WentAstray = true;
+                        break;
+                    case 2:
+                        if (moves == 0) Hint = new Move(RobotColor.Green, Direction.Down);
+                        else if (moves == 1 && At(RobotColor.Green, 1, 2)) Hint = new Move(RobotColor.Green, Direction.Right);
+                        else WentAstray = true;
+                        break;
+                    case 3:
+                        if (moves == 0) Hint = _overshot ? new Move(RobotColor.Red, Direction.Up) : new Move(RobotColor.Green, Direction.Right);
+                        else if (At(RobotColor.Green, 7, 6) && At(RobotColor.Red, 6, 2)) Overshooting = _overshot = true;
+                        else if (At(RobotColor.Red, 6, 6) && At(RobotColor.Green, 0, 6)) Hint = new Move(RobotColor.Green, Direction.Right);
+                        else if (At(RobotColor.Red, 6, 6) && At(RobotColor.Green, 5, 6)) Hint = new Move(RobotColor.Green, Direction.Down);
+                        else WentAstray = true;
+                        break;
+                    default:
+                        if (ShowingMe)
+                        {
+                            if (moves == 0) Hint = new Move(RobotColor.Yellow, Direction.Left);
+                            else if (moves == 1 && At(RobotColor.Yellow, 0, 0)) Hint = new Move(RobotColor.Green, Direction.Down);
+                            else if (moves == 2 && At(RobotColor.Green, 0, 1)) Hint = new Move(RobotColor.Green, Direction.Right);
+                        }
+                        break;
+                }
+            }
+            CanShowMe = Lesson == LessonCount && !ShowingMe && (solved ? moves > BestMoves : moves >= ShowMeAfter);
+
+            return !Equals(Hint, hintBefore) || WentAstray != astrayBefore || Overshooting != overBefore || Solved != solvedBefore
+                || CanShowMe != showBefore || Moves != movesBefore;
+        }
+
+        /// <summary>"Lesson 3 of 4 · Blockers".</summary>
+        public string Kicker => IsDone ? "" : $"Lesson {Lesson} of {LessonCount} · {LessonTitle}";
+
+        /// <summary>The one line for the player, worded for a touch screen or a mouse.</summary>
+        public string Line(bool touch)
         {
-            TutorialStep.Slide => "Get the green robot onto the green triangle. Try moving it right: " +
-                (touch ? "swipe it or tap the dot." : "press the right arrow key or click the dot."),
-            TutorialStep.Overshot => "Robots only stop at walls, the edge or another robot, and nothing stopped it above the target. " +
-                (touch ? "Tap Undo" : "Press Z to undo") + " and find something to stop it.",
-            TutorialStep.Blocker => "Move the red robot up first. It stops under the wall, right where green needs to stop.",
-            TutorialStep.MoveRight => "This time the red robot stops it right above the target.",
-            TutorialStep.MoveDown => "Targets sit in a corner of two walls. Coming in from above, the bottom wall stops it right on the triangle.",
-            TutorialStep.Astray => (touch ? "Tap Reset" : "Press R") + " to put the robots back and try again.",
-            _ => (moves <= BestMoves ? "" : $"The best is {BestMoves}. ") +
-                "That's the game: get the robot to its target in as few moves as you can. Fewest moves wins.",
-        };
+            if (WentAstray)
+                return "Not that way.";
+            if (Overshooting)
+                return "Too far. Nothing stopped it.";
+            switch (Lesson)
+            {
+                case 1:
+                    return Solved ? "It slides until something stops it." : (touch ? "Tap the dot to slide green." : "Click the dot to slide green.");
+                case 2:
+                    return Solved ? "Line it up, then slide in." : Moves == 0 ? "Move green down." : "Now right.";
+                case 3:
+                    if (Solved) return "Red was the wall.";
+                    if (Moves == 0) return _overshot ? "Move red up first." : "Slide green right.";
+                    return Hint is Move m && m.Direction == Direction.Down ? "Now down." : "Now green right.";
+                case 4:
+                    if (Solved) return Moves <= BestMoves ? "Three moves. That’s the best." : $"{Moves} moves. Best is {BestMoves}.";
+                    if (Hint is Move hint)
+                        return hint.Robot == RobotColor.Yellow ? "Yellow left first." : hint.Direction == Direction.Down ? "Now green down." : "Now right.";
+                    return $"Your turn. Best is {BestMoves}.";
+                default:
+                    return "Fewest moves wins.";
+            }
+        }
+
+        /// <summary>
+        /// A lesson's board, (0,0) bottom-left. Each target sits in its usual L of two walls; other walls are edge stubs.
+        /// </summary>
+        public static RoundSetup Board(int lesson)
+        {
+            var grid = new GridState(8, 8);
+            GridPos off = OffBoard;
+            RobotPositions robots; // red, blue, green, yellow
+            GridPos target;
+            switch (lesson)
+            {
+                case 1:
+                    target = new GridPos(6, 3);
+                    grid.AddWall(target, Direction.Right);
+                    grid.AddWall(target, Direction.Up);
+                    robots = new RobotPositions(off, off, new GridPos(1, 3), off);
+                    break;
+                case 2:
+                    target = new GridPos(5, 2);
+                    grid.AddWall(target, Direction.Right);
+                    grid.AddWall(target, Direction.Down);
+                    grid.AddWall(new GridPos(1, 2), Direction.Down); // green going down stops in the target's row
+                    robots = new RobotPositions(off, off, new GridPos(1, 6), off);
+                    break;
+                case 3:
+                    target = new GridPos(5, 4);
+                    grid.AddWall(target, Direction.Left);
+                    grid.AddWall(target, Direction.Down);
+                    grid.AddWall(new GridPos(6, 6), Direction.Up); // red going up stops beside the square above the target
+                    robots = new RobotPositions(new GridPos(6, 2), off, new GridPos(0, 6), off);
+                    break;
+                default:
+                    // Best: yellow left, green down (yellow is the floor), green right. Green alone needs 6.
+                    target = new GridPos(4, 1);
+                    grid.AddWall(target, Direction.Up);
+                    grid.AddWall(target, Direction.Right);
+                    grid.AddWall(new GridPos(7, 3), Direction.Down);
+                    grid.AddWall(new GridPos(7, 1), Direction.Down);
+                    robots = new RobotPositions(off, off, new GridPos(0, 2), new GridPos(3, 0));
+                    break;
+            }
+            grid.AddTarget(new Target(target, RobotColor.Green));
+            return new RoundSetup(grid, robots, 0);
+        }
     }
 }

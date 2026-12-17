@@ -54,7 +54,7 @@ namespace Ricochet.Client.App
 
         // The board isn't on screen: compact Home, or the rotate notice.
         // The daily screen hides the board until today's puzzle is on it (no flash of the practice board while it loads).
-        private bool BoardHidden => _layout == Layout.Rotate || (Compact && Current == Screen.Home && !_tutorial.IsActive)
+        private bool BoardHidden => _layout == Layout.Rotate || _tutorial.IsDone || (Compact && Current == Screen.Home && !_tutorial.IsActive)
             || (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard);
 
         private void InitLayout()

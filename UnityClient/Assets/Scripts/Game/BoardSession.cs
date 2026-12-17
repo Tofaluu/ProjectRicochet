@@ -117,7 +117,14 @@ namespace Ricochet.Client.Game
             Selected = Round.Target.Robot ?? RobotColor.Red;
         }
 
-        public void Select(RobotColor robot) => Selected = robot;
+        /// <summary>Whether the robot is in play: a lesson leaves the robots it doesn't use off the board.</summary>
+        public bool IsOnBoard(RobotColor robot) => Round.Grid.IsInBounds(Robots[robot]);
+
+        public void Select(RobotColor robot)
+        {
+            if (IsOnBoard(robot))
+                Selected = robot;
+        }
 
         /// <summary>
         /// Selects the next robot along the board as it stands: left to right by column, top first within a column
@@ -125,13 +132,16 @@ namespace Ricochet.Client.Game
         /// </summary>
         public void SelectNext(int step = 1)
         {
-            var order = new RobotColor[Robot.Count];
+            var onBoard = new List<RobotColor>(Robot.Count);
             for (int r = 0; r < Robot.Count; r++)
-                order[r] = (RobotColor)r;
+                if (IsOnBoard((RobotColor)r))
+                    onBoard.Add((RobotColor)r);
+            if (onBoard.Count == 0)
+                return;
             RobotPositions robots = Robots;
-            Array.Sort(order, (a, b) => robots[a].X != robots[b].X ? robots[a].X.CompareTo(robots[b].X) : robots[b].Y.CompareTo(robots[a].Y));
-            int at = Array.IndexOf(order, Selected);
-            Selected = order[((at + step) % Robot.Count + Robot.Count) % Robot.Count];
+            onBoard.Sort((a, b) => robots[a].X != robots[b].X ? robots[a].X.CompareTo(robots[b].X) : robots[b].Y.CompareTo(robots[a].Y));
+            int at = onBoard.IndexOf(Selected);
+            Selected = onBoard[((at + step) % onBoard.Count + onBoard.Count) % onBoard.Count];
         }
 
         /// <summary>Moves the selected robot; false if it can't move or the board is already solved.</summary>

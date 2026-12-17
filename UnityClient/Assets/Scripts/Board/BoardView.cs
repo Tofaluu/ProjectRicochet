@@ -82,7 +82,7 @@ namespace Ricochet.Client.Board
         // The active target's symbol when it's the any-robot target: its four colours turn slowly.
         private SpriteRenderer _anySpin;
         // Light and dark shading turning round the frame while it shows a replay (masked to the frame's shape).
-        // The selection ring's two looks (Settings: dashed or the chasing head, the default).
+        // The selection ring's two looks (Settings: dashed by default, or the chasing head).
         private Sprite _cometRing, _dashedRing;
         private SpriteRenderer _targetGlow;
         private float _targetGlowFrom;
@@ -97,6 +97,13 @@ namespace Ricochet.Client.Board
         private bool _notShorter;
         private float _shakeUntil = -1f;
         private readonly SpriteRenderer[] _moveDots = new SpriteRenderer[4];
+        // The tutorial's suggested move: its stop dot pulses in the robot's colour and a dotted trail marches to it.
+        private const float HintTrailDot = 0.12f;
+        private const float HintTrailGap = 0.34f;
+        private readonly SpriteRenderer[] _hintTrail = new SpriteRenderer[24];
+        private RobotColor _hintRobot;
+        private GridPos? _hintStop;
+        private int _hotDot = -1;
 
         public static Vector3 CellCenter(GridPos pos) => new Vector3(pos.X + 0.5f, pos.Y + 0.5f, 0f);
 
@@ -248,6 +255,11 @@ namespace Ricochet.Client.Board
 
             foreach (RobotColor color in AllRobots)
                 _robots[color] = CreateRobot(color, robots[color], round.Target.Robot == color);
+            for (int i = 0; i < _hintTrail.Length; i++)
+            {
+                _hintTrail[i] = CreateSprite("Hint Trail", ShapeSprites.Circle, Color.white, Vector3.zero, new Vector2(HintTrailDot, HintTrailDot), GhostOrder);
+                _hintTrail[i].enabled = false;
+            }
             ShowRobots(robots, instant: true);
         }
 
@@ -270,6 +282,8 @@ namespace Ricochet.Client.Board
                 // A robot still sliding from the previous move finishes it instantly first; otherwise
                 // it would cut diagonally from mid-slide to the new destination.
                 robot.Root.localPosition = robot.Destination;
+                // A lesson leaves the robots it doesn't use off the board: they aren't drawn.
+                robot.Root.gameObject.SetActive(_round == null || _round.Grid.IsInBounds(robots[pair.Key]));
 
                 Vector3 destination = CellCenter(robots[pair.Key]);
                 Vector3 delta = destination - robot.Destination;
@@ -332,6 +346,7 @@ namespace Ricochet.Client.Board
             // Neutral and dark (like chess.com's): a robot-coloured dot would look like a target (blue = circle).
             Color color = Style.Wall;
             color.a = 0.3f;
+            _hotDot = -1;
             for (int i = 0; i < _moveDots.Length; i++)
             {
                 SpriteRenderer dot = _moveDots[i];
@@ -341,7 +356,51 @@ namespace Ricochet.Client.Board
                 if (!dot.enabled)
                     continue;
                 dot.transform.localPosition = CellCenter(stops[i].Value);
-                dot.color = color;
+                dot.transform.localScale = new Vector3(0.34f, 0.34f, 1f);
+                // Except the tutorial's suggested stop, which is the one dot worth looking at.
+                bool hot = _hintStop == stops[i] && robot == _hintRobot;
+                dot.color = hot ? Colors.RobotColor(robot) : color;
+                if (hot)
+                    _hotDot = i;
+            }
+        }
+
+        /// <summary>The tutorial's suggested move (null = none): where <paramref name="robot"/> would stop, <paramref name="stop"/>.</summary>
+        public void ShowHint(RobotColor robot, GridPos? stop)
+        {
+            _hintRobot = robot;
+            _hintStop = stop;
+        }
+
+        // The suggested stop dot breathes, and dots march from the robot to it.
+        private void AnimateHint(float time)
+        {
+            _robots.TryGetValue(_hintRobot, out RobotVisual robot);
+            bool show = _hotDot >= 0 && _hintStop.HasValue && robot != null && !robot.Moving;
+            if (show && _moveDots[_hotDot] != null)
+            {
+                float pulse = 0.34f * (1.05f + 0.22f * Mathf.Sin(time * 5.5f));
+                _moveDots[_hotDot].transform.localScale = new Vector3(pulse, pulse, 1f);
+            }
+            Vector3 from = show ? robot.Destination : Vector3.zero, to = show ? CellCenter(_hintStop.Value) : Vector3.zero;
+            float length = Vector3.Distance(from, to);
+            Vector3 along = length > 0f ? (to - from) / length : Vector3.zero;
+            float phase = time * 0.9f % 1f * HintTrailGap;
+            Color tint = show ? Colors.RobotColor(_hintRobot) : Color.clear;
+            for (int i = 0; i < _hintTrail.Length; i++)
+            {
+                SpriteRenderer dot = _hintTrail[i];
+                if (dot == null)
+                    continue;
+                // Leave the robot and the stop dot clear; fade in near the robot, out near the stop.
+                float d = 0.45f + phase + i * HintTrailGap;
+                dot.enabled = show && d < length - 0.3f;
+                if (!dot.enabled)
+                    continue;
+                dot.transform.localPosition = from + along * d;
+                float edge = Mathf.Clamp01(Mathf.Min(d - 0.45f, length - 0.3f - d) / 0.3f);
+                tint.a = 0.75f * edge;
+                dot.color = tint;
             }
         }
 
@@ -390,6 +449,7 @@ namespace Ricochet.Client.Board
             float time = Time.time;
             foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
                 AnimateRobot(pair.Key, pair.Value, time);
+            AnimateHint(time);
 
             if (_selectionRing != null && _robots.TryGetValue(_selected, out RobotVisual selected))
             {

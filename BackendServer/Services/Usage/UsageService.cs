@@ -125,6 +125,8 @@ namespace BackendServer.Services
         public static readonly IReadOnlyList<string> Kinds = new[]
         {
             "visit", "practice_solve", "lobby_join", "daily_open", "daily_solve", "tutorial_start", "tutorial_finish", "tutorial_skip",
+            // Each tutorial lesson finished (tutorial v2, 2026-12-17): where new players stop.
+            "tutorial_lesson_1", "tutorial_lesson_2", "tutorial_lesson_3", "tutorial_lesson_4",
         };
         /// <summary>Written by the server itself (<see cref="AccountService"/>), never accepted from the game.</summary>
         public const string AccountNew = "account_new", SignIn = "sign_in";
