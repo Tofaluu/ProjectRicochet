@@ -320,8 +320,8 @@
 .tutorial-crew { display: none; flex-direction: row; justify-content: center; margin: 18px 0 26px; }
 .tutorial-pawn { width: 40px; height: 40px; border-radius: 20px; margin: 0 7px; flex-direction: row; justify-content: center; align-items: center; transition-property: translate, opacity; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
 .tutorial-pawn.is-hidden { translate: 0 18px; opacity: 0; }
-.tutorial-eye { width: 9px; height: 11px; border-radius: 5px; margin: 0 2px; background-color: #ffffff; justify-content: flex-end; align-items: center; }
-.tutorial-pupil { width: 5px; height: 6px; border-radius: 3px; margin-bottom: 1px; background-color: #1b140f; }
+.tutorial-eye { width: 9px; height: 11px; border-radius: 5px; margin: 0 2px; background-color: #ffffff; justify-content: center; align-items: center; }
+.tutorial-pupil { width: 5px; height: 6px; border-radius: 3px; background-color: #1b140f; }
 /* Room for a button row on every step, so the card (and the phone board under it) never changes size. */
 .tutorial-foot { flex-direction: row; margin-top: 14px; min-height: 48px; }
 .app .tutorial-foot .btn { height: 48px; padding: 0 20px; font-size: 17px; margin: 0 10px 0 0; }
@@ -400,14 +400,17 @@
 .home-pawn { width: 28px; height: 28px; border-radius: 14px; margin-bottom: 5px; border-bottom-width: 3px; flex-direction: row; justify-content: center; align-items: center; transition-property: translate, opacity; transition-duration: 0.16s; transition-timing-function: ease-out; }
 .home-pawn.is-hop { translate: 0 -12px; }
 .home-week.is-hidden .home-pawn { translate: 0 6px; opacity: 0; transition-duration: 0s; }
-.home-eye { width: 6px; height: 7px; border-radius: 3px; margin: 0 1px; background-color: #ffffff; justify-content: flex-end; align-items: center; }
-.home-pupil { width: 3px; height: 4px; border-radius: 2px; margin-bottom: 1px; background-color: #1b140f; }
+.home-eye { width: 6px; height: 7px; border-radius: 3px; margin: 0 1px; background-color: #ffffff; justify-content: center; align-items: center; }
+.home-pupil { width: 3px; height: 4px; border-radius: 2px; background-color: #1b140f; }
 .app .home-daily-play { margin-top: 18px; height: 56px; font-size: 19px; }
 .home-daily-done { display: none; flex-direction: row; margin-top: 18px; }
 .home-daily.is-solved .home-daily-play { display: none; }
 .home-daily.is-solved .home-daily-done { display: flex; }
 .app .home-daily-done .btn { flex-grow: 1; flex-basis: 0; height: 54px; font-size: 17px; }
-.app .home-daily-done #home-daily-board { margin-left: 10px; }
+.app .home-daily-done #home-daily-share { margin-left: 10px; }
+/* Perfect: nothing left to improve, Share alone (and gold). */
+.home-daily.is-perfect #home-daily-again { display: none; }
+.app .home-daily.is-perfect #home-daily-share { margin-left: 0; background-color: var(--daily); color: var(--on-daily); }
 .home-daily-streak { margin-top: 12px; font-size: 14px; color: var(--muted); -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); transition-property: scale, color; transition-duration: 0.2s; transition-timing-function: ease-out-back; }
 .home-daily-streak.is-pop { scale: 1.18 1.18; color: var(--daily-text); }
 /* No calendar (offline, loading): the plain card. */

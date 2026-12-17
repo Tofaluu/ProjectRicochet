@@ -103,8 +103,8 @@
                         <ui:VisualElement name="home-week" class="home-week" />
                         <ui:Button name="home-daily-play" text="Play today’s puzzle" class="btn btn--daily home-daily-play" />
                         <ui:VisualElement name="home-daily-done" class="home-daily-done">
-                            <ui:Button name="home-daily-share" text="Share" class="btn btn--daily" />
-                            <ui:Button name="home-daily-board" text="Leaderboard" class="btn" />
+                            <ui:Button name="home-daily-again" text="Keep going" class="btn btn--daily" />
+                            <ui:Button name="home-daily-share" text="Share" class="btn" />
                         </ui:VisualElement>
                         <ui:Label name="home-daily-streak" text="" class="home-daily-streak" />
                     </ui:VisualElement>

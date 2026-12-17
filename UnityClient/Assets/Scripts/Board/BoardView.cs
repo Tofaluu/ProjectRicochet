@@ -328,6 +328,15 @@ namespace Ricochet.Client.Board
             }
         }
 
+        /// <summary>A new board: its robots pop in one after another (the board itself just appears). Moves work meanwhile.</summary>
+        public void DealIn()
+        {
+            int popped = 0;
+            foreach (RobotColor color in AllRobots)
+                if (_robots.TryGetValue(color, out RobotVisual robot) && robot.Root.gameObject.activeSelf)
+                    robot.PoppedInAt = Time.time + PopInStagger * popped++;
+        }
+
         public void ShowSelection(RobotColor robot)
         {
             // The blip is for the player's own picks; replays switch robots silently.

@@ -356,7 +356,7 @@ namespace Ricochet.Client.Scratchpad
         /// <summary>Shows a saved board again, robots where the player left them.</summary>
         public void RestoreBoard(SavedBoard saved)
         {
-            Show(saved.Round, saved.Practice, saved.Seed);
+            Show(saved.Round, saved.Practice, saved.Seed, deal: false);
             _shownShortest = saved.Shortest;
             if (saved.Moves.Count > 0)
                 Apply(() => Session.Restore(saved.Moves));
@@ -516,7 +516,7 @@ namespace Ricochet.Client.Scratchpad
             {
                 // Nothing on screen yet (the game just started): a random board to dim while searching.
                 RoundSetup placeholder = BoardGenerator.GenerateRound(new System.Random(_searchSeed));
-                Show(BoardCodec.Decode(BoardCodec.Encode(placeholder)), practice: true, _searchSeed);
+                Show(BoardCodec.Decode(BoardCodec.Encode(placeholder)), practice: true, _searchSeed, deal: false); // dimmed while searching
             }
             int moves = PlayerSettings.PracticeMoves;
             _search = new BoardSearch(moves, new System.Random(_searchSeed), PracticeSolverLimit, maxMoves: moves);
@@ -546,7 +546,8 @@ namespace Ricochet.Client.Scratchpad
 
         private void CancelSearch() => _search = null;
 
-        private void Show(RoundSetup round, bool practice, int seed = 0)
+        // deal: a board new to the player - its robots pop in one after another (not a board brought back as it was).
+        private void Show(RoundSetup round, bool practice, int seed = 0, bool deal = true)
         {
             CancelSearch();
             _tutorial = false;
@@ -555,6 +556,8 @@ namespace Ricochet.Client.Scratchpad
             Session.Load(round, practice, seed);
             _boardView.ShowHint(RobotColor.Green, null);
             _boardView.Build(round, Session.Robots);
+            if (deal && !Ricochet.Client.App.Viewport.ReducedMotion)
+                _boardView.DealIn();
             _boardView.ShowSelection(Session.Selected);
             FrameCamera();
         }

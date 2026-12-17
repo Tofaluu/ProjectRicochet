@@ -213,7 +213,8 @@ namespace Ricochet.Client.Game
             {
                 if (!Solved)
                     return ""; // the bars already say how hard it is
-                string first = Perfect ? "Perfect" : TopMoves > 0 ? $"Best {TopMoves}" : null;
+                // Someone else's better result only: their own would just repeat the headline.
+                string first = Perfect ? "Perfect" : TopMoves > 0 && TopMoves < MyMoves ? $"Best {TopMoves}" : null;
                 string time = MySeconds > 0 ? DailyState.Clock(MySeconds) : null;
                 string streak = Streak > 0 ? $"{Streak}-day streak" : null;
                 return string.Join(" · ", new[] { first, time, streak }.Where(part => part != null));

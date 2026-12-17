@@ -74,6 +74,16 @@ namespace ClientLogic.Tests
         }
 
         [Fact]
+        public void SolvedToday_AsTheDaysBest_DoesntRepeatIt()
+        {
+            HomeDaily home = Home(todayBest: 9);
+            home.OnLeaderboard(new DailyLeaderboard { Number = 61, Players = 1, MyRank = 1,
+                Top = new[] { new DailyLeaderboardEntry { Moves = 9, Seconds = 134, IsMe = true } } });
+            Assert.Equal("Solved in 9", home.Headline);
+            Assert.Equal("2:14 · 4-day streak", home.Subline);
+        }
+
+        [Fact]
         public void PerfectToday_SaysSo()
         {
             HomeDaily home = Home(todayBest: 8);

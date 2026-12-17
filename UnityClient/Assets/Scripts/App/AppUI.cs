@@ -342,7 +342,7 @@ namespace Ricochet.Client.App
             _profileName = _root.Q<Label>("profile-name");
             _homeDailyPlay = Click("home-daily-play", OpenDaily);
             _homeDailyShare = Click("home-daily-share", ShareFromHome);
-            Click("home-daily-board", OpenDaily);
+            Click("home-daily-again", OpenDaily);
             Click("home-play", () => Choose(Screen.Play));
             Click("home-practice-open", () => Choose(Screen.Practice));
             Click("play-create", () => _game.CreateLobby(_nameField.value));
@@ -1996,6 +1996,7 @@ namespace Ricochet.Client.App
             bool data = home.HasData;
             _homeDaily.EnableInClassList("is-plain", !data);
             _homeDaily.EnableInClassList("is-solved", data && home.Solved);
+            _homeDaily.EnableInClassList("is-perfect", data && home.Perfect);
             _homeDailyKicker.text = home.Kicker;
             string corner = home.Corner;
             _homeDailyCorner.EnableInClassList("is-empty", corner.Length == 0);
