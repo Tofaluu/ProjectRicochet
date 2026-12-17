@@ -8,7 +8,7 @@ namespace Ricochet.Client.Network
     public enum ShareRoute { Sheet = 1, ImageCopied = 2, TextCopied = 3 }
 
     /// <summary>
-    /// Shares the daily result as a picture drawn by the page (Plugins/WebGL/Share.jslib from a Game/ShareCard as JSON);
+    /// Shares the daily result as text, or as a picture drawn by the page (Plugins/WebGL/Share.jslib from a Game/ShareCard as JSON);
     /// outside browsers the text is copied instead.
     /// </summary>
     public static class ShareImage
@@ -16,7 +16,21 @@ namespace Ricochet.Client.Network
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
         private static extern int Ricochet_ShareImage(string cardJson, string text);
+
+        [DllImport("__Internal")]
+        private static extern int Ricochet_ShareText(string text);
 #endif
+
+        /// <summary>The result as text: the share sheet on phones, else copied.</summary>
+        public static ShareRoute ShareText(string text)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return (ShareRoute)Ricochet_ShareText(text);
+#else
+            Clipboard.Copy(text);
+            return ShareRoute.TextCopied;
+#endif
+        }
 
         public static ShareRoute Share(string cardJson, string text)
         {

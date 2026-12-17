@@ -65,7 +65,7 @@ namespace Ricochet.Client.App
         private readonly Dictionary<Screen, VisualElement> _screens = new Dictionary<Screen, VisualElement>();
         private VisualElement _dailySquares, _dailyRows, _dailyStats, _dailyBoard;
         private Label _dailyHeader, _dailyHeadline, _dailyMoves, _dailyMovesLabel, _dailyTime, _dailyStreak, _dailyDetail, _dailyNotice, _dailyRank, _dailyNext;
-        private Button _dailyCopy, _dailyRetry, _dailyTabToday, _dailyTabStreaks;
+        private Button _dailyCopy, _dailyShareImage, _dailyRetry, _dailyTabToday, _dailyTabStreaks;
         private string _shownSquares, _shownRows;
         private VisualElement _dailyPast, _dailyStrip, _archiveGrid, _archiveDay, _archiveStats;
         private Label _dailyBoardEmpty, _archiveSub, _archiveMonth, _archiveDayTitle, _archiveDayHeadline, _archiveDayDetail;
@@ -309,7 +309,8 @@ namespace Ricochet.Client.App
             _dailyRank = _root.Q<Label>("daily-rank");
             _dailyRows = _root.Q("daily-rows");
             _dailyNext = _root.Q<Label>("daily-next");
-            _dailyCopy = Click("daily-copy", () => ShareDaily());
+            _dailyCopy = Click("daily-copy", () => _daily.Share());
+            _dailyShareImage = Click("daily-share-image", ShareDailyImage);
             _dailyRetry = Click("daily-retry", _daily.Open);
             Click("daily-back", () => Choose(Screen.Practice));
             _dailyBoardEmpty = _root.Q<Label>("daily-board-empty");
@@ -1494,6 +1495,7 @@ namespace Ricochet.Client.App
                 : "";
             _dailyDetail.style.display = _dailyDetail.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyCopy.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
+            _dailyShareImage.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyRetry.style.display = error ? DisplayStyle.Flex : DisplayStyle.None;
             string notice = _daily.Notice ?? (daily.Submitting ? "Sending..." : null);
             _dailyNotice.text = notice ?? "";
@@ -2037,7 +2039,7 @@ namespace Ricochet.Client.App
         {
             if (_daily.State.Number == _daily.Home.Number && _daily.State.HasSolved)
             {
-                if (ShareDaily() != ShareRoute.Sheet)
+                if (_daily.Share() != ShareRoute.Sheet)
                     _homeCopiedUntil = Time.time + 1.5f;
             }
             else
@@ -2122,12 +2124,12 @@ namespace Ricochet.Client.App
             _homeTodaySeen = todayKind;
         }
 
-        private ShareRoute ShareDaily()
+        private void ShareDailyImage()
         {
             var colors = new string[4];
             for (int i = 0; i < 4; i++)
                 colors[i] = "#" + ColorUtility.ToHtmlStringRGB(Theme.RobotColor((RobotColor)i));
-            return _daily.Share(colors);
+            _daily.ShareAsImage(colors);
         }
 
         // Adds a class after a delay and takes it off again: a one-off pop or hop (the USS transition does the motion).

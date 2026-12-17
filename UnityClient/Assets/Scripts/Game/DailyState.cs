@@ -183,13 +183,14 @@ namespace Ricochet.Client.Game
         /// </summary>
         public string ShareText(string link)
         {
-            var text = new StringBuilder($"Ricochet Daily #{Number}: {BestMoves}/{ShortestLength} moves, {Clock(BestSeconds)}");
-            if (Streak > 1)
-                text.Append($", {Streak}-day streak");
+            var text = new StringBuilder($"Ricochet No. {Number} · {BestMoves}/{ShortestLength}{(IsPerfect ? " \u2713" : "")} · {Clock(BestSeconds)}");
             text.Append('\n');
             foreach (Move move in BestSolution)
                 text.Append(Square(move.Robot));
-            text.Append('\n').Append(link);
+            text.Append('\n');
+            if (Streak > 1)
+                text.Append($"\U0001F525 {Streak} · ");
+            text.Append(link);
             return text.ToString();
         }
 

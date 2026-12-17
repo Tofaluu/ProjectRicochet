@@ -242,8 +242,17 @@ namespace Ricochet.Client.App
                 OpenArchive();
         }
 
+        /// <summary>Shares the result as text (Wordle style: a square per move).</summary>
+        public ShareRoute Share()
+        {
+            ShareRoute route = ShareImage.ShareText(State.ShareText(ShareLink));
+            if (route != ShareRoute.Sheet)
+                Show("Copied! Paste it anywhere.");
+            return route;
+        }
+
         /// <summary>Shares the result as a picture of today's board as it started (colors: the robots', in RobotColor order).</summary>
-        public ShareRoute Share(string[] colors)
+        public ShareRoute ShareAsImage(string[] colors)
         {
             ShareCard card = ShareCard.ForDaily(State, ShareLink);
             card.Colors = colors;

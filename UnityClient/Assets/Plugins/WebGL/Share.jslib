@@ -3,6 +3,36 @@
 // share sheet, desktops get the image (and the text) on the clipboard, anything else the text alone. Returns 1 = share
 // sheet, 2 = image copied, 3 = text copied. Sharing and copying need a recent click: the player just pressed Share.
 mergeInto(LibraryManager.library, {
+  // The result as text (the main Share): phones get the share sheet, anything else the clipboard. 1 = sheet, 3 = copied.
+  Ricochet_ShareText: function (textPtr) {
+    var text = UTF8ToString(textPtr);
+    function copy() {
+      function fallback() {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand('copy'); } catch (e) { }
+        document.body.removeChild(area);
+        var unity = document.querySelector('canvas');
+        if (unity) unity.focus();
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(text).catch(fallback);
+      else
+        fallback();
+    }
+    var phone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (phone && navigator.share) {
+      navigator.share({ text: text }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
+      return 1;
+    }
+    copy();
+    return 3;
+  },
+
   Ricochet_ShareImage: function (cardPtr, textPtr) {
     var card = JSON.parse(UTF8ToString(cardPtr));
     var text = UTF8ToString(textPtr);
