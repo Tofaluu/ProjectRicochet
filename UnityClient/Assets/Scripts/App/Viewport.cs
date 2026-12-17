@@ -19,6 +19,9 @@ namespace Ricochet.Client.App
         private static extern int Ricochet_TouchPrimary();
 
         [DllImport("__Internal")]
+        private static extern int Ricochet_ReducedMotion();
+
+        [DllImport("__Internal")]
         private static extern float Ricochet_VisibleTop();
 
         [DllImport("__Internal")]
@@ -126,6 +129,19 @@ namespace Ricochet.Client.App
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
                 return Ricochet_TouchPrimary() == 1;
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>The player asked their system for less motion (prefers-reduced-motion): UI animations are skipped.</summary>
+        public static bool ReducedMotion
+        {
+            get
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                return Ricochet_ReducedMotion() == 1;
 #else
                 return false;
 #endif

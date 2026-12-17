@@ -45,16 +45,7 @@ namespace BackendServer.Services
         /// puzzle gets one of these lengths, picked at random with equal odds (<see cref="PickLength"/>): a search for the
         /// whole range would mostly stop at its lower end. Eased after playtests (user, 2026-11-04; was Mon 9 ... Sun 16-17).
         /// </summary>
-        public static (int Min, int Max) Difficulty(DayOfWeek day) => day switch
-        {
-            DayOfWeek.Monday => (5, 5),
-            DayOfWeek.Tuesday => (6, 7),
-            DayOfWeek.Wednesday => (8, 9),
-            DayOfWeek.Thursday => (10, 11),
-            DayOfWeek.Friday => (12, 13),
-            DayOfWeek.Saturday => (14, 15),
-            _ => (15, 16),
-        };
+        public static (int Min, int Max) Difficulty(DayOfWeek day) => DailyRules.Lengths(day);
 
         /// <summary>One length from <paramref name="min"/>..<paramref name="max"/>, each equally likely.</summary>
         public static int PickLength(int min, int max, Random random) => min + random.Next(max - min + 1);

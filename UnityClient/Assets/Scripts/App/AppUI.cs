@@ -76,7 +76,21 @@ namespace Ricochet.Client.App
         private Label _archiveBoardEmpty;
         private bool _streaksTab; // the daily leaderboard shows streaks instead of today's results
         private Screen? _scrolledFor; // the screen the side panel's scroll belongs to
-        private Label _homeTitle, _homeDailyTitle, _homeDailyStreak, _playStatus, _profileAvatar, _profileName;
+        private Label _homeDailyStreak, _playStatus, _profileAvatar, _profileName;
+        // Home's daily card (Home v2): the week's columns are built in code, one per day, Monday first.
+        private VisualElement _homeDaily, _homeWeek;
+        private Label _homeDailyKicker, _homeDailyCorner, _homeDailyNumber, _homeDailyHeadline, _homeDailySubline;
+        private Button _homeDailyPlay, _homeDailyShare;
+        private readonly VisualElement[] _homeBars = new VisualElement[7], _homePawns = new VisualElement[7];
+        private readonly Label[] _homeLetters = new Label[7];
+        // What the card last showed while on Home: to raise the bars once per visit, hop the pawn when today gets solved,
+        // and pop the streak when it grows.
+        private bool _homeRisen;
+        private WeekBarKind _homeTodaySeen = WeekBarKind.None;
+        private int _homeStreakSeen = -1;
+        private float _homeCopiedUntil;
+        // The browser asks for less motion: UI animations are skipped (USS app--still).
+        private bool _still;
         private VisualElement _lobbyPlayers, _lobbySettings, _lobbySettingsView, _lobbyHistory, _historyList, _matchPlayers;
         private VisualElement _lobbyStandings, _lobbyStandingsList, _lobbyCodeCard, _lobbyPlayersCard, _roundCard, _roundProgress, _roundProgressFill, _bestBox;
         private Label _lobbyTitle, _lobbySub, _lobbyCode, _lobbyCopied, _lobbyPlayersTitle, _lobbyAlone, _lobbyFeedback, _lobbyTip;
@@ -321,16 +335,16 @@ namespace Ricochet.Client.App
             BindArchive();
             BindLobby();
 
-            _homeTitle = _root.Q<Label>("home-title");
-            _homeDailyTitle = _root.Q<Label>("home-daily-title");
             _homeDailyStreak = _root.Q<Label>("home-daily-streak");
+            BindHome();
             _playStatus = _root.Q<Label>("play-status");
             _profileAvatar = _root.Q<Label>("profile-avatar");
             _profileName = _root.Q<Label>("profile-name");
-            Click("home-daily-play", OpenDaily);
+            _homeDailyPlay = Click("home-daily-play", OpenDaily);
+            _homeDailyShare = Click("home-daily-share", ShareFromHome);
+            Click("home-daily-board", OpenDaily);
             Click("home-play", () => Choose(Screen.Play));
             Click("home-practice-open", () => Choose(Screen.Practice));
-            _root.Q("daily-icon-star").style.backgroundImage = new StyleBackground(ShapeSprites.TargetSymbol(RobotColor.Yellow));
             Click("play-create", () => _game.CreateLobby(_nameField.value));
             Click("play-join", () => _game.Join(_codeField.value, _nameField.value));
 
@@ -874,6 +888,12 @@ namespace Ricochet.Client.App
                 // A new screen starts at its top (the panel's scroll would otherwise carry over from the last one).
                 _scrolledFor = screen;
                 _scrollGliding = false;
+                // The new screen fades up into place.
+                if (!_still && _screens.TryGetValue(screen, out VisualElement entering))
+                {
+                    entering.AddToClassList("is-entering");
+                    entering.schedule.Execute(() => entering.RemoveFromClassList("is-entering")).ExecuteLater(40);
+                }
                 _side.scrollOffset = new Vector2(_side.scrollOffset.x, 0f);
             }
             ShowBoardVisibility();
@@ -1891,14 +1911,157 @@ namespace Ricochet.Client.App
             _accountMessage.style.display = string.IsNullOrEmpty(message) ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
+        private void BindHome()
+        {
+            _homeDaily = _root.Q("home-daily");
+            _homeWeek = _root.Q("home-week");
+            _homeDailyKicker = _root.Q<Label>("home-daily-kicker");
+            _homeDailyCorner = _root.Q<Label>("home-daily-corner");
+            _homeDailyNumber = _root.Q<Label>("home-daily-number");
+            _homeDailyHeadline = _root.Q<Label>("home-daily-headline");
+            _homeDailySubline = _root.Q<Label>("home-daily-subline");
+            for (int i = 0; i < 7; i++)
+            {
+                var day = new VisualElement();
+                day.AddToClassList("home-day");
+                _homePawns[i] = Pawn("home-pawn");
+                day.Add(_homePawns[i]);
+                _homeBars[i] = new VisualElement();
+                _homeBars[i].AddToClassList("home-bar");
+                // The bars rise one after another.
+                _homeBars[i].style.transitionDelay = new List<TimeValue> { new TimeValue(0.05f * i), new TimeValue(0f), new TimeValue(0f) };
+                day.Add(_homeBars[i]);
+                _homeLetters[i] = new Label();
+                _homeLetters[i].AddToClassList("home-day-letter");
+                day.Add(_homeLetters[i]);
+                _homeWeek.Add(day);
+            }
+            // Play with friends: three of the robots, overlapping.
+            VisualElement crew = _root.Q("home-crew");
+            RobotColor[] colors = { RobotColor.Red, RobotColor.Blue, RobotColor.Yellow };
+            for (int i = 0; i < colors.Length; i++)
+            {
+                VisualElement pawn = Pawn("home-crew-pawn");
+                pawn.EnableInClassList("is-first", i == 0);
+                pawn.style.backgroundColor = Theme.RobotColor(colors[i]);
+                crew.Add(pawn);
+            }
+            _still = Viewport.ReducedMotion;
+            _app.EnableInClassList("app--still", _still);
+        }
+
+        // A round robot face: two eyes with pupils.
+        private static VisualElement Pawn(string className)
+        {
+            var pawn = new VisualElement { pickingMode = PickingMode.Ignore };
+            pawn.AddToClassList(className);
+            for (int e = 0; e < 2; e++)
+            {
+                var eye = new VisualElement { pickingMode = PickingMode.Ignore };
+                eye.AddToClassList("home-eye");
+                var pupil = new VisualElement { pickingMode = PickingMode.Ignore };
+                pupil.AddToClassList("home-pupil");
+                eye.Add(pupil);
+                pawn.Add(eye);
+            }
+            return pawn;
+        }
+
+        // Share copies the result when today's puzzle is loaded (browsers only copy straight from a click);
+        // otherwise the daily screen, which has its own Copy button.
+        private void ShareFromHome()
+        {
+            if (_daily.State.Number == _daily.Home.Number && _daily.State.HasSolved)
+            {
+                _daily.CopyResult();
+                _homeCopiedUntil = Time.time + 1.5f;
+            }
+            else
+                OpenDaily();
+        }
+
+        private static readonly string[] BarKinds =
+            { "none", "missed", "solved", "perfect", "today", "today-solved", "today-perfect", "future" };
+
         private void ShowHome()
         {
-            _homeTitle.text = "Ricochet";
-            int streak = _daily.KnownStreak;
-            _homeDailyTitle.text = "Daily puzzle";
-            _homeDailyStreak.text = $"{streak}-day streak";
-            _homeDailyStreak.style.display = streak > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _playStatus.text = _game.Status.StartsWith("Join failed") || _game.Status.StartsWith("Enter") ? _game.Status : "";
+            HomeDaily home = _daily.Home;
+            home.OnToday(_daily.State);
+            bool onHome = Current == Screen.Home && !_tutorial.IsActive;
+            if (onHome)
+                _daily.RefreshHome();
+            bool data = home.HasData;
+            _homeDaily.EnableInClassList("is-plain", !data);
+            _homeDaily.EnableInClassList("is-solved", data && home.Solved);
+            _homeDailyKicker.text = home.Kicker;
+            _homeDailyCorner.text = home.Corner;
+            _homeDailyNumber.text = data ? home.Number.ToString() : "";
+            _homeDailyHeadline.text = data ? home.Headline : "Daily puzzle";
+            _homeDailySubline.text = data ? home.Subline : "New puzzle every day";
+            _homeDailyPlay.text = data ? $"Play No. {home.Number}" : "Play today’s puzzle";
+            _homeDailyShare.text = Time.time < _homeCopiedUntil ? "Copied!" : "Share";
+
+            // The streak line under the button before solving (after, the subline carries it); it pops when it grows.
+            int streak = data ? home.Streak : _daily.KnownStreak;
+            bool showStreak = streak > 0 && !(data && home.Solved);
+            _homeDailyStreak.text = $"{streak}-day streak";
+            _homeDailyStreak.style.display = showStreak ? DisplayStyle.Flex : DisplayStyle.None;
+            if (onHome && data)
+            {
+                if (_homeStreakSeen >= 0 && streak > _homeStreakSeen && !_still)
+                    Pop(_homeDailyStreak, "is-pop", 900, 320);
+                _homeStreakSeen = streak;
+            }
+
+            if (!data)
+                return;
+            WeekBar[] week = home.Week();
+            Color pawnColor = Theme.RobotColor(_daily.State.Number == home.Number && _daily.State.Round?.Target.Robot is RobotColor target
+                ? target : RobotColor.Red);
+            for (int i = 0; i < 7; i++)
+            {
+                WeekBar bar = week[i];
+                _homeBars[i].style.height = 8f + bar.Moves * 4.6f;
+                for (int k = 0; k < BarKinds.Length; k++)
+                    _homeBars[i].EnableInClassList("home-bar--" + BarKinds[k], (int)bar.Kind == k);
+                _homeLetters[i].text = bar.Letter;
+                _homeLetters[i].EnableInClassList("is-today", bar.IsToday);
+                _homePawns[i].style.display = bar.IsToday ? DisplayStyle.Flex : DisplayStyle.None;
+                _homePawns[i].style.backgroundColor = pawnColor;
+                _homePawns[i].style.borderBottomColor = Color.Lerp(pawnColor, Color.black, 0.35f);
+            }
+
+            if (!onHome)
+            {
+                _homeRisen = false; // rise again on the next visit
+                return;
+            }
+            int today = Array.FindIndex(week, b => b.IsToday);
+            if (!_homeRisen)
+            {
+                _homeRisen = true;
+                if (!_still)
+                {
+                    _homeWeek.AddToClassList("is-hidden");
+                    _homeWeek.schedule.Execute(() => _homeWeek.RemoveFromClassList("is-hidden")).ExecuteLater(60);
+                }
+            }
+            // Solved since Home last showed it: today's bar fills (its colours ease in) and the pawn hops, after the rise.
+            WeekBarKind todayKind = today >= 0 ? week[today].Kind : WeekBarKind.None;
+            if (_homeTodaySeen == WeekBarKind.Today && todayKind != WeekBarKind.Today && today >= 0 && !_still)
+                Pop(_homePawns[today], "is-hop", 520, 170);
+            _homeTodaySeen = todayKind;
+        }
+
+        // Adds a class after a delay and takes it off again: a one-off pop or hop (the USS transition does the motion).
+        private static void Pop(VisualElement element, string className, long afterMs, long holdMs)
+        {
+            element.schedule.Execute(() =>
+            {
+                element.AddToClassList(className);
+                element.schedule.Execute(() => element.RemoveFromClassList(className)).ExecuteLater(holdMs);
+            }).ExecuteLater(afterMs);
         }
 
         private void ShowStage()

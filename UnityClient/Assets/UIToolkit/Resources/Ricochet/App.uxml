@@ -85,35 +85,43 @@
             <ui:ScrollView name="side" class="side">
 
                 <ui:VisualElement name="screen-home" class="screen">
-                    <ui:Label name="home-title" text="Ricochet" class="h1 gap-s" />
-                    <ui:Label text="Slide the robots. Reach the target in the fewest moves." class="muted body gap-l" />
-
-                    <ui:VisualElement class="card card--daily">
-                        <ui:VisualElement class="card-head">
-                            <ui:VisualElement class="card-icon"><ui:VisualElement name="daily-icon-star" class="card-icon-star" /></ui:VisualElement>
-                            <ui:VisualElement class="card-title">
-                                <ui:Label name="home-daily-title" text="Daily puzzle" class="h2" />
-                                <ui:Label text="New puzzle at midnight (Eastern)" class="muted small" />
+                    <!-- Home v2 (2026-12-17): today's daily leads - its number, the week as bars, how others did. -->
+                    <ui:VisualElement name="home-daily" class="card card--daily home-daily">
+                        <ui:VisualElement class="home-daily-top">
+                            <ui:Label name="home-daily-kicker" text="DAILY" class="home-daily-kicker" />
+                            <ui:Label name="home-daily-corner" text="" class="home-daily-corner" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="home-daily-mid">
+                            <ui:VisualElement name="home-daily-number-box" class="home-daily-number">
+                                <ui:Label text="No." class="home-daily-no" />
+                                <ui:Label name="home-daily-number" text="" class="home-daily-big" />
                             </ui:VisualElement>
-                            <ui:Label name="home-daily-streak" text="5-day streak" class="pill pill--daily" />
+                            <ui:VisualElement class="home-daily-result">
+                                <ui:Label name="home-daily-headline" text="Daily puzzle" class="home-daily-headline" />
+                                <ui:Label name="home-daily-subline" text="New puzzle every day" class="home-daily-subline" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:Label text="Same puzzle for everyone. Find the shortest solution." class="body gap-m" />
-                        <ui:VisualElement class="row">
-                            <ui:Button name="home-daily-play" text="Play today's puzzle" class="btn btn--daily" />
+                        <ui:VisualElement name="home-week" class="home-week" />
+                        <ui:Button name="home-daily-play" text="Play today’s puzzle" class="btn btn--daily home-daily-play" />
+                        <ui:VisualElement name="home-daily-done" class="home-daily-done">
+                            <ui:Button name="home-daily-share" text="Share" class="btn btn--daily" />
+                            <ui:Button name="home-daily-board" text="Leaderboard" class="btn" />
                         </ui:VisualElement>
+                        <ui:Label name="home-daily-streak" text="" class="home-daily-streak" />
                     </ui:VisualElement>
 
-                    <ui:VisualElement class="card">
-                        <ui:Label text="Play with friends" class="h2 gap-s" />
-                        <ui:Label text="Same board. Shortest solution wins the round." class="muted body gap-m" />
-                        <ui:VisualElement class="row">
-                            <ui:Button name="home-play" text="Create or join" class="btn btn--primary" />
+                    <ui:Button name="home-play" class="home-link">
+                        <ui:VisualElement name="home-crew" class="home-crew" picking-mode="Ignore" />
+                        <ui:VisualElement class="home-link-text" picking-mode="Ignore">
+                            <ui:Label text="Play with friends" class="home-link-title" picking-mode="Ignore" />
+                            <ui:Label text="Same board. Shortest wins." class="home-link-sub" picking-mode="Ignore" />
                         </ui:VisualElement>
-                    </ui:VisualElement>
+                        <ui:Label text="›" class="home-link-arrow" picking-mode="Ignore" />
+                    </ui:Button>
 
-                    <ui:VisualElement class="card">
-                        <ui:Label text="Practice" class="h2 gap-s" />
-                        <ui:Label text="No timer, no score. Turn on puzzle mode to choose a move count." class="muted body gap-m" />
+                    <ui:VisualElement class="card home-practice">
+                        <ui:Label text="Practice" class="home-link-title gap-s" />
+                        <ui:Label text="No clock. Pick how hard." class="home-link-sub gap-m" />
                         <ui:VisualElement name="home-puzzle-row" class="setting-row gap-s" />
                         <ui:VisualElement name="home-stepper-slot" />
                         <ui:Button name="home-practice-open" text="Start practicing" class="btn compact-only home-practice-open" />

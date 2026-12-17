@@ -7,6 +7,10 @@ mergeInto(LibraryManager.library, {
   },
 
   // 1 when the main pointer is a finger (phones, tablets): Unity's WebGL input reports a touchscreen on desktops too.
+  Ricochet_ReducedMotion: function () {
+    return (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 1 : 0;
+  },
+
   Ricochet_TouchPrimary: function () {
     var mq = window.matchMedia;
     if (!mq) return 0;

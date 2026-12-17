@@ -36,6 +36,11 @@ namespace Ricochet.Client.App
         public DailyState State { get; private set; } = new DailyState();
         public DailyArchive Archive { get; private set; } = new DailyArchive();
 
+        /// <summary>Home's daily card (the week, how others did); loaded by <see cref="RefreshHome"/>.</summary>
+        public HomeDaily Home { get; } = new HomeDaily();
+        private float _homeLoadedAt = -1000f;
+        private bool _homeLoading;
+
         /// <summary>A short message to show for a moment ("Copied!", "Not shorter than your best"), else null.</summary>
         public string Notice => Time.time < _noticeUntil ? _notice : null;
 
@@ -383,7 +388,9 @@ namespace Ricochet.Client.App
             try
             {
                 Network.ServerUrl = _game.ServerUrl;
-                Archive.OnCalendar(await Network.GetDailyCalendarAsync(GuestIdentity.Id));
+                DailyCalendar calendar = await Network.GetDailyCalendarAsync(GuestIdentity.Id);
+                Archive.OnCalendar(calendar);
+                Home.OnCalendar(calendar);
                 // Nothing picked yet: the latest past day.
                 if (Archive.IsOpen && selecting == 0 && Archive.Selected == 0 && Archive.Today > 1)
                     SelectPast(Archive.Today - 1);
@@ -398,11 +405,42 @@ namespace Ricochet.Client.App
         {
             try
             {
-                Archive.OnCalendar(await Network.GetDailyCalendarAsync(GuestIdentity.Id));
+                DailyCalendar calendar = await Network.GetDailyCalendarAsync(GuestIdentity.Id);
+                Archive.OnCalendar(calendar);
+                Home.OnCalendar(calendar);
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[Daily] Calendar failed: " + NetworkManager.DescribeError(e));
+            }
+        }
+
+        /// <summary>
+        /// Home's card: the calendar and today's leaderboard, at most once a minute unless <paramref name="force"/>. Neither
+        /// starts the player's clock (only opening the puzzle does).
+        /// </summary>
+        public async void RefreshHome(bool force = false)
+        {
+            if (_homeLoading || (!force && Time.time - _homeLoadedAt < 60f))
+                return;
+            _homeLoading = true;
+            _homeLoadedAt = Time.time;
+            try
+            {
+                Network.ServerUrl = _game.ServerUrl;
+                DailyCalendar calendar = await Network.GetDailyCalendarAsync(GuestIdentity.Id);
+                Home.OnCalendar(calendar);
+                if (calendar.Today > 0)
+                    Home.OnLeaderboard(await Network.GetDailyLeaderboardAsync(GuestIdentity.Id, calendar.Today));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Daily] Home card failed: " + NetworkManager.DescribeError(e));
+                _homeLoadedAt = Time.time - 45f; // try again in a quarter of a minute
+            }
+            finally
+            {
+                _homeLoading = false;
             }
         }
 

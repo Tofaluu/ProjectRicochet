@@ -365,6 +365,73 @@
 .card-icon { width: 44px; height: 44px; border-radius: 12px; background-color: var(--daily); margin-right: 12px; align-items: center; justify-content: center; }
 .card-icon-star { width: 26px; height: 26px; -unity-background-scale-mode: scale-to-fit; -unity-background-image-tint-color: var(--on-daily); }
 .card-title { flex-grow: 1; }
+
+/* ---- Home v2 (2026-12-17): the daily card leads; friends and practice step back ---- */
+.home-daily { padding: 20px 22px 22px; border-width: 3px; border-radius: 22px; }
+.home-daily-top { flex-direction: row; justify-content: space-between; align-items: center; }
+.home-daily-kicker { font-size: 12px; letter-spacing: 1px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-daily-corner { font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-daily-mid { flex-direction: row; justify-content: space-between; align-items: flex-end; margin-top: 8px; }
+.home-daily-number { flex-direction: row; align-items: flex-end; flex-shrink: 0; }
+.home-daily-no { font-size: 22px; color: var(--daily-text); margin-bottom: 8px; margin-right: 4px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-daily-big { font-size: 76px; color: var(--daily-text); margin-bottom: -10px; letter-spacing: -2px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-daily-result { align-items: flex-end; flex-shrink: 1; margin-left: 12px; }
+.home-daily-headline { font-size: 22px; color: var(--text); -unity-text-align: middle-right; white-space: normal; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-daily-subline { font-size: 14px; color: var(--muted); margin-top: 2px; -unity-text-align: middle-right; white-space: normal; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
+/* The week: one column per day, Monday first (the puzzles get longer to Sunday). Bars are sized in code. */
+.home-week { flex-direction: row; justify-content: space-between; align-items: flex-end; height: 128px; margin-top: 16px; }
+.home-day { width: 38px; align-items: center; justify-content: flex-end; }
+.home-bar { width: 38px; border-radius: 6px; border-width: 2px; transform-origin: bottom; transition-property: scale, background-color, border-color; transition-duration: 0.36s, 0.3s, 0.3s; transition-timing-function: ease-out-back, ease-out, ease-out; }
+.home-bar--perfect { background-color: #2f9455; border-color: var(--ink); }
+.home-bar--solved { background-color: #e6a92a; border-color: var(--ink); }
+.home-bar--missed { background-color: rgba(236, 222, 193, 0.1); border-color: rgba(236, 222, 193, 0.3); }
+.home-bar--today { background-color: rgba(255, 194, 51, 0.16); border-color: var(--daily); border-width: 3px; }
+.home-bar--today-solved { background-color: #e6a92a; border-color: var(--daily-text); border-width: 3px; }
+.home-bar--today-perfect { background-color: #2f9455; border-color: var(--daily-text); border-width: 3px; }
+.home-bar--future { background-color: rgba(236, 222, 193, 0.05); border-color: rgba(236, 222, 193, 0.22); }
+.home-bar--none { background-color: rgba(0, 0, 0, 0); border-color: rgba(236, 222, 193, 0.1); }
+.home-day-letter { margin-top: 6px; font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-day-letter.is-today { color: var(--daily-text); }
+/* Before the bars rise (Home opening): flat, then each grows in turn (delays set in code). */
+.home-week.is-hidden .home-bar { scale: 1 0; transition-duration: 0s; }
+/* Today's robot stands on its bar; it hops once when the day gets solved. */
+.home-pawn { width: 28px; height: 28px; border-radius: 14px; margin-bottom: 5px; border-bottom-width: 3px; flex-direction: row; justify-content: center; align-items: center; transition-property: translate, opacity; transition-duration: 0.16s; transition-timing-function: ease-out; }
+.home-pawn.is-hop { translate: 0 -12px; }
+.home-week.is-hidden .home-pawn { translate: 0 6px; opacity: 0; transition-duration: 0s; }
+.home-eye { width: 6px; height: 7px; border-radius: 3px; margin: 0 1px; background-color: #ffffff; justify-content: flex-end; align-items: center; }
+.home-pupil { width: 3px; height: 4px; border-radius: 2px; margin-bottom: 1px; background-color: #1b140f; }
+.app .home-daily-play { margin-top: 18px; height: 56px; font-size: 19px; }
+.home-daily-done { display: none; flex-direction: row; margin-top: 18px; }
+.home-daily.is-solved .home-daily-play { display: none; }
+.home-daily.is-solved .home-daily-done { display: flex; }
+.app .home-daily-done .btn { flex-grow: 1; flex-basis: 0; height: 54px; font-size: 17px; }
+.app .home-daily-done #home-daily-board { margin-left: 10px; }
+.home-daily-streak { margin-top: 12px; font-size: 14px; color: var(--muted); -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); transition-property: scale, color; transition-duration: 0.2s; transition-timing-function: ease-out-back; }
+.home-daily-streak.is-pop { scale: 1.18 1.18; color: var(--daily-text); }
+/* No calendar (offline, loading): the plain card. */
+.home-daily.is-plain .home-week, .home-daily.is-plain .home-daily-number { display: none; }
+.home-daily.is-plain .home-daily-mid { justify-content: flex-start; }
+.home-daily.is-plain .home-daily-result { align-items: flex-start; margin-left: 0; }
+.home-daily.is-plain .home-daily-headline, .home-daily.is-plain .home-daily-subline { -unity-text-align: middle-left; }
+/* Play with friends: a row you tap, not a form. */
+.app .home-link { flex-direction: row; align-items: center; height: 78px; padding: 0 18px; margin: 0 0 18px 0; border-radius: 16px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); white-space: normal; -unity-text-align: middle-left; }
+.app .home-link:hover { background-color: var(--panel-2); }
+.home-crew { flex-direction: row; margin-right: 14px; flex-shrink: 0; }
+.home-crew-pawn { width: 34px; height: 34px; border-radius: 17px; border-width: 3px; border-color: var(--panel); margin-left: -9px; flex-direction: row; justify-content: center; align-items: center; }
+.home-crew-pawn.is-first { margin-left: 0; }
+.home-crew .home-eye { width: 7px; height: 8px; border-radius: 4px; }
+.home-link-text { flex-grow: 1; flex-shrink: 1; justify-content: center; }
+.home-link .home-link-title, .home-link .home-link-sub { margin: 0; padding: 0; }
+.home-link .home-link-sub { margin-top: 2px; }
+.home-link-title { font-size: 19px; color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-link-sub { font-size: 14px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); white-space: normal; }
+.home-link-arrow { font-size: 28px; color: var(--muted); margin-left: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-practice { border-width: 2px; border-color: var(--card-border); border-radius: 16px; }
+/* A new screen fades up into place. */
+.screen { transition-property: opacity, translate; transition-duration: 0.18s; transition-timing-function: ease-out; }
+.screen.is-entering { opacity: 0; translate: 0 8px; transition-duration: 0s; }
+/* Reduced motion (the browser's setting): no movement anywhere. */
+.app--still .screen, .app--still .home-bar, .app--still .home-pawn, .app--still .home-daily-streak, .app--still .tutorial-line, .app--still .tutorial-pawn { transition-duration: 0s; }
 .pill { padding: 5px 12px; border-radius: 8px; font-size: 14px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .pill--daily { background-color: var(--daily-soft); color: var(--daily-text); }
 .row { flex-direction: row; align-items: center; }
