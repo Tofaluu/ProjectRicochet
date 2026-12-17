@@ -329,6 +329,17 @@ namespace Ricochet.Client.Board
         }
 
         /// <summary>A new board: its robots pop in one after another (the board itself just appears). Moves work meanwhile.</summary>
+        private const float HopSeconds = 0.32f, HopHeight = 0.28f;
+
+        /// <summary>Every robot still on the board hops, one after another, after a delay.</summary>
+        public void Hop(float delay)
+        {
+            int hopped = 0;
+            foreach (RobotColor color in AllRobots)
+                if (_robots.TryGetValue(color, out RobotVisual robot) && robot.Root.gameObject.activeSelf && !robot.Exploded)
+                    robot.HopAt = Time.time + delay + 0.08f * hopped++;
+        }
+
         public void DealIn()
         {
             int popped = 0;
@@ -547,6 +558,7 @@ namespace Ricochet.Client.Board
             public bool Exploded;
             public float ExplodedAt = -10f;
             public float PoppedInAt = -10f;
+            public float HopAt = -10f;
             // Its landings so far, newest on top, for rewinding them one by one.
             public readonly Stack<Landing> Landings = new Stack<Landing>();
             // A landing playing backwards before the slide back (the celebration, or just the squash), until RewindEnd
@@ -733,6 +745,9 @@ namespace Ricochet.Client.Board
             robot.Body.localScale = Mathf.Abs(along.x) > 0.5f
                 ? new Vector3(alongScale, acrossScale, 1f)
                 : new Vector3(acrossScale, alongScale, 1f);
+            // A hop: the body lifts off its shadow and lands.
+            float hop = (time - robot.HopAt) / HopSeconds;
+            robot.Body.localPosition = hop > 0f && hop < 1f ? new Vector3(0f, HopHeight * Mathf.Sin(hop * Mathf.PI), 0f) : Vector3.zero;
 
             if (robot.Halo != null)
             {

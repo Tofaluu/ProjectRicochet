@@ -176,7 +176,7 @@
                         </ui:VisualElement>
                         <ui:Label name="daily-detail" text="" class="muted body gap-m" />
                         <ui:VisualElement name="daily-squares" class="squares gap-m" />
-                        <ui:Button name="daily-copy" text="Copy result" class="btn btn--daily" />
+                        <ui:Button name="daily-copy" text="Share" class="btn btn--daily" />
                         <ui:Button name="daily-retry" text="Try again" class="btn btn--primary" />
                         <ui:Label name="daily-notice" text="" class="notice" />
                     </ui:VisualElement>

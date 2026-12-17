@@ -309,7 +309,7 @@ namespace Ricochet.Client.App
             _dailyRank = _root.Q<Label>("daily-rank");
             _dailyRows = _root.Q("daily-rows");
             _dailyNext = _root.Q<Label>("daily-next");
-            _dailyCopy = Click("daily-copy", _daily.CopyResult);
+            _dailyCopy = Click("daily-copy", () => ShareDaily());
             _dailyRetry = Click("daily-retry", _daily.Open);
             Click("daily-back", () => Choose(Screen.Practice));
             _dailyBoardEmpty = _root.Q<Label>("daily-board-empty");
@@ -1441,6 +1441,11 @@ namespace Ricochet.Client.App
             return tag;
         }
 
+        // The result moment (ShowDaily): when the count starts after the server confirms a new best, and its pace.
+        private const float CountDelay = 0.3f, CountStep = 0.04f;
+        private int _momentNumber = -1, _momentBest, _momentStreak;
+        private float _momentAt = -100f;
+
         // The daily puzzle's side: how the player stands (clock or best, streak), their share squares, the leaderboard.
         private void ShowDaily()
         {
@@ -1453,7 +1458,30 @@ namespace Ricochet.Client.App
             _dailyHeadline.text = loading ? "Loading today's puzzle..." : error ? "Couldn't load the puzzle"
                 : daily.IsPerfect ? "Perfect solve!" : solved ? $"Solved in {daily.BestMoves} moves" : "Today's puzzle";
             _dailyStats.style.display = loading || error ? DisplayStyle.None : DisplayStyle.Flex;
-            _dailyMoves.text = solved ? $"{daily.BestMoves}/{daily.ShortestLength}" : $"{daily.ShortestLength}";
+            // A new best (seen by this screen): the result moment - moves count up one per move, then the shortest
+            // lands beside them, the streak pops if it grew, and the robots on the board hop.
+            if (daily.Stage == DailyStage.Playing && daily.Number > 0)
+            {
+                if (_momentNumber == daily.Number && !_still)
+                {
+                    if (solved && daily.BestMoves != _momentBest)
+                    {
+                        _momentAt = now;
+                        Pop(_dailyMoves, "is-pop", (long)((CountDelay + CountStep * daily.BestMoves) * 1000), 320);
+                        Scratchpad.Hop(CountDelay + CountStep * daily.BestMoves + 0.3f);
+                    }
+                    if (daily.Streak > _momentStreak)
+                        Pop(_dailyStreak, "is-pop", (long)((CountDelay + CountStep * daily.BestMoves + 0.3f) * 1000), 320);
+                }
+                _momentNumber = daily.Number;
+                _momentBest = solved ? daily.BestMoves : 0;
+                _momentStreak = daily.Streak;
+            }
+            float counted = (now - _momentAt - CountDelay) / CountStep;
+            _dailyMoves.text = !solved ? $"{daily.ShortestLength}"
+                : counted < 0f ? "–"
+                : counted < daily.BestMoves ? $"{(int)counted + 1}"
+                : $"{daily.BestMoves}/{daily.ShortestLength}";
             _dailyMovesLabel.text = solved ? "moves" : "best possible";
             // The clock runs until the best possible is found (a shorter solution is timed at the running total), so it only
             // stops on a perfect solve; the best so far is in the line below.
@@ -2003,14 +2031,14 @@ namespace Ricochet.Client.App
             pawn.Q(className: "pawn-head").style.backgroundColor = Color.Lerp(fill, Color.white, 0.18f);
         }
 
-        // Share copies the result when today's puzzle is loaded (browsers only copy straight from a click);
-        // otherwise the daily screen, which has its own Copy button.
+        // Share sends the result when today's puzzle is loaded (browsers only share or copy straight from a click);
+        // otherwise the daily screen, which has its own Share button.
         private void ShareFromHome()
         {
             if (_daily.State.Number == _daily.Home.Number && _daily.State.HasSolved)
             {
-                _daily.CopyResult();
-                _homeCopiedUntil = Time.time + 1.5f;
+                if (ShareDaily() != ShareRoute.Sheet)
+                    _homeCopiedUntil = Time.time + 1.5f;
             }
             else
                 OpenDaily();
@@ -2092,6 +2120,14 @@ namespace Ricochet.Client.App
             if (_homeTodaySeen == WeekBarKind.Today && todayKind != WeekBarKind.Today && today >= 0 && !_still)
                 Pop(_homePawns[today], "is-hop", 520, 170);
             _homeTodaySeen = todayKind;
+        }
+
+        private ShareRoute ShareDaily()
+        {
+            var colors = new string[4];
+            for (int i = 0; i < 4; i++)
+                colors[i] = "#" + ColorUtility.ToHtmlStringRGB(Theme.RobotColor((RobotColor)i));
+            return _daily.Share(colors);
         }
 
         // Adds a class after a delay and takes it off again: a one-off pop or hop (the USS transition does the motion).

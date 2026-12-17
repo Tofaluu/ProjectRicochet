@@ -1,4 +1,5 @@
 using System;
+using Newtonsoft.Json;
 using System.Collections;
 using System.Collections.Generic;
 using Ricochet.Client.Game;
@@ -241,10 +242,15 @@ namespace Ricochet.Client.App
                 OpenArchive();
         }
 
-        public void CopyResult()
+        /// <summary>Shares the result as a picture of today's board as it started (colors: the robots', in RobotColor order).</summary>
+        public ShareRoute Share(string[] colors)
         {
-            Clipboard.Copy(State.ShareText(ShareLink));
-            Show("Copied! Paste it anywhere.");
+            ShareCard card = ShareCard.ForDaily(State, ShareLink);
+            card.Colors = colors;
+            ShareRoute route = ShareImage.Share(JsonConvert.SerializeObject(card), State.ShareText(ShareLink));
+            if (route != ShareRoute.Sheet)
+                Show(route == ShareRoute.ImageCopied ? "Image copied! Paste it anywhere." : "Copied! Paste it anywhere.");
+            return route;
         }
 
         private void OnSolved(int moves)

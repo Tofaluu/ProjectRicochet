@@ -31,6 +31,8 @@ namespace Ricochet.Client.Game
         public int Number { get; private set; }
         /// <summary>The puzzle's weekday (it sets the difficulty), e.g. "Sunday".</summary>
         public string Weekday { get; private set; }
+        /// <summary>The puzzle's date (MinValue if the server sent none).</summary>
+        public DateTime Day { get; private set; }
         public RoundSetup Round { get; private set; }
         public int ShortestLength { get; private set; }
 
@@ -72,8 +74,9 @@ namespace Ricochet.Client.Game
             Stage = DailyStage.Playing;
             Error = null;
             Number = info.Number;
-            Weekday = DateTime.TryParseExact(info.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day)
-                ? day.DayOfWeek.ToString() : "";
+            Day = DateTime.TryParseExact(info.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day)
+                ? day : DateTime.MinValue;
+            Weekday = Day != DateTime.MinValue ? Day.DayOfWeek.ToString() : "";
             Round = BoardCodec.Decode(info.Board);
             ShortestLength = info.ShortestLength;
             BestMoves = info.BestMoves;

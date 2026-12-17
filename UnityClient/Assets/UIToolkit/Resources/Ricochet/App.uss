@@ -469,7 +469,8 @@
 /* ---- Daily result ---- */
 .stat { flex-grow: 1; flex-basis: 0; min-width: 0; align-items: center; background-color: var(--input); border-radius: 12px; padding: 10px 8px; margin-right: 8px; }
 .stat--last { margin-right: 0; }
-.stat-value { font-size: 24px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.stat-value { font-size: 24px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); transition-property: scale; transition-duration: 0.16s; transition-timing-function: ease-out-back; }
+.stat-value.is-pop { scale: 1.25 1.25; }
 .stat-value--daily { color: var(--daily-text); }
 .stat-value.stat-value--long { font-size: 18px; }
 .stat-label { font-size: 13px; color: var(--muted); white-space: normal; -unity-text-align: upper-center; }
