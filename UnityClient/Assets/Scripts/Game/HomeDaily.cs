@@ -43,7 +43,14 @@ namespace Ricochet.Client.Game
         private int _ownMoves, _ownRank, _ownPlayers, _ownStreak = -1;
         private double _ownSeconds;
 
-        public bool HasData => _calendar != null && _calendar.Days != null && Number > 0 && Date != DateTime.MinValue;
+        /// <summary>Enough to draw the card: today's number and date (worked out locally until the server's calendar comes).</summary>
+        public bool HasData => Number > 0 && Date != DateTime.MinValue;
+
+        /// <summary>The server's calendar has arrived (until then the card is drawn from <see cref="Predict"/> and the cache).</summary>
+        public bool IsLive { get; private set; }
+
+        // Puzzle No. 1's day; a new puzzle every midnight in Toronto (the server's DailyOptions.LaunchDate and TimeZone).
+        private static readonly DateTime Launch = new DateTime(2026, 10, 17);
         public int Number { get; private set; }
         public DateTime Date { get; private set; }
         public int Shortest { get; private set; }
@@ -74,7 +81,49 @@ namespace Ricochet.Client.Game
             }
         }
 
+        /// <summary>
+        /// Today's number and date worked out on this device, so the card is whole from the first frame instead of filling in
+        /// when the server answers. A calendar from an earlier visit (<paramref name="cached"/>) gives the past days' results.
+        /// </summary>
+        public void Predict(DateTime utcNow, DailyCalendar cached = null)
+        {
+            if (IsLive)
+                return;
+            if (cached != null)
+                SetCalendar(cached);
+            DateTime date = PuzzleDate(utcNow);
+            int number = (date - Launch).Days + 1;
+            if (number > Number)
+            {
+                Number = number;
+                Date = date;
+                Shortest = Today?.ShortestLength ?? 0;
+            }
+        }
+
+        /// <summary>The puzzle's day at <paramref name="utc"/>: the date in Toronto (Eastern time, daylight saving included).</summary>
+        public static DateTime PuzzleDate(DateTime utc)
+        {
+            int year = utc.Year;
+            // Daylight saving: from the second Sunday of March, 2:00 (7:00 UTC), to the first Sunday of November, 2:00 (6:00 UTC).
+            DateTime start = NthSunday(year, 3, 2).AddHours(7), end = NthSunday(year, 11, 1).AddHours(6);
+            int offset = utc >= start && utc < end ? -4 : -5;
+            return utc.AddHours(offset).Date;
+        }
+
+        private static DateTime NthSunday(int year, int month, int n)
+        {
+            var first = new DateTime(year, month, 1);
+            return first.AddDays((7 - (int)first.DayOfWeek) % 7 + 7 * (n - 1));
+        }
+
         public void OnCalendar(DailyCalendar calendar)
+        {
+            IsLive = calendar != null;
+            SetCalendar(calendar);
+        }
+
+        private void SetCalendar(DailyCalendar calendar)
         {
             _calendar = calendar;
             Number = calendar?.Today ?? 0;
@@ -163,7 +212,7 @@ namespace Ricochet.Client.Game
             get
             {
                 if (!Solved)
-                    return Date.DayOfWeek == DayOfWeek.Sunday ? "The week’s hardest" : "Harder each day to Sunday";
+                    return ""; // the bars already say how hard it is
                 string first = Perfect ? "Perfect" : TopMoves > 0 ? $"Best {TopMoves}" : null;
                 string time = MySeconds > 0 ? DailyState.Clock(MySeconds) : null;
                 string streak = Streak > 0 ? $"{Streak}-day streak" : null;

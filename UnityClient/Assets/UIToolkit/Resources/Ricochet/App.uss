@@ -370,7 +370,9 @@
 .home-daily { padding: 20px 22px 22px; border-width: 3px; border-radius: 22px; }
 .home-daily-top { flex-direction: row; justify-content: space-between; align-items: center; }
 .home-daily-kicker { font-size: 12px; letter-spacing: 1px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-.home-daily-corner { font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-daily-corner { font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); transition-property: opacity; transition-duration: 0.25s; }
+/* Fades in when the server's numbers arrive. */
+.home-daily-corner.is-empty { opacity: 0; }
 .home-daily-mid { flex-direction: row; justify-content: space-between; align-items: flex-end; margin-top: 8px; }
 .home-daily-number { flex-direction: row; align-items: flex-end; flex-shrink: 0; }
 .home-daily-no { font-size: 22px; color: var(--daily-text); margin-bottom: 8px; margin-right: 4px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
@@ -381,7 +383,7 @@
 /* The week: one column per day, Monday first (the puzzles get longer to Sunday). Bars are sized in code. */
 .home-week { flex-direction: row; justify-content: space-between; align-items: flex-end; height: 128px; margin-top: 16px; }
 .home-day { width: 38px; align-items: center; justify-content: flex-end; }
-.home-bar { width: 38px; border-radius: 6px; border-width: 2px; transform-origin: bottom; transition-property: scale, background-color, border-color; transition-duration: 0.36s, 0.3s, 0.3s; transition-timing-function: ease-out-back, ease-out, ease-out; }
+.home-bar { width: 38px; border-radius: 6px; border-width: 2px; transform-origin: bottom; transition-property: scale, height, background-color, border-color; transition-duration: 0.36s, 0.3s, 0.3s, 0.3s; transition-timing-function: ease-out-back, ease-out, ease-out, ease-out; }
 .home-bar--perfect { background-color: #2f9455; border-color: var(--ink); }
 .home-bar--solved { background-color: #e6a92a; border-color: var(--ink); }
 .home-bar--missed { background-color: rgba(236, 222, 193, 0.1); border-color: rgba(236, 222, 193, 0.3); }

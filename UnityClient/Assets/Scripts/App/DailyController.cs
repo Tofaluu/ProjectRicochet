@@ -25,6 +25,8 @@ namespace Ricochet.Client.App
         // starts the clock, so it isn't fetched just to show the card).
         private const string StreakPrefKey = "Ricochet.DailyStreak";
         private const string NumberPrefKey = "Ricochet.DailyNumber";
+        // The last calendar seen, so Home's week shows the past days' results from the first frame (JSON).
+        private const string CalendarPrefKey = "Ricochet.HomeCalendar";
 
         private GameController _game;
         // The practice board the daily puzzle took over (brought back on leaving), and the player's daily attempt (brought
@@ -37,7 +39,7 @@ namespace Ricochet.Client.App
         public DailyArchive Archive { get; private set; } = new DailyArchive();
 
         /// <summary>Home's daily card (the week, how others did); loaded by <see cref="RefreshHome"/>.</summary>
-        public HomeDaily Home { get; } = new HomeDaily();
+        public HomeDaily Home { get; private set; } = new HomeDaily();
         private float _homeLoadedAt = -1000f;
         private bool _homeLoading;
 
@@ -65,6 +67,7 @@ namespace Ricochet.Client.App
         public void Init(GameController game)
         {
             _game = game;
+            Home.Predict(DateTime.UtcNow, CachedCalendar());
             Scratchpad.Solved += OnSolved;
             Viewport.PageVisibilityChanged += SyncClock;
             Network.Reconnected += OnReconnected;
@@ -227,6 +230,11 @@ namespace Ricochet.Client.App
             _attempt = null;
             PlayerPrefs.DeleteKey(StreakPrefKey);
             PlayerPrefs.DeleteKey(NumberPrefKey);
+            // Home's card was the other player's: start it over and load this player's.
+            PlayerPrefs.DeleteKey(CalendarPrefKey);
+            Home = new HomeDaily();
+            Home.Predict(DateTime.UtcNow);
+            RefreshHome(force: true);
             if (daily)
                 Open();
             else if (archive)
@@ -390,7 +398,7 @@ namespace Ricochet.Client.App
                 Network.ServerUrl = _game.ServerUrl;
                 DailyCalendar calendar = await Network.GetDailyCalendarAsync(GuestIdentity.Id);
                 Archive.OnCalendar(calendar);
-                Home.OnCalendar(calendar);
+                OnHomeCalendar(calendar);
                 // Nothing picked yet: the latest past day.
                 if (Archive.IsOpen && selecting == 0 && Archive.Selected == 0 && Archive.Today > 1)
                     SelectPast(Archive.Today - 1);
@@ -407,11 +415,38 @@ namespace Ricochet.Client.App
             {
                 DailyCalendar calendar = await Network.GetDailyCalendarAsync(GuestIdentity.Id);
                 Archive.OnCalendar(calendar);
-                Home.OnCalendar(calendar);
+                OnHomeCalendar(calendar);
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[Daily] Calendar failed: " + NetworkManager.DescribeError(e));
+            }
+        }
+
+        private void OnHomeCalendar(DailyCalendar calendar)
+        {
+            Home.OnCalendar(calendar);
+            try
+            {
+                PlayerPrefs.SetString(CalendarPrefKey, Newtonsoft.Json.JsonConvert.SerializeObject(calendar));
+                PlayerPrefs.Save();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Daily] Couldn't keep the calendar: " + e.Message);
+            }
+        }
+
+        private static DailyCalendar CachedCalendar()
+        {
+            try
+            {
+                string json = PlayerPrefs.GetString(CalendarPrefKey, "");
+                return json.Length > 0 ? Newtonsoft.Json.JsonConvert.DeserializeObject<DailyCalendar>(json) : null;
+            }
+            catch (Exception)
+            {
+                return null; // an unreadable cache just means no past results until the server answers
             }
         }
 
@@ -425,13 +460,19 @@ namespace Ricochet.Client.App
                 return;
             _homeLoading = true;
             _homeLoadedAt = Time.time;
+            HomeDaily home = Home;
             try
             {
                 Network.ServerUrl = _game.ServerUrl;
                 DailyCalendar calendar = await Network.GetDailyCalendarAsync(GuestIdentity.Id);
-                Home.OnCalendar(calendar);
+                if (home != Home)
+                {
+                    _homeLoadedAt = -1000f; // the player changed meanwhile: this was theirs, load again
+                    return;
+                }
+                OnHomeCalendar(calendar);
                 if (calendar.Today > 0)
-                    Home.OnLeaderboard(await Network.GetDailyLeaderboardAsync(GuestIdentity.Id, calendar.Today));
+                    home.OnLeaderboard(await Network.GetDailyLeaderboardAsync(GuestIdentity.Id, calendar.Today));
             }
             catch (Exception e)
             {

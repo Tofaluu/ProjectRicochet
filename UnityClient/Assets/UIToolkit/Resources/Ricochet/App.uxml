@@ -52,7 +52,6 @@
                 <ui:Label name="tutorial-kicker" text="" class="tutorial-kicker" />
                 <ui:VisualElement name="tutorial-crew" class="tutorial-crew" />
                 <ui:Label name="tutorial-line" text="" class="tutorial-line" />
-                <ui:Label name="tutorial-sub" text="New puzzle every day." class="tutorial-sub" />
                 <ui:VisualElement class="tutorial-foot">
                     <ui:Button name="tutorial-showme" text="Show me" class="btn" />
                     <ui:Button name="tutorial-next" text="Next" class="btn btn--primary tutorial-next" />
@@ -114,14 +113,12 @@
                         <ui:VisualElement name="home-crew" class="home-crew" picking-mode="Ignore" />
                         <ui:VisualElement class="home-link-text" picking-mode="Ignore">
                             <ui:Label text="Play with friends" class="home-link-title" picking-mode="Ignore" />
-                            <ui:Label text="Same board. Shortest wins." class="home-link-sub" picking-mode="Ignore" />
                         </ui:VisualElement>
                         <ui:Label text="›" class="home-link-arrow" picking-mode="Ignore" />
                     </ui:Button>
 
                     <ui:VisualElement class="card home-practice">
                         <ui:Label text="Practice" class="home-link-title gap-s" />
-                        <ui:Label text="No clock. Pick how hard." class="home-link-sub gap-m" />
                         <ui:VisualElement name="home-puzzle-row" class="setting-row gap-s" />
                         <ui:VisualElement name="home-stepper-slot" />
                         <ui:Button name="home-practice-open" text="Start practicing" class="btn compact-only home-practice-open" />
@@ -131,7 +128,6 @@
 
                 <ui:VisualElement name="screen-practice" class="screen">
                     <ui:Label text="Practice" class="h1 gap-s" />
-                    <ui:Label text="Take your time. Find the shortest solution." class="muted body gap-l" />
                     <ui:VisualElement class="card">
                         <ui:Label text="PUZZLE MODE" class="h3 gap-s" />
                         <ui:VisualElement name="practice-puzzle-row" class="setting-row gap-s" />
@@ -156,19 +152,17 @@
 
                 <ui:VisualElement name="screen-play" class="screen">
                     <ui:Label text="Play with friends" class="h1 gap-s" />
-                    <ui:Label text="Find a shorter solution than your friends before time runs out." class="muted body gap-l" />
                     <ui:VisualElement class="card">
                         <ui:Label text="Your name" class="field-label" />
                         <ui:TextField name="play-name" max-length="20" class="field gap-m" />
                         <ui:Button name="play-create" text="Create a lobby" class="btn btn--primary gap-l" />
-                        <ui:Label text="Or join with a code" class="field-label" />
+                        <ui:Label text="Join with a code" class="field-label" />
                         <ui:VisualElement class="row">
                             <ui:TextField name="play-code" max-length="8" class="field field--code" />
                             <ui:Button name="play-join" text="Join" class="btn" style="margin-left: 8px;" />
                         </ui:VisualElement>
                         <ui:Label name="play-status" text="" class="muted small" style="margin-top: 10px;" />
                     </ui:VisualElement>
-                    <ui:Label text="Share your lobby code to invite friends. The host chooses the settings and starts the match." class="muted small" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-daily" class="screen">
@@ -204,7 +198,6 @@
                             <ui:Button name="daily-see-all" text="See all" class="btn btn--small btn--ghost" />
                         </ui:VisualElement>
                         <ui:VisualElement name="daily-strip" class="strip gap-m" />
-                        <ui:Label text="Play any past puzzle." class="muted small" />
                     </ui:VisualElement>
                     <ui:Label name="daily-next" text="" class="muted small gap-m" style="-unity-text-align: middle-center;" />
                     <ui:Button name="daily-back" text="Back to practice" class="btn" />
@@ -267,13 +260,12 @@
                     <ui:VisualElement name="lobby-players-card" class="card">
                         <ui:Label name="lobby-players-title" text="PLAYERS" class="h3 gap-s" />
                         <ui:VisualElement name="lobby-players" />
-                        <ui:Label name="lobby-alone" text="Share the code to invite friends, or start on your own." class="muted small lobby-alone" />
+                        <ui:Label name="lobby-alone" text="Share the code, or start alone." class="muted small lobby-alone" />
                     </ui:VisualElement>
                     <ui:Button name="lobby-start" text="Start match" class="btn btn--primary gap-l" />
                     <ui:VisualElement name="lobby-history" class="card">
                         <ui:Label text="MATCH HISTORY" class="h3 gap-s" />
                         <ui:VisualElement name="history-list" />
-                        <ui:Label text="Pick a board to see everyone's best and replay them." class="muted small" />
                     </ui:VisualElement>
                     <ui:VisualElement name="lobby-settings" class="card">
                         <ui:Label text="MATCH SETTINGS" class="h3 gap-s" />
@@ -350,7 +342,6 @@
                 <ui:Label text="PROFILE" class="h3 gap-s" />
                 <ui:Label text="Your name" class="field-label" />
                 <ui:TextField name="profile-name-field" max-length="20" class="field" />
-                <ui:Label text="Shown in lobbies and on the daily leaderboard." class="muted small popover-note" />
                 <ui:Label name="account-title" text="Playing as a guest" class="setting-label" style="margin-top: 16px;" />
                 <ui:Label name="account-email" class="account-email" />
                 <ui:Label name="account-body" class="muted small popover-note" />
@@ -407,7 +398,6 @@
         <!-- A phone held sideways: too short for either layout. -->
         <ui:VisualElement name="rotate-hint" class="rotate-hint">
             <ui:Label text="Turn your phone upright to play" class="h2" style="-unity-text-align: middle-center;" />
-            <ui:Label text="Ricochet fits best in portrait on a phone." class="muted body" style="-unity-text-align: middle-center; margin-top: 8px;" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

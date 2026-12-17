@@ -48,7 +48,7 @@ namespace ClientLogic.Tests
             HomeDaily home = Home(todayBest: 0);
             Assert.Equal("DAILY · WED, DEC 16", home.Kicker);
             Assert.Equal("8–9 moves", home.Headline);
-            Assert.Equal("Harder each day to Sunday", home.Subline);
+            Assert.Equal("", home.Subline); // the bars say how hard it is
             Assert.Equal("", home.Corner); // leaderboard not loaded yet
             home.OnLeaderboard(new DailyLeaderboard { Number = 61, Players = 0, Top = new DailyLeaderboardEntry[0] });
             Assert.Equal("No solves yet", home.Corner);
@@ -115,6 +115,55 @@ namespace ClientLogic.Tests
             Assert.False(home.HasData);
             Assert.All(home.Week(), Assert.Null);
             Assert.Equal("DAILY", home.Kicker);
+        }
+
+        [Theory]
+        // Winter (UTC-5): midnight in Toronto is 5:00 UTC.
+        [InlineData("2026-12-17T04:59:00", "2026-12-16")]
+        [InlineData("2026-12-17T05:00:00", "2026-12-17")]
+        // Summer (UTC-4), and both changeovers.
+        [InlineData("2026-07-01T03:59:00", "2026-06-30")]
+        [InlineData("2026-07-01T04:00:00", "2026-07-01")]
+        [InlineData("2026-03-08T06:59:00", "2026-03-08")]
+        [InlineData("2026-11-01T05:30:00", "2026-11-01")]
+        public void PuzzleDate_IsTorontosDate(string utc, string expected)
+        {
+            DateTime at = DateTime.Parse(utc, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(DateTime.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), HomeDaily.PuzzleDate(at));
+        }
+
+        [Fact]
+        public void Predict_DrawsTheWholeCard_BeforeTheServerAnswers()
+        {
+            var home = new HomeDaily();
+            home.Predict(new DateTime(2026, 12, 17, 15, 0, 0)); // launch 2026-10-17 = No. 1
+            Assert.True(home.HasData);
+            Assert.False(home.IsLive);
+            Assert.Equal(62, home.Number);
+            Assert.Equal("10–11 moves", home.Headline);
+            WeekBar[] week = home.Week();
+            Assert.Equal(WeekBarKind.Today, week[3].Kind);
+            Assert.Equal(11, week[3].Moves);
+        }
+
+        [Fact]
+        public void Predict_WithYesterdaysCache_KeepsThePastResults_AndMovesToToday()
+        {
+            var cached = new DailyCalendar { Today = 61, Days = new[] { Day(61, "2026-12-16", 8, 9), Day(60, "2026-12-15", 7, 7) } };
+            var home = new HomeDaily();
+            home.Predict(new DateTime(2026, 12, 17, 15, 0, 0), cached);
+            Assert.Equal(62, home.Number);
+            WeekBar[] week = home.Week();
+            Assert.Equal(WeekBarKind.Perfect, week[1].Kind);
+            Assert.Equal(WeekBarKind.Solved, week[2].Kind);
+            Assert.Equal(WeekBarKind.Today, week[3].Kind);
+            Assert.Equal(2, home.Streak);
+            // The server's calendar then takes over, and a later prediction no longer changes anything.
+            home.OnCalendar(new DailyCalendar { Today = 62, Days = new[] { Day(62, "2026-12-17", 10, 0) } });
+            Assert.True(home.IsLive);
+            home.Predict(new DateTime(2026, 12, 18, 15, 0, 0));
+            Assert.Equal(62, home.Number);
+            Assert.Equal(10, home.Week()[3].Moves);
         }
 
         [Fact]

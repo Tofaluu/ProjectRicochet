@@ -1008,7 +1008,7 @@ namespace Ricochet.Client.App
             else
             {
                 _lobbyTitle.text = "Lobby";
-                _lobbySub.text = match.IAmHost ? "Share the code, then start when everyone's in." : $"Waiting for {match.Host} to start the match.";
+                _lobbySub.text = match.IAmHost ? "Start when everyone's in." : $"Waiting for {match.Host} to start the match.";
             }
             _lobbySub.style.display = _lobbySub.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _lobbyCode.text = match.LobbyCode;
@@ -1031,7 +1031,7 @@ namespace Ricochet.Client.App
             _lobbyStart.style.display = match.IAmHost ? DisplayStyle.Flex : DisplayStyle.None;
             _lobbyStart.text = finished ? "Play again" : players < 2 ? "Start match" : $"Start match  ·  {players} players";
             ShowFeedback(_lobbyFeedback, match.Feedback);
-            _lobbyTip.text = finished ? "Practice on the board until the next match." : "Practice on the board while you wait.";
+            _lobbyTip.style.display = DisplayStyle.None;
             ShowHistory(finished);
         }
 
@@ -1338,7 +1338,7 @@ namespace Ricochet.Client.App
             ShowFeedback(_matchFeedback, match.Feedback);
             // How rounds work, on the match's first board only.
             _matchTip.text = stage == MatchStage.Solving && match.MatchRound <= 1
-                ? "Reaching the target sends your solution. Only a shorter one beats the best." : "";
+                ? "Only a shorter solution beats the best." : "";
             _matchTip.style.display = _matchTip.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
@@ -1465,14 +1465,16 @@ namespace Ricochet.Client.App
             _dailyStats.style.display = loading || error ? DisplayStyle.None : DisplayStyle.Flex;
             _dailyMoves.text = solved ? $"{daily.BestMoves}/{daily.ShortestLength}" : $"{daily.ShortestLength}";
             _dailyMovesLabel.text = solved ? "moves" : "best possible";
-            _dailyTime.text = DailyState.Clock(solved ? daily.BestSeconds : daily.Elapsed(now));
+            // The clock runs until the best possible is found (a shorter solution is timed at the running total), so it only
+            // stops on a perfect solve; the best so far is in the line below.
+            _dailyTime.text = DailyState.Clock(daily.IsPerfect ? daily.BestSeconds : daily.Elapsed(now));
             _dailyTime.EnableInClassList("stat-value--long", _dailyTime.text.Length > 5); // "12h 30m" doesn't fit at full size
             _dailyStreak.text = daily.Streak.ToString();
             _dailyDetail.text = error ? daily.Error
                 : loading ? ""
-                : daily.IsPerfect ? "That's the shortest solution. Nicely done!"
-                : solved ? "You can improve your score until midnight (Eastern)."
-                : "Fewest moves wins. Time breaks ties and pauses when you leave this screen.";
+                : solved && !daily.IsPerfect ? $"{daily.BestMoves} moves in {DailyState.Clock(daily.BestSeconds)}. Beat it before midnight."
+                : "";
+            _dailyDetail.style.display = _dailyDetail.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyCopy.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyRetry.style.display = error ? DisplayStyle.Flex : DisplayStyle.None;
             string notice = _daily.Notice ?? (daily.Submitting ? "Sending..." : null);
@@ -1511,8 +1513,8 @@ namespace Ricochet.Client.App
             {
                 StreakLeaderboard streaks = _daily.Archive.Streaks;
                 bool any = streaks?.Top != null && streaks.Top.Length > 0;
-                _dailyRank.text = streaks != null && streaks.MyRank == 0 ? "Solve today's puzzle to start a streak." : "";
-                _dailyBoardEmpty.text = streaks == null ? "Loading..." : any ? "" : "Nobody has a streak yet.";
+                _dailyRank.text = "";
+                _dailyBoardEmpty.text = streaks == null ? "Loading..." : any ? "" : "No streaks yet.";
                 rows = "s" + (any ? string.Join("|", Array.ConvertAll(streaks.Top, e => $"{e.Name}/{e.Days}/{e.Current}/{e.Rank}/{e.IsMe}")) + streaks.MyRank + "/" + streaks.MyCurrent : "");
                 if (rows != _shownRows)
                 {
@@ -1532,7 +1534,7 @@ namespace Ricochet.Client.App
                 DailyLeaderboard board = daily.Leaderboard;
                 bool hasBoard = solved && board != null && board.Top != null && board.Top.Length > 0;
                 _dailyRank.text = "";
-                _dailyBoardEmpty.text = solved ? (hasBoard ? "" : "Loading...") : "Solve today's puzzle to see how you compare.";
+                _dailyBoardEmpty.text = solved ? (hasBoard ? "" : "Loading...") : "Solve it to see the board.";
                 rows = hasBoard ? string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "";
                 if (rows != _shownRows)
                 {
@@ -1891,8 +1893,8 @@ namespace Ricochet.Client.App
             _accountTitle.text = signedIn ? "Signed in as" : "Playing as a guest";
             _accountEmail.text = signedIn ? _account.Email : "";
             _accountEmail.style.display = signedIn ? DisplayStyle.Flex : DisplayStyle.None;
-            _accountBody.text = signedIn ? "Your streak and daily results sync across devices."
-                : "Sign in to sync your streak and daily results across devices.";
+            _accountBody.text = signedIn ? "" : "Keep your streak on every device.";
+            _accountBody.style.display = signedIn ? DisplayStyle.None : DisplayStyle.Flex;
             _signIn.style.display = !signedIn && GoogleSignIn.Supported ? DisplayStyle.Flex : DisplayStyle.None;
             _signIn.SetEnabled(!_account.Busy && !_passwordBusy);
             _emailSignIn.style.display = signedIn ? DisplayStyle.None : DisplayStyle.Flex;
@@ -1929,7 +1931,7 @@ namespace Ricochet.Client.App
                 _homeBars[i] = new VisualElement();
                 _homeBars[i].AddToClassList("home-bar");
                 // The bars rise one after another.
-                _homeBars[i].style.transitionDelay = new List<TimeValue> { new TimeValue(0.05f * i), new TimeValue(0f), new TimeValue(0f) };
+                _homeBars[i].style.transitionDelay = new List<TimeValue> { new TimeValue(0.05f * i), new TimeValue(0f), new TimeValue(0f), new TimeValue(0f) };
                 day.Add(_homeBars[i]);
                 _homeLetters[i] = new Label();
                 _homeLetters[i].AddToClassList("home-day-letter");
@@ -1995,10 +1997,14 @@ namespace Ricochet.Client.App
             _homeDaily.EnableInClassList("is-plain", !data);
             _homeDaily.EnableInClassList("is-solved", data && home.Solved);
             _homeDailyKicker.text = home.Kicker;
-            _homeDailyCorner.text = home.Corner;
+            string corner = home.Corner;
+            _homeDailyCorner.EnableInClassList("is-empty", corner.Length == 0);
+            if (corner.Length > 0)
+                _homeDailyCorner.text = corner;
             _homeDailyNumber.text = data ? home.Number.ToString() : "";
             _homeDailyHeadline.text = data ? home.Headline : "Daily puzzle";
-            _homeDailySubline.text = data ? home.Subline : "New puzzle every day";
+            _homeDailySubline.text = data ? home.Subline : "";
+            _homeDailySubline.style.display = _homeDailySubline.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _homeDailyPlay.text = data ? $"Play No. {home.Number}" : "Play today’s puzzle";
             _homeDailyShare.text = Time.time < _homeCopiedUntil ? "Copied!" : "Share";
 
