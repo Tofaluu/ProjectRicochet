@@ -56,7 +56,7 @@ namespace Ricochet.Client.App
         private readonly List<VisualElement> _tutorialPegs = new List<VisualElement>();
         private readonly List<VisualElement> _tutorialPawns = new List<VisualElement>();
         private Label _tutorialKicker, _tutorialLine;
-        private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialDaily, _tutorialPractice;
+        private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialDaily, _tutorialHome;
         private const string TutorialDoneKey = "Ricochet.TutorialDone";
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
@@ -232,7 +232,7 @@ namespace Ricochet.Client.App
             _tutorialShowMe = Click("tutorial-showme", ShowMeTutorial);
             _tutorialNext = Click("tutorial-next", NextTutorialLesson);
             _tutorialDaily = Click("tutorial-daily", () => { EndTutorial(finished: true); OpenDaily(); });
-            _tutorialPractice = Click("tutorial-practice", () => { EndTutorial(finished: true); Choose(Screen.Practice); });
+            _tutorialHome = Click("tutorial-home", () => { EndTutorial(finished: true); Choose(Screen.Home); });
             Click("practice-tutorial", StartTutorial);
             Click("home-tutorial", StartTutorial);
             _overlayCaption = _root.Q<Label>("overlay-caption");
@@ -2346,7 +2346,7 @@ namespace Ricochet.Client.App
             _tutorialNext.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialNext.text = _tutorial.Lesson == TutorialState.LessonCount ? "Done" : "Next";
             _tutorialDaily.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
-            _tutorialPractice.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+            _tutorialHome.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
 
             // Enter goes on, like the green button.
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
