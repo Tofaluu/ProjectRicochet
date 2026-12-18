@@ -1,6 +1,6 @@
 // Browser builds: the daily share image (Network/ShareImage.cs). Draws the card (Game/ShareCard: today's board as it
 // starts, the result, the move squares) at 1080x1350 in the wooden board's look, then shares it: phones get the system
-// share sheet, desktops get the image (and the text) on the clipboard, anything else the text alone. Returns 1 = share
+// share sheet, desktops get the image on the clipboard, anything else the text alone. Returns 1 = share
 // sheet, 2 = image copied, 3 = text copied. Sharing and copying need a recent click: the player just pressed Share.
 mergeInto(LibraryManager.library, {
   // The result as text (the main Share): phones get the share sheet, anything else the clipboard. 1 = sheet, 3 = copied.
@@ -24,7 +24,11 @@ mergeInto(LibraryManager.library, {
       else
         fallback();
     }
-    var phone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    // Phones and tablets only get the system share sheet (it has Copy there). A touchscreen laptop reports a coarse
+    // pointer too, and Windows' share sheet has no Copy, so desktops always copy.
+    var ua = navigator.userAgent || '';
+    var phone = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod/i.test(ua)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPads ask for desktop sites
     if (phone && navigator.share) {
       navigator.share({ text: text }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
       return 1;
@@ -218,7 +222,11 @@ mergeInto(LibraryManager.library, {
     for (var b = 0; b < bytes.length; b++) buffer[b] = bytes.charCodeAt(b);
     var blob = new Blob([buffer], { type: 'image/png' });
 
-    var phone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    // Phones and tablets only get the system share sheet (it has Copy there). A touchscreen laptop reports a coarse
+    // pointer too, and Windows' share sheet has no Copy, so desktops always copy.
+    var ua = navigator.userAgent || '';
+    var phone = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod/i.test(ua)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPads ask for desktop sites
     if (phone && navigator.share && navigator.canShare && typeof File === 'function') {
       var file = new File([blob], 'ricochet-daily.png', { type: 'image/png' });
       if (navigator.canShare({ files: [file] })) {
@@ -228,11 +236,9 @@ mergeInto(LibraryManager.library, {
         return 1;
       }
     }
+    // The image alone: with text beside it, many apps paste the text (or nothing) instead of the picture.
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-      var both = new ClipboardItem({ 'image/png': blob, 'text/plain': new Blob([text], { type: 'text/plain' }) });
-      navigator.clipboard.write([both]).catch(function () {
-        navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(copyText);
-      });
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(copyText);
       return 2;
     }
     copyText();
