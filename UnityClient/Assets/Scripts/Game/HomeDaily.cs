@@ -172,7 +172,8 @@ namespace Ricochet.Client.Game
                     bar.Kind = WeekBarKind.Future;
                 else if (date == Date)
                 {
-                    bar.Moves = Shortest > 0 ? Shortest : bar.Moves;
+                    // Today's best possible stays hidden until it's solved: until then the weekday's usual height.
+                    bar.Moves = Solved && Shortest > 0 ? Shortest : bar.Moves;
                     bar.Kind = Perfect ? WeekBarKind.TodayPerfect : Solved ? WeekBarKind.TodaySolved : WeekBarKind.Today;
                 }
                 else
@@ -195,15 +196,20 @@ namespace Ricochet.Client.Game
         /// <summary>"DAILY · WED, DEC 16".</summary>
         public string Kicker => HasData ? "DAILY · " + Date.ToString("ddd, MMM d", CultureInfo.InvariantCulture).ToUpperInvariant() : "DAILY";
 
-        /// <summary>"8–9 moves" before solving, "Solved in 9" after.</summary>
-        public string Headline
+        /// <summary>How hard the day is before solving ("Medium": the move count stays hidden until then), "Solved in 9" after.</summary>
+        public string Headline => Solved ? $"Solved in {MyMoves}" : Difficulty(Date.DayOfWeek);
+
+        public static string Difficulty(DayOfWeek day)
         {
-            get
+            switch (day)
             {
-                if (Solved)
-                    return $"Solved in {MyMoves}";
-                (int min, int max) = DailyRules.Lengths(Date.DayOfWeek);
-                return min == max ? $"{min} moves" : $"{min}–{max} moves";
+                case DayOfWeek.Monday:
+                case DayOfWeek.Tuesday: return "Easy";
+                case DayOfWeek.Wednesday:
+                case DayOfWeek.Thursday: return "Medium";
+                case DayOfWeek.Friday:
+                case DayOfWeek.Saturday: return "Hard";
+                default: return "Hardest";
             }
         }
 
@@ -221,7 +227,7 @@ namespace Ricochet.Client.Game
             }
         }
 
-        /// <summary>Top right: "14 solved · best 8" before solving, "You: 6th of 15" after.</summary>
+        /// <summary>Top right: "14 solved" before solving (their best would give the puzzle's length away), "You: 6th of 15" after.</summary>
         public string Corner
         {
             get
@@ -232,7 +238,7 @@ namespace Ricochet.Client.Game
                     return Rank > 0 && Players > 0 ? $"You: {Ordinal(Rank)} of {Players}" : "";
                 if (Players == 0)
                     return _leaderboard != null ? "No solves yet" : "";
-                return TopMoves > 0 ? $"{Players} solved · best {TopMoves}" : $"{Players} solved";
+                return $"{Players} solved";
             }
         }
 

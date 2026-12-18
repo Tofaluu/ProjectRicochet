@@ -1479,7 +1479,8 @@ namespace Ricochet.Client.App
                 _momentStreak = daily.Streak;
             }
             float counted = (now - _momentAt - CountDelay) / CountStep;
-            _dailyMoves.text = !solved ? $"{daily.ShortestLength}"
+            // The best possible stays hidden until the first solve, which reveals it (the count-up, then "/9").
+            _dailyMoves.text = !solved ? "?"
                 : counted < 0f ? "–"
                 : counted < daily.BestMoves ? $"{(int)counted + 1}"
                 : $"{daily.BestMoves}/{daily.ShortestLength}";

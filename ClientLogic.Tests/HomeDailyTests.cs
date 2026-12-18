@@ -38,8 +38,9 @@ namespace ClientLogic.Tests
             Assert.Equal(WeekBarKind.Today, week[2].Kind);
             Assert.True(week[2].IsToday);
             Assert.All(week[3..], b => Assert.Equal(WeekBarKind.Future, b.Kind));
-            // Heights: the puzzle's own length when known, else the weekday's usual one (Thursday 10-11 -> 11, Sunday 15-16 -> 16).
-            Assert.Equal(new[] { 5, 7, 8, 11, 13, 15, 16 }, Array.ConvertAll(week, b => b.Moves));
+            // Heights: a past puzzle's own length, else the weekday's usual one (Wednesday 8-9 -> 9, Sunday 15-16 -> 16) -
+            // today's too while unsolved: its length stays hidden until it's solved.
+            Assert.Equal(new[] { 5, 7, 9, 11, 13, 15, 16 }, Array.ConvertAll(week, b => b.Moves));
         }
 
         [Fact]
@@ -47,13 +48,13 @@ namespace ClientLogic.Tests
         {
             HomeDaily home = Home(todayBest: 0);
             Assert.Equal("DAILY · WED, DEC 16", home.Kicker);
-            Assert.Equal("8–9 moves", home.Headline);
+            Assert.Equal("Medium", home.Headline); // how hard, not how many moves
             Assert.Equal("", home.Subline); // the bars say how hard it is
             Assert.Equal("", home.Corner); // leaderboard not loaded yet
             home.OnLeaderboard(new DailyLeaderboard { Number = 61, Players = 0, Top = new DailyLeaderboardEntry[0] });
             Assert.Equal("No solves yet", home.Corner);
             home.OnLeaderboard(new DailyLeaderboard { Number = 61, Players = 14, Top = new[] { new DailyLeaderboardEntry { Moves = 8 } } });
-            Assert.Equal("14 solved · best 8", home.Corner);
+            Assert.Equal("14 solved", home.Corner); // others' best would give the length away
             // Not solved today yet: the streak still counts up to yesterday (Sunday, Monday, Tuesday).
             Assert.Equal(3, home.Streak);
         }
@@ -150,7 +151,7 @@ namespace ClientLogic.Tests
             Assert.True(home.HasData);
             Assert.False(home.IsLive);
             Assert.Equal(62, home.Number);
-            Assert.Equal("10–11 moves", home.Headline);
+            Assert.Equal("Medium", home.Headline);
             WeekBar[] week = home.Week();
             Assert.Equal(WeekBarKind.Today, week[3].Kind);
             Assert.Equal(11, week[3].Moves);
@@ -173,7 +174,7 @@ namespace ClientLogic.Tests
             Assert.True(home.IsLive);
             home.Predict(new DateTime(2026, 12, 18, 15, 0, 0));
             Assert.Equal(62, home.Number);
-            Assert.Equal(10, home.Week()[3].Moves);
+            Assert.Equal(11, home.Week()[3].Moves); // unsolved: Thursday's usual height, not the puzzle's 10
         }
 
         [Fact]
