@@ -193,7 +193,7 @@
                             <ui:Button name="daily-one-more" text="One more" class="btn btn--daily daily-one-more" />
                             <ui:Button name="daily-copy" text="Share" class="btn daily-share" />
                         </ui:VisualElement>
-                        <ui:Button name="daily-share-image" text="Share image" class="link-quiet" />
+                        <ui:Button name="daily-share-image" text="Share image" class="link-quiet card-foot" />
                         <ui:Button name="daily-retry" text="Try again" class="btn btn--primary" />
                         <ui:Label name="daily-notice" text="" class="notice" />
                     </ui:VisualElement>
@@ -216,7 +216,7 @@
                         </ui:VisualElement>
                         <ui:Label name="daily-rank" text="" class="muted small gap-s" />
                         <ui:VisualElement name="daily-rows" />
-                        <ui:Button name="daily-all" text="" class="link-quiet lb-all" />
+                        <ui:Button name="daily-all" text="" class="link-quiet card-foot" />
                         <ui:Label name="daily-board-empty" text="" class="muted small" />
                     </ui:VisualElement>
                     <ui:VisualElement name="daily-past" class="card">
@@ -281,7 +281,7 @@
                         <ui:VisualElement name="rated-after-slot" class="rated-after" />
                         <ui:Button name="rated-next" text="Next puzzle" class="btn btn--daily rated-next" />
                         <ui:Button name="rated-watch" text="Watch the shortest" class="btn rated-watch" />
-                        <ui:Button name="rated-done" text="Done for today" class="link-quiet rated-done" />
+                        <ui:Button name="rated-done" text="Done for today" class="link-quiet card-foot" />
                     </ui:VisualElement>
                     <ui:VisualElement name="rated-level" class="card card--daily rated-level">
                         <ui:VisualElement name="rated-level-tile" />
@@ -294,8 +294,8 @@
                         <ui:VisualElement name="rated-level-steps" class="level-steps" />
                         <ui:Button name="rated-level-next" text="Next puzzle" class="btn btn--daily rated-next rated-wide" />
                         <ui:VisualElement class="row">
-                            <ui:Button name="rated-level-share" text="Share" class="link-quiet" />
-                            <ui:Button name="rated-level-done" text="Done for today" class="link-quiet" />
+                            <ui:Button name="rated-level-share" text="Share" class="link-quiet card-foot" />
+                            <ui:Button name="rated-level-done" text="Done for today" class="link-quiet card-foot" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:Label name="rated-notice" text="" class="notice gap-m" />
@@ -333,7 +333,7 @@
                     <ui:VisualElement name="archive-board" class="card">
                         <ui:Label text="That day's leaderboard" class="h2 gap-s" />
                         <ui:VisualElement name="archive-rows" />
-                        <ui:Button name="archive-all" text="" class="link-quiet lb-all" />
+                        <ui:Button name="archive-all" text="" class="link-quiet card-foot" />
                         <ui:Label name="archive-board-empty" text="Nobody solved it on the day." class="muted small" />
                     </ui:VisualElement>
                     <ui:Button name="archive-today" text="Back to today's puzzle" class="link-quiet" />

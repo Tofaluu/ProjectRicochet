@@ -505,8 +505,7 @@
 .rated-after { margin-top: 14px; }
 .app .btn.rated-next { margin-top: 18px; height: 54px; }
 .app .btn.rated-watch { margin-top: 12px; }
-.app .link-quiet.rated-done { margin: 10px 0 -8px 0; }
-.rated-level { align-items: center; padding: 28px 20px 14px; }
+.rated-level { align-items: center; padding: 28px 20px 22px; }
 .rated-level-title { margin-top: 16px; font-size: 32px; white-space: normal; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .rated-level-number { font-size: 18px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .rated-level-change { color: var(--good); }
@@ -580,7 +579,6 @@
 .app .is-miss { color: var(--daily-text); }
 .notice { margin-top: 10px; font-size: 14px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); white-space: normal; }
 .lb-row { flex-direction: row; align-items: center; padding: 7px 8px; border-radius: 10px; }
-.app .link-quiet.lb-all { margin: 6px 0 -6px 0; }
 .lb-row.is-me { background-color: var(--panel-2); }
 .lb-row.is-me:hover { background-color: var(--panel-hover); }
 .name-ask { margin-top: 10px; padding-top: 12px; border-top-width: 1px; border-color: var(--line); }
@@ -771,8 +769,9 @@
 .lobby-alone { margin-top: 6px; padding-left: 10px; }
 .app .link-quiet { align-self: center; background-color: rgba(0, 0, 0, 0); border-width: 0; margin: 2px 0 8px 0; padding: 6px 12px;
     color: var(--muted); font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
-/* Halfway between the buttons and the bottom of the card. */
-.app #daily-share-image { margin: 13px 0 -10px 0; }
+/* The last thing in a card: halfway between what's above it and the card's edge. */
+.app .link-quiet.card-foot { margin: 14px 0 -11px 0; }
+.app.app--compact .link-quiet.card-foot { margin-bottom: -5px; }
 .app .link-quiet:hover { color: var(--text); background-color: rgba(0, 0, 0, 0); }
 .match-head { align-items: flex-end; }
 .match-sub { margin-bottom: 6px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
