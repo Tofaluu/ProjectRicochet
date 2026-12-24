@@ -12,6 +12,7 @@ namespace Ricochet.Client.App
         private const float NameSavedSeconds = 4f;
 
         private NameAsk _dailyNameAsk, _puzzlesNameAsk;
+        private bool _namedJustNow; // the reminder offer would push the leaderboard away: it waits for the next visit
 
         private sealed class NameAsk : VisualElement
         {
@@ -64,6 +65,7 @@ namespace Ricochet.Client.App
                 }
                 Field.Blur();
                 _savedUntil = Time.unscaledTime + NameSavedSeconds;
+                _ui._namedJustNow = true;
                 _ui._game.PlayerName = name;
                 _ui._game.SendName();
             }
@@ -83,13 +85,15 @@ namespace Ricochet.Client.App
         private void ShowNames(Screen screen)
         {
             bool solved = screen == Screen.Daily && _daily.State.Stage == DailyStage.Playing && _daily.State.HasSolved;
+            if (!solved)
+                _namedJustNow = false;
             _dailyNameAsk.Show(solved);
             _puzzlesNameAsk.Show(screen == Screen.Puzzles && _rated.State.Status.Played > 0);
             if (solved && _game.PlayerName.Length == 0 && PlayerPrefs.GetInt(NameAskedOnPrefKey, 0) == 0)
                 PlayerPrefs.SetInt(NameAskedOnPrefKey, _daily.State.Number);
         }
 
-        private bool ReminderWaits => NameOffer.ReminderWaits(_game.PlayerName, PlayerPrefs.GetInt(NameAskedOnPrefKey, 0), _daily.State.Number);
+        private bool ReminderWaits => _namedJustNow || NameOffer.ReminderWaits(_game.PlayerName, PlayerPrefs.GetInt(NameAskedOnPrefKey, 0), _daily.State.Number);
 
         // The player's own row: the name is changed in the profile.
         private VisualElement OwnRow(VisualElement row)

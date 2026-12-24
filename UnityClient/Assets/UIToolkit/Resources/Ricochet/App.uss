@@ -610,6 +610,7 @@
     /* The default theme's cursor is dark (made for light fields). */
     --unity-cursor-color: var(--text); --unity-selection-color: rgba(106, 91, 224, 0.45);
 }
+.app .field .unity-base-text-field__input--placeholder, .app .field .unity-base-text-field__input--placeholder .unity-text-element { color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Regular.ttf"); }
 .app .field:focus .unity-base-text-field__input { border-color: var(--action); }
 .app .field--code .unity-base-text-field__input { letter-spacing: 3px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .field-label { font-size: 14px; color: var(--muted); margin-bottom: 6px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }

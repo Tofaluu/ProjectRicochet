@@ -416,7 +416,7 @@ namespace Ricochet.Client.App
                     _puzzlesRows.Add(RatingRow(entry.Rank, entry.IsMe ? "You" : entry.Name, entry.Rating, entry.Best, entry.IsMe));
                 if (board.MyRank > 0 && !Array.Exists(board.Top, e => e.IsMe))
                     _puzzlesRows.Add(RatingRow(board.MyRank, "You", status.Rating, status.Best, true));
-                _puzzlesBoardNote.text = board.Needed > 0 ? $"Finish {board.Needed} {(status.Played > 0 ? "more " : "")}{(board.Needed == 1 ? "puzzle" : "puzzles")} to get on it." : "";
+                _puzzlesBoardNote.text = board.Needed > 0 ? "Finish a puzzle to get on it." : "";
             }
             Display(_puzzlesBoardNote, _puzzlesBoardNote.text.Length > 0);
         }
