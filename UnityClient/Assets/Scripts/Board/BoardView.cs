@@ -97,6 +97,7 @@ namespace Ricochet.Client.Board
         private const float WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile
         private const float WaveReach = 4.3f; // tiles
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
+        private static readonly Color WaveGold = new Color(0.87f, 0.52f, 0.02f); // the robot's yellow gets lost on the wood
         private bool _waveShown;
         private Color _waveColor;
         // The number on the centre block (null = the board has none).
@@ -522,6 +523,8 @@ namespace Ricochet.Client.Board
                     // Snaps on, growing into its cell, then fades.
                     float on = Mathf.Clamp01(t / 0.2f), side = 0.96f * Mathf.Lerp(0.55f, 1f, on * (2f - on));
                     Color colour = _target.Robot.HasValue ? _waveColor : mix[mixed];
+                    if (colour == mix[(int)RobotColor.Yellow])
+                        colour = WaveGold;
                     colour.a = 0.9f * on * Mathf.Clamp01((1f - t) / 0.65f) * (1f - distance / 8f);
                     waveTile.color = colour;
                     waveTile.size = new Vector2(side, side);
