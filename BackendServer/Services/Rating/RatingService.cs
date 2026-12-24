@@ -215,7 +215,7 @@ namespace BackendServer.Services
             Rating mine = RatingOf(player), its = new Rating(board.Rating, board.Deviation);
             DateTime now = UtcNow;
             double seconds = player.SecondsAt(now), speed = RatingRules.SpeedLeft(Shown(player.Rating), seconds);
-            Rating after = RatingRules.After(mine, its, outcome, speed, player.Played), itsAfter = RatingRules.BoardAfter(its, mine, outcome, speed);
+            Rating after = RatingRules.After(mine, its, outcome, speed, player.Played), itsAfter = RatingRules.BoardAfter(its, mine, outcome, speed, player.Played);
             var play = new RatedPlayRecord
             {
                 GuestId = player.GuestId, BoardId = board.Id, AtUtc = now, Moves = moves, Solution = moves > 0 ? moveData : null,

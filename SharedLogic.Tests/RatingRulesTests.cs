@@ -28,16 +28,22 @@ public class RatingRulesTests
     public void Outcomes(int moves, int shortest, RatedOutcome expected) => Assert.Equal(expected, RatingRules.Outcome(moves, shortest));
 
     [Fact]
-    public void AnEvenBoard_ShortestAndCloseGain_LongAndGivingUpLose()
+    public void AnEvenBoard_ShortestGains_CloseHolds_LongAndGivingUpLose()
     {
         var player = new Rating(1200, RatingRules.MinPlayerDeviation);
         var board = new Rating(1200, 60);
         int Change(RatedOutcome o) => RatingRules.After(player, board, o).Shown - player.Shown;
         Assert.InRange(Change(RatedOutcome.Shortest), 8, 12);
-        Assert.InRange(Change(RatedOutcome.Close), 1, 5);
+        Assert.InRange(Change(RatedOutcome.Close), -1, 1);
         Assert.InRange(Change(RatedOutcome.Long), -7, -2);
         Assert.InRange(Change(RatedOutcome.GaveUp), -12, -8);
-        // What the player takes, the board gives.
+        // Early boards count for more, but no rank is skipped in a few.
+        Rating climber = RatingRules.NewPlayer;
+        for (int i = 0; i < 5; i++)
+            climber = RatingRules.After(climber, new Rating(climber.Value, RatingRules.BoardDeviation), RatedOutcome.Shortest, 1, i);
+        Assert.InRange(climber.Shown, 480, 600);
+        // What the player takes, the board gives - unless they're still climbing.
+        Assert.Equal(board, RatingRules.BoardAfter(board, player, RatedOutcome.Shortest, played: 5));
         Assert.True(RatingRules.BoardAfter(board, player, RatedOutcome.Shortest).Value < board.Value);
         Assert.True(RatingRules.BoardAfter(board, player, RatedOutcome.GaveUp).Value > board.Value);
     }
@@ -130,7 +136,7 @@ public class RatingRulesTests
                     : form > -155 ? RatedOutcome.Long : RatedOutcome.GaveUp;
                 double speed = random.NextDouble();
                 (players[p], boards[board]) = (RatingRules.After(players[p], boards[board], outcome, speed, play),
-                    RatingRules.BoardAfter(boards[board], players[p], outcome, speed));
+                    RatingRules.BoardAfter(boards[board], players[p], outcome, speed, play));
                 if (climb[p] == 0 && players[p].Value > skills[p] - 150)
                     climb[p] = play + 1;
                 if (play >= 100 && play < 200) early[p] += players[p].Value / 100;
@@ -146,7 +152,8 @@ public class RatingRulesTests
         Assert.InRange(drift, -40, 40);
         Assert.InRange(boardDrift, -40, 40);
         Assert.InRange(error, 0, 60);
-        Assert.True(climb.Average() < 20 && climb.Max() < 90, $"climb {climb.Average():0} on average, {climb.Max()} at most");
+        Assert.True(climb.Average() < 80 && climb.Max() < 300, // slow on purpose: ranks should feel earned
+            $"climb {climb.Average():0} on average, {climb.Max()} at most");
         Assert.True(late.Skip(40).Average() > late.Take(20).Average() + 300);
     }
 

@@ -81,7 +81,7 @@ public class RatingTests
         Assert.NotEqual(board.Id, (await rating.GetBoardAsync(Alice)).Id);
         RatedBoardRecord stored = (await store.GetBoardAsync(board.Id))!;
         Assert.Equal(1, stored.Plays);
-        Assert.True(stored.Rating < RatingRules.Estimate(stored.Length, stored.Robots, stored.Ways).Value);
+        Assert.Equal(RatingRules.Estimate(stored.Length, stored.Robots, stored.Ways).Value, stored.Rating); // a new player does not move it
         Assert.Equal(result.BoardRating, RatingRules.Estimate(stored.Length, stored.Robots, stored.Ways).Shown);
     });
 

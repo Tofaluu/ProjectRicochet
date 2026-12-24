@@ -54,14 +54,14 @@ namespace SharedLogic
     /// </summary>
     public static class RatingRules
     {
-        // Unsure at first, so strong players leave the easy boards within a few plays.
-        public const double StartRating = 300, StartDeviation = 250;
+        // A first shortest solution is worth about 50 points: strong players climb quicker, without skipping ranks.
+        public const double StartRating = 300, StartDeviation = 140;
         /// <summary>Boards are dealt from this far below to this far above the player: the shortest length can't be guessed.</summary>
         public const double Reach = 300;
         // A settled player still moves by about 10 points a board, so progress shows.
         public const double MinPlayerDeviation = 60;
-        private const double NewPlayerDeviation = 220;
-        private const int BoardsToSettle = 30;
+        private const double NewPlayerDeviation = 130;
+        private const int BoardsToSettle = 30, BoardsToTrust = 60;
 
         // The first boards keep counting for more: everyone starts at the bottom, however good they are.
         private static double LeastDeviation(int played) => played >= BoardsToSettle ? MinPlayerDeviation
@@ -109,7 +109,7 @@ namespace SharedLogic
             switch (outcome)
             {
                 case RatedOutcome.Shortest: return 1;
-                case RatedOutcome.Close: return 0.65;
+                case RatedOutcome.Close: return 0.5;
                 case RatedOutcome.Long: return 0.25;
                 default: return 0;
             }
@@ -139,7 +139,7 @@ namespace SharedLogic
 
         // ---- The speed bonus: only for the shortest solution. It goes by the player's rating, so it tells nothing about the board. ----
 
-        /// <summary>What the shortest still earns once the bonus is gone. As much as a close solution's score, so it always beats one.</summary>
+        /// <summary>What the shortest still earns once the bonus is gone. More than a close solution's score, so it always beats one.</summary>
         private const double SlowShare = 0.65;
 
         /// <summary>Seconds before the bonus starts to shrink, and until it's gone.</summary>
@@ -174,9 +174,13 @@ namespace SharedLogic
             return expected + (1 - expected) * (SlowShare + (1 - SlowShare) * speed);
         }
 
-        /// <summary>The board's rating after the play (it wins what the player doesn't).</summary>
-        public static Rating BoardAfter(Rating board, Rating player, RatedOutcome outcome, double speed = 1) =>
-            Update(board, player, 1 - Score(player, board, outcome, speed), MinBoardDeviation);
+        /// <summary>
+        /// The board's rating after the play (it wins what the player doesn't). Players still climbing from the start don't
+        /// move it: they're better than their rating says, and would drag every board down.
+        /// </summary>
+        /// <param name="played">Boards the player has finished before this one.</param>
+        public static Rating BoardAfter(Rating board, Rating player, RatedOutcome outcome, double speed = 1, int played = BoardsToTrust) =>
+            played < BoardsToTrust ? board : Update(board, player, 1 - Score(player, board, outcome, speed), MinBoardDeviation);
 
         /// <summary>A player back after some days: a little less sure of their rating.</summary>
         public static Rating Rested(Rating player, double days) => new Rating(player.Value,
