@@ -89,11 +89,15 @@ namespace Ricochet.Client.Board
         private float _targetGlowFrom;
         private const float TargetSize = 0.66f;
         private SpriteRenderer _targetTile, _targetSymbol, _targetOutline;
-        private Color _targetTint;
-        // Reached: the symbol pops, the tile fills with the colour and the glow goes. When that began, and when it began to
-        // go back (infinity = it hasn't).
+        private Color _targetTint, _targetLine;
+        // Reached: the symbol pops, the glow goes, the winner's colour washes over the tiles around, and the target is left
+        // faded. When that began, and when it began to go back (infinity = it hasn't).
         private float _reachedAt = float.PositiveInfinity, _leftAt = float.PositiveInfinity;
-        private const float ReachSeconds = 0.3f;
+        private const float ReachSeconds = 1.35f;
+        private const float WaveReach = 4.3f; // tiles
+        private readonly List<(SpriteRenderer Tile, float Distance)> _wave = new List<(SpriteRenderer, float)>();
+        private bool _waveShown;
+        private Color _waveColor;
         // The number on the centre block (null = the board has none).
         private TextMesh _counter, _counterShadow;
         private float _countedAt = -10f;
@@ -159,6 +163,8 @@ namespace Ricochet.Client.Board
             _anySpin = null;
             _counter = _counterShadow = null;
             _reachedAt = _leftAt = float.PositiveInfinity;
+            _wave.Clear();
+            _waveShown = false;
             _round = round;
 
             if (Camera.main != null)
@@ -204,6 +210,13 @@ namespace Ricochet.Client.Board
                             if (style.TileA == style.TileB && (x + y) % 2 == 1)
                                 grain.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                         }
+                        float distance = Vector2.Distance(new Vector2(x, y), new Vector2(_target.Position.X, _target.Position.Y));
+                        if (distance < WaveReach)
+                        {
+                            SpriteRenderer wave = CreateRounded("Wave", 0.03f, Color.clear, CellCenter(pos), new Vector2(0.96f, 0.96f), TargetTintOrder);
+                            wave.enabled = false;
+                            _wave.Add((wave, distance));
+                        }
                     }
 
                     Walls walls = grid.GetWalls(pos);
@@ -240,6 +253,7 @@ namespace Ricochet.Client.Board
             Color outline = style.Kind == BoardKind.Wood ? new Color(0.25f, 0.13f, 0.05f)
                 : style.Kind == BoardKind.Ink ? BoardStyle.Ink : Color.white;
             _targetTint = tint;
+            _targetLine = outline;
             _targetOutline = CreateSprite("Target Outline", ShapeSprites.TargetOutline(target.Robot, OutlineGrow), outline, at,
                 Vector2.one * TargetSize * (1f + OutlineGrow), TargetOutlineOrder);
             // The any-robot target draws its four colours instead of the fill.
@@ -483,13 +497,31 @@ namespace Ricochet.Client.Board
 
         private void ShowReached(float reached)
         {
-            Color full = Colors.TargetColor(_target);
+            float seconds = reached * ReachSeconds;
+            float faded = 0.5f * Mathf.Clamp01((seconds - 0.5f) / 0.5f);
             Color tile = _targetTint;
-            tile.a = Mathf.Lerp(_targetTint.a, 1f, reached);
+            tile.a *= 1f - faded;
             _targetTile.color = tile;
-            if (_target.Robot.HasValue)
-                _targetSymbol.color = Color.Lerp(full, Color.Lerp(full, Color.white, 0.85f), reached);
-            float size = TargetSize * (Viewport.ReducedMotion ? 1f : 1f + 0.35f * Mathf.Sin(reached * Mathf.PI));
+            _targetOutline.color = Color.Lerp(_targetLine, Style.TileA, faded);
+            Color symbol = _target.Robot.HasValue ? Color.Lerp(Colors.TargetColor(_target), Style.TileA, faded) : Color.white;
+            if (!_target.Robot.HasValue)
+                symbol.a = 1f - faded; // four colours in one sprite: they can only fade by transparency
+            _targetSymbol.color = symbol;
+
+            bool waving = reached > 0f && reached < 1f && !Viewport.ReducedMotion;
+            if (waving || _waveShown)
+            {
+                Color colour = _waveColor;
+                foreach ((SpriteRenderer waveTile, float distance) in _wave)
+                {
+                    float t = (seconds - 0.1f - distance * 0.11f) / 0.75f;
+                    waveTile.enabled = waving && t > 0f && t < 1f;
+                    colour.a = 0.75f * Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * (1f - distance / 5f);
+                    waveTile.color = colour;
+                }
+                _waveShown = waving;
+            }
+            float size = TargetSize * (Viewport.ReducedMotion ? 1f : 1f + 0.35f * Mathf.Sin(Mathf.Clamp01(seconds / 0.3f) * Mathf.PI));
             _targetSymbol.transform.localScale = new Vector3(size, size, 1f);
             size *= 1f + OutlineGrow;
             _targetOutline.transform.localScale = new Vector3(size, size, 1f);
@@ -593,7 +625,7 @@ namespace Ricochet.Client.Board
                 _targetGlow.transform.localScale = new Vector3(size, size, 1f);
                 Color glow = _targetGlow.color;
                 float reached = Reached(time);
-                glow.a = (0.55f + 0.45f * boost) * (1f - reached);
+                glow.a = (0.55f + 0.45f * boost) * (1f - Mathf.Clamp01(reached * ReachSeconds / 0.3f));
                 ShowReached(reached);
                 _targetGlow.color = glow;
                 for (int i = 0; i < _targetRings.Length; i++)
@@ -963,6 +995,7 @@ namespace Ricochet.Client.Board
             }
             _celebrated = true;
             _reachedAt = Time.time;
+            _waveColor = color;
             _leftAt = float.PositiveInfinity;
             bool ownSolve = _mode == BoardMode.Practice || _mode == BoardMode.Round;
             Cheer(robot, at, ownSolve);
