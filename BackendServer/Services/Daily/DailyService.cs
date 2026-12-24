@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
@@ -551,15 +549,11 @@ namespace BackendServer.Services
             return name.Length == 0 ? DefaultName : name;
         }
 
-        /// <summary>The name on a leaderboard. Players without one get a number that stays theirs, to tell them apart.</summary>
+        /// <summary>The name on a leaderboard. Players without one get a nickname that stays theirs, to tell them apart.</summary>
         public static string ListedName(string guestId, string? name)
         {
             name = CleanName(name);
-            if (name != DefaultName)
-                return name;
-            // From a hash: the id itself is a secret.
-            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(guestId));
-            return $"{DefaultName} {1000 + BitConverter.ToUInt32(hash) % 9000}";
+            return name == DefaultName ? Nicknames.For(guestId) : name;
         }
     }
 

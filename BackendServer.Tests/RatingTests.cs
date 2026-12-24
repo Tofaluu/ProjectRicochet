@@ -164,10 +164,20 @@ public class RatingTests
     public void PlayersWithoutAName_AreToldApart()
     {
         string first = DailyService.ListedName(Alice, "Player");
-        Assert.Matches("^Player [1-9][0-9]{3}$", first);
+        Assert.Matches("^[A-Z][a-z]+ [A-Z][a-z]+$", first);
         Assert.Equal(first, DailyService.ListedName(Alice, null)); // stays theirs
         Assert.NotEqual(first, DailyService.ListedName(Bob, "Player"));
         Assert.Equal("Ann", DailyService.ListedName(Alice, " Ann "));
+    }
+
+    [Fact]
+    public void Nicknames_FitTheNameLimit_AndRarelyRepeat()
+    {
+        Assert.Equal(Nicknames.Adjectives.Length, Nicknames.Adjectives.Distinct().Count());
+        Assert.Equal(Nicknames.Animals.Length, Nicknames.Animals.Distinct().Count());
+        Assert.True(Nicknames.Adjectives.Max(w => w.Length) + 1 + Nicknames.Animals.Max(w => w.Length) <= 20);
+        string[] names = Enumerable.Range(0, 100).Select(i => Nicknames.For($"guest-{i:D12}")).ToArray();
+        Assert.InRange(names.Distinct().Count(), 90, 100);
     }
 
     [Fact]
