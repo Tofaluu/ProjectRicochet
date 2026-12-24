@@ -266,7 +266,7 @@ namespace Ricochet.Client.Board
             for (int i = 0; i < _targetRings.Length; i++)
             {
                 _targetRings[i] = CreateSprite("Target Ring", ShapeSprites.Ring(0.05f), target.Robot.HasValue ? targetColor : Colors.RobotColors[i],
-                    at, Vector2.one, TargetGlowOrder);
+                    at, Vector2.one, GhostOrder); // over the walls and the centre block: a whole circle all the way in
                 _targetRings[i].enabled = false;
             }
 
