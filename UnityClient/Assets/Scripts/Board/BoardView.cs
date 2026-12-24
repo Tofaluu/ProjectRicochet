@@ -614,6 +614,8 @@ namespace Ricochet.Client.Board
             {
                 float pop = Mathf.Clamp01((time - _countedAt) / 0.18f);
                 float counterSize = Viewport.ReducedMotion ? 1f : 1f + 0.16f * Mathf.Sin(pop * Mathf.PI);
+                if (_counter.text.Length > 2)
+                    counterSize *= 2f / _counter.text.Length; // 100 and up still fit the block
                 _counter.transform.localScale = _counterShadow.transform.localScale = new Vector3(counterSize, counterSize, 1f);
             }
             UpdateParticles(time);
