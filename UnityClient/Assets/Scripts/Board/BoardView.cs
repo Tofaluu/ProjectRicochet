@@ -93,9 +93,10 @@ namespace Ricochet.Client.Board
         // Reached: the symbol pops, the glow goes, the winner's colour washes over the tiles around, and the target is left
         // faded. When that began, and when it began to go back (infinity = it hasn't).
         private float _reachedAt = float.PositiveInfinity, _leftAt = float.PositiveInfinity;
-        private const float ReachSeconds = 1.35f;
+        private const float ReachSeconds = 1.6f;
+        private const float WaveDelay = 0.3f, WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile, once the flash clears
         private const float WaveReach = 4.3f; // tiles
-        private readonly List<(SpriteRenderer Tile, float Distance)> _wave = new List<(SpriteRenderer, float)>();
+        private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
         private bool _waveShown;
         private Color _waveColor;
         // The number on the centre block (null = the board has none).
@@ -215,7 +216,7 @@ namespace Ricochet.Client.Board
                         {
                             SpriteRenderer wave = CreateRounded("Wave", 0.03f, Color.clear, CellCenter(pos), new Vector2(0.96f, 0.96f), TargetTintOrder);
                             wave.enabled = false;
-                            _wave.Add((wave, distance));
+                            _wave.Add((wave, distance, (x + 2 * y) % 4)); // neighbours never share a colour of the mix
                         }
                     }
 
@@ -511,13 +512,19 @@ namespace Ricochet.Client.Board
             bool waving = reached > 0f && reached < 1f && !Viewport.ReducedMotion;
             if (waving || _waveShown)
             {
-                Color colour = _waveColor;
-                foreach ((SpriteRenderer waveTile, float distance) in _wave)
+                Color[] mix = Colors.RobotColors;
+                foreach ((SpriteRenderer waveTile, float distance, int mixed) in _wave)
                 {
-                    float t = (seconds - 0.1f - distance * 0.11f) / 0.75f;
+                    float t = (seconds - WaveDelay - distance * WaveStagger) / WaveTileSeconds;
                     waveTile.enabled = waving && t > 0f && t < 1f;
-                    colour.a = 0.75f * Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * (1f - distance / 5f);
+                    if (!waveTile.enabled)
+                        continue;
+                    // Snaps on, growing into its cell, then fades.
+                    float on = Mathf.Clamp01(t / 0.2f), side = 0.96f * Mathf.Lerp(0.55f, 1f, on * (2f - on));
+                    Color colour = _target.Robot.HasValue ? _waveColor : mix[mixed];
+                    colour.a = 0.9f * on * Mathf.Clamp01((1f - t) / 0.65f) * (1f - distance / 8f);
                     waveTile.color = colour;
+                    waveTile.size = new Vector2(side, side);
                 }
                 _waveShown = waving;
             }
@@ -552,7 +559,13 @@ namespace Ricochet.Client.Board
             if (_round == null)
                 return;
             float glowFrom = _targetGlowFrom, reachedAt = _reachedAt, leftAt = _leftAt; // a new board's intro glow doesn't start over
+            var burst = new List<(RobotColor Color, float At)>(); // a winner that burst stays gone
+            foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
+                if (pair.Value.Exploded && pair.Value.Rewinding == null)
+                    burst.Add((pair.Key, pair.Value.ExplodedAt));
             Build(_round, _shownRobots);
+            foreach ((RobotColor color, float at) in burst)
+                (_robots[color].Exploded, _robots[color].ExplodedAt) = (true, at);
             (_targetGlowFrom, _reachedAt, _leftAt) = (glowFrom, reachedAt, leftAt);
         }
 
