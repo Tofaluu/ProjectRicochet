@@ -93,8 +93,8 @@ namespace Ricochet.Client.Board
         // Reached: the symbol pops, the glow goes, the winner's colour washes over the tiles around, and the target is left
         // faded. When that began, and when it began to go back (infinity = it hasn't).
         private float _reachedAt = float.PositiveInfinity, _leftAt = float.PositiveInfinity;
-        private const float ReachSeconds = 1.6f;
-        private const float WaveDelay = 0.3f, WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile, once the flash clears
+        private const float ReachSeconds = 1.3f;
+        private const float WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile
         private const float WaveReach = 4.3f; // tiles
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
         private bool _waveShown;
@@ -515,7 +515,7 @@ namespace Ricochet.Client.Board
                 Color[] mix = Colors.RobotColors;
                 foreach ((SpriteRenderer waveTile, float distance, int mixed) in _wave)
                 {
-                    float t = (seconds - WaveDelay - distance * WaveStagger) / WaveTileSeconds;
+                    float t = (seconds - distance * WaveStagger) / WaveTileSeconds;
                     waveTile.enabled = waving && t > 0f && t < 1f;
                     if (!waveTile.enabled)
                         continue;
