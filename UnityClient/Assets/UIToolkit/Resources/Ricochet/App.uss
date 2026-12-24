@@ -807,10 +807,13 @@
 .history-detail { padding: 2px 0 6px 14px; }
 
 /* ---- Daily: leaderboard switch, past puzzles strip and calendar (2026-10-28) ---- */
-.seg { flex-direction: row; background-color: var(--input); border-radius: 10px; padding: 3px; }
-.app .seg-btn { height: 30px; margin: 0; padding: 0 12px; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0);
+.seg { flex-direction: row; flex-shrink: 0; background-color: var(--input); border-radius: 10px; padding: 3px; }
+.app .seg-btn { flex-shrink: 0; height: 30px; margin: 0; padding: 0 12px; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0);
     font-size: 14px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .seg-btn:hover { color: var(--text); background-color: rgba(0, 0, 0, 0); }
+/* The narrower side panel: the title and the switch still share a line. */
+.app--medium #daily-board .h2 { font-size: 20px; }
+.app.app--medium .seg-btn { padding: 0 8px; }
 .app .seg-btn.is-on, .app .seg-btn.is-on:hover { background-color: var(--panel-hover); color: var(--text); }
 .lb-streak { width: 84px; font-size: 15px; -unity-text-align: middle-right; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 /* "active" (the longest streak is still going) or "now on N" (a newer one is). */
