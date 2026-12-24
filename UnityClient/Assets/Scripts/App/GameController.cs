@@ -83,6 +83,23 @@ namespace Ricochet.Client.App
                 PlayerPrefs.SetString(NamePrefKey, stored);
         }
 
+        /// <summary>Tells the server about a rename now, so the leaderboards show it. If it fails, the next daily load does.</summary>
+        public async void SendName()
+        {
+            string name = PlayerName;
+            if (!NameChanged || name.Length == 0 || !GuestIdentity.Exists)
+                return;
+            try
+            {
+                Network.ServerUrl = ServerUrl;
+                AdoptName(name, await Network.RenameAsync(GuestIdentity.Id, name));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Couldn't send the name: {NetworkManager.DescribeError(e)}");
+            }
+        }
+
         private BoardSession Board => Scratchpad.Session;
 
         public void Init(NetworkManager network, ScratchpadController scratchpad)

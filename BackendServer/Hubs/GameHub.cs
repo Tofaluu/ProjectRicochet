@@ -86,6 +86,9 @@ namespace BackendServer.Hubs
             return _daily.GetDailyAsync(guestId, name, Context.ConnectionId, nameChanged);
         }
 
+        [HubMethodName(HubMethods.Rename)]
+        public Task<string> Rename(string guestId, string name) => _daily.RenameAsync(guestId, name);
+
         [HubMethodName(HubMethods.PauseDaily)]
         public Task<double> PauseDaily(string guestId, int number) =>
             _daily.PauseDailyAsync(guestId, number, Context.ConnectionId);

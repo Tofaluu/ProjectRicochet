@@ -131,6 +131,15 @@ namespace BackendServer.Services
             return CleanName(name);
         }
 
+        /// <summary>A rename between puzzles. Someone who never opened one isn't stored: their first puzzle brings the name.</summary>
+        public async Task<string> RenameAsync(string guestId, string name)
+        {
+            guestId = Player(guestId);
+            if (await _store.GetNameAsync(guestId) != null)
+                await _store.SetNameAsync(guestId, CleanName(name), UtcNow);
+            return CleanName(name);
+        }
+
         public async Task<string> ListedNameAsync(string guestId) => ListedName(guestId, await _store.GetNameAsync(guestId));
 
         /// <summary>

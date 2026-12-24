@@ -440,7 +440,7 @@ namespace Ricochet.Client.App
             row.Add(badge);
             row.Add(who);
             row.Add(number);
-            return row;
+            return me ? OwnRow(row) : row;
         }
 
         private bool PuzzleWaiting => _rated.State.Status.Waiting || _rated.State.Stage == RatedStage.Playing;
@@ -771,7 +771,7 @@ namespace Ricochet.Client.App
             ReminderInfo info = _reminder.Info;
             ReminderWay way = settings || solved ? _reminder.Way : ReminderWay.None;
 
-            bool offer = solved && info != null && (_reminder.JustTurnedOn || (!info.On && way != ReminderWay.None && !_reminder.Declined));
+            bool offer = solved && !ReminderWaits && info != null && (_reminder.JustTurnedOn || (!info.On && way != ReminderWay.None && !_reminder.Declined));
             Display(_dailyReminder, offer);
             if (offer)
             {

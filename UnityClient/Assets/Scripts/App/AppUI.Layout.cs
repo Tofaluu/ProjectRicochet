@@ -206,7 +206,8 @@ namespace Ricochet.Client.App
         // with room added under the panel's content to scroll that far.
         private void KeepFieldAboveKeyboard()
         {
-            TextField field = HasFocus(_codeField) ? _codeField : HasFocus(_nameField) ? _nameField : null;
+            TextField field = HasFocus(_codeField) ? _codeField : HasFocus(_nameField) ? _nameField
+                : HasFocus(_dailyNameAsk.Field) ? _dailyNameAsk.Field : HasFocus(_puzzlesNameAsk.Field) ? _puzzlesNameAsk.Field : null;
             float covered = 0f, visibleTop = 0f, visibleBottom = 0f;
             if (Compact && field != null && Viewport.VisibleArea(out float topCss, out float heightCss))
             {

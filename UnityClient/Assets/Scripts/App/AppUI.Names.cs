@@ -1,0 +1,105 @@
+using Ricochet.Client.Game;
+using SharedLogic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ricochet.Client.App
+{
+    // Names on the leaderboards: the box asking players without one, and the player's own row opening the profile.
+    public partial class AppUI
+    {
+        private const string NameAskedOnPrefKey = "Ricochet.NameAskedOn";
+        private const float NameSavedSeconds = 4f;
+
+        private NameAsk _dailyNameAsk, _puzzlesNameAsk;
+
+        private sealed class NameAsk : VisualElement
+        {
+            public readonly TextField Field = new TextField { maxLength = PlayerNames.MaxLength };
+            private readonly Label _title = new Label();
+            private readonly VisualElement _row = new VisualElement();
+            private readonly AppUI _ui;
+            private float _savedUntil;
+
+            public NameAsk(AppUI ui)
+            {
+                _ui = ui;
+                AddToClassList("name-ask");
+                _title.AddToClassList("name-ask-title");
+                Add(_title);
+                _row.AddToClassList("row");
+                Field.AddToClassList("field");
+                Field.textEdition.placeholder = "Your name";
+                Field.RegisterCallback<KeyDownEvent>(e =>
+                {
+                    if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
+                        Save();
+                }, TrickleDown.TrickleDown);
+                _row.Add(Field);
+                var save = new Button { text = "Save" };
+                save.AddToClassList("btn");
+                save.AddToClassList("btn--small");
+                save.AddToClassList("name-ask-save");
+                AddShadow(save);
+                save.clicked += Save;
+                _row.Add(save);
+                Add(_row);
+            }
+
+            public void Show(bool listed)
+            {
+                bool saved = Time.unscaledTime < _savedUntil, ask = !saved && NameOffer.Asks(_ui._game.PlayerName, listed);
+                Display(this, listed && (ask || saved));
+                Display(_row, ask);
+                _title.text = saved ? $"You're on it as {_ui._game.PlayerName}." : "Pick a name for the leaderboard";
+            }
+
+            private void Save()
+            {
+                string name = PlayerNames.Clean(Field.value);
+                if (name.Length == 0)
+                {
+                    Field.Focus();
+                    return;
+                }
+                Field.Blur();
+                _savedUntil = Time.unscaledTime + NameSavedSeconds;
+                _ui._game.PlayerName = name;
+                _ui._game.SendName();
+            }
+        }
+
+        private void BindNames()
+        {
+            _dailyNameAsk = new NameAsk(this);
+            VisualElement card = _dailyAll.parent;
+            card.Insert(card.IndexOf(_dailyAll) + 1, _dailyNameAsk);
+            _puzzlesNameAsk = new NameAsk(this);
+            _puzzlesRows.parent.Insert(_puzzlesRows.parent.IndexOf(_puzzlesRows) + 1, _puzzlesNameAsk);
+            _nameField.RegisterCallback<FocusOutEvent>(_ => _game.SendName());
+            _profileNameField.RegisterCallback<FocusOutEvent>(_ => _game.SendName());
+        }
+
+        private void ShowNames(Screen screen)
+        {
+            bool solved = screen == Screen.Daily && _daily.State.Stage == DailyStage.Playing && _daily.State.HasSolved;
+            _dailyNameAsk.Show(solved);
+            _puzzlesNameAsk.Show(screen == Screen.Puzzles && _rated.State.Status.Played > 0);
+            if (solved && _game.PlayerName.Length == 0 && PlayerPrefs.GetInt(NameAskedOnPrefKey, 0) == 0)
+                PlayerPrefs.SetInt(NameAskedOnPrefKey, _daily.State.Number);
+        }
+
+        private bool ReminderWaits => NameOffer.ReminderWaits(_game.PlayerName, PlayerPrefs.GetInt(NameAskedOnPrefKey, 0), _daily.State.Number);
+
+        // The player's own row: the name is changed in the profile.
+        private VisualElement OwnRow(VisualElement row)
+        {
+            row.RegisterCallback<ClickEvent>(_ =>
+            {
+                if (!_profilePopover.ClassListContains("is-open"))
+                    TogglePopover(_profilePopover);
+            });
+            return row;
+        }
+    }
+}

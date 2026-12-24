@@ -365,6 +365,7 @@ namespace Ricochet.Client.App
             _profileNameField = _root.Q<TextField>("profile-name-field");
             _profileNameField.value = _game.PlayerName;
             _profileNameField.RegisterValueChangedCallback(e => _game.PlayerName = e.newValue);
+            BindNames();
             _profileNameField.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
@@ -925,6 +926,7 @@ namespace Ricochet.Client.App
             ShowProfile();
             ShowHome();
             ShowRating(screen);
+            ShowNames(screen);
             ShowReminder(screen);
             if (screen == Screen.Daily)
                 ShowDaily();
@@ -1602,7 +1604,7 @@ namespace Ricochet.Client.App
         private static string Days(int days) => days == 1 ? "1 day" : $"{days} days";
 
         // A player's longest streak, tagged "active" when that one is still going, else "now on N" for a newer one going.
-        private static VisualElement StreakRow(int place, string name, int days, int current, bool me)
+        private VisualElement StreakRow(int place, string name, int days, int current, bool me)
         {
             var row = new VisualElement();
             row.AddToClassList("lb-row");
@@ -1625,7 +1627,7 @@ namespace Ricochet.Client.App
                 row.Add(tag);
             }
             row.Add(count);
-            return row;
+            return me ? OwnRow(row) : row;
         }
 
         // ---- Past puzzles ----
@@ -1894,7 +1896,7 @@ namespace Ricochet.Client.App
             }
         }
 
-        private static VisualElement LeaderboardRow(int place, string name, int moves, double seconds, bool me)
+        private VisualElement LeaderboardRow(int place, string name, int moves, double seconds, bool me)
         {
             var row = new VisualElement();
             row.AddToClassList("lb-row");
@@ -1913,7 +1915,7 @@ namespace Ricochet.Client.App
             row.Add(who);
             row.Add(count);
             row.Add(time);
-            return row;
+            return me ? OwnRow(row) : row;
         }
 
         private void ShowProfile()

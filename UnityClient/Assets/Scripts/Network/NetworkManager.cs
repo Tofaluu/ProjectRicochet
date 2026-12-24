@@ -310,6 +310,12 @@ namespace Ricochet.Client.Network
             return await _connection.InvokeAsync<double>(HubMethods.ResumeRated, guestId, boardId);
         }
 
+        public async Task<string> RenameAsync(string guestId, string name)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<string>(HubMethods.Rename, guestId, name);
+        }
+
         public async Task<RatingLeaderboard> GetRatingLeaderboardAsync(string guestId)
         {
             await EnsureConnectedAsync();

@@ -328,6 +328,12 @@ public class AccountTests
         Assert.Equal("Sam L", (await s.Daily.GetDailyAsync(Laptop, "Sam L", rename: true)).Name);
         Assert.Equal("Sam L", (await s.Daily.GetDailyAsync(Laptop, "Sammy", rename: false)).Name);
 
+        // Renamed between puzzles: stored at once. Nobody is stored for a name alone.
+        Assert.Equal("Sam", await s.Daily.RenameAsync(Laptop, " Sam "));
+        Assert.Equal("Sam", await s.Store.GetNameAsync(Laptop));
+        Assert.Equal("Kim", await s.Daily.RenameAsync("never-played-guest-01", "Kim"));
+        Assert.Null(await s.Store.GetNameAsync("never-played-guest-01"));
+
         // An account that never chose a name takes the first real one a device brings; after that it stands.
         await s.Daily.GetDailyAsync(Tablet, "", rename: false);
         Assert.Equal("Player", (await s.Accounts.SignInWithGoogleAsync(Tablet, "google:alex", "")).Name);
