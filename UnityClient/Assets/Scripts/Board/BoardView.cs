@@ -308,6 +308,8 @@ namespace Ricochet.Client.Board
                 {
                     robot.Moving = false;
                     robot.Root.localPosition = destination;
+                    if (instant)
+                        robot.HopAt = -10f;
                     if (instant && delta != Vector3.zero)
                     {
                         robot.Landings.Clear(); // a jump (reset, a new replay) leaves no landings to rewind
@@ -331,21 +333,27 @@ namespace Ricochet.Client.Board
 
         private const float HopSeconds = 0.32f, HopHeight = 0.28f;
 
-        // The player's own solve: the other robots turn to the winner, then hop one after another.
-        private const float HopDelay = 0.3f, HopStagger = 0.11f;
+        // A solve: the other robots turn to the winner, then hop one after another. Quicker in a replay, which may be
+        // followed by the next one at once.
+        private const float HopDelay = 0.3f, HopStagger = 0.11f, ReplayHopDelay = 0.15f, ReplayHopStagger = 0.08f;
 
-        private void Cheer(RobotVisual winner, Vector3 at)
+        private void Cheer(RobotVisual winner, Vector3 at, bool ownSolve)
         {
+            float delay = ownSolve ? HopDelay : ReplayHopDelay, stagger = ownSolve ? HopStagger : ReplayHopStagger;
             int hopped = 0;
             foreach (RobotColor color in AllRobots)
             {
                 if (!_robots.TryGetValue(color, out RobotVisual robot) || robot == winner || robot.Exploded || !robot.Root.gameObject.activeSelf)
                     continue;
-                _recording?.Watched.Add((robot, robot.Look));
+                float hopDelay = delay + stagger * hopped++;
+                _recording?.Watched.Add((robot, robot.Look, hopDelay));
                 Vector3 towards = (at - robot.Destination).normalized;
                 robot.Look = new Vector2(towards.x, towards.y);
                 if (!Viewport.ReducedMotion)
-                    robot.HopAt = Time.time + HopDelay + HopStagger * hopped++;
+                {
+                    robot.HopAt = Time.time + hopDelay;
+                    robot.HopSpeed = 1f;
+                }
             }
         }
 
@@ -568,7 +576,7 @@ namespace Ricochet.Client.Board
             public bool Exploded;
             public float ExplodedAt = -10f;
             public float PoppedInAt = -10f;
-            public float HopAt = -10f;
+            public float HopAt = -10f, HopSpeed = 1f;
             // Its landings so far, newest on top, for rewinding them one by one.
             public readonly Stack<Landing> Landings = new Stack<Landing>();
             // A landing playing backwards before the slide back (the celebration, or just the squash), until RewindEnd
@@ -696,6 +704,7 @@ namespace Ricochet.Client.Board
             if (robot.Rewinding != null && time >= robot.RewindEnd)
             {
                 // The celebration has played backwards: whole again, now slide back.
+                StopWatching(robot.Rewinding);
                 robot.Rewinding = null;
                 robot.Exploded = false;
                 robot.Moving = robot.Root.localPosition != robot.Destination;
@@ -756,7 +765,7 @@ namespace Ricochet.Client.Board
                 ? new Vector3(alongScale, acrossScale, 1f)
                 : new Vector3(acrossScale, alongScale, 1f);
             // A hop: the body lifts off its shadow and lands.
-            float hop = (time - robot.HopAt) / HopSeconds;
+            float hop = (time - robot.HopAt) * robot.HopSpeed / HopSeconds;
             robot.Body.localPosition = hop > 0f && hop < 1f ? new Vector3(0f, HopHeight * Mathf.Sin(hop * Mathf.PI), 0f) : Vector3.zero;
 
             if (robot.Halo != null)
@@ -828,8 +837,7 @@ namespace Ricochet.Client.Board
             }
             _celebrated = true;
             bool ownSolve = _mode == BoardMode.Practice || _mode == BoardMode.Round;
-            if (ownSolve)
-                Cheer(robot, at);
+            Cheer(robot, at, ownSolve);
             if (PlayerSettings.BigBurst)
             {
                 // Replays too (with the boom); the success chime is only for the player's own solve.
@@ -931,8 +939,8 @@ namespace Ricochet.Client.Board
             public List<(ParticleSpec Spec, float At)> Trail;
             public float SlideSeconds;
             public Vector2 LookBefore;
-            // The robots that turned to watch the win, and where they looked before it.
-            public readonly List<(RobotVisual Robot, Vector2 Look)> Watched = new List<(RobotVisual, Vector2)>();
+            // The robots that turned to watch the win, where they looked before it, and when they hopped after it.
+            public readonly List<(RobotVisual Robot, Vector2 Look, float HopDelay)> Watched = new List<(RobotVisual, Vector2, float)>();
             // The sounds it played (thud, success, boom), played reversed when it's rewound.
             public readonly List<(AudioClip Clip, float Volume)> Sounds = new List<(AudioClip, float)>();
         }
@@ -1046,6 +1054,8 @@ namespace Ricochet.Client.Board
                 effects = Mathf.Max(effects, spec.Life / RewindSpeed);
             }
             // Held before sliding back: through the whole celebration, or just the squash wobble played backwards.
+            foreach ((_, _, float hopDelay) in landing.Watched)
+                effects = Mathf.Max(effects, (hopDelay + HopSeconds) / RewindSpeed);
             float squash = 0.25f / RewindSpeed;
             float hold = landing.Celebrated ? Mathf.Max(effects, squash) : squash;
             robot.Rewinding = landing;
@@ -1053,10 +1063,17 @@ namespace Ricochet.Client.Board
             robot.RewindEnd = time + hold;
             robot.Moving = false; // until RewindEnd (AnimateRobot)
             robot.LookAfterRewind = landing.LookBefore;
-            foreach ((RobotVisual watcher, Vector2 look) in landing.Watched)
+            foreach ((RobotVisual watcher, _, float hopDelay) in landing.Watched)
             {
-                watcher.Look = look;
-                watcher.HopAt = -10f;
+                if (Viewport.ReducedMotion)
+                    break;
+                // The hops in reverse order. One still in the air comes down from there; one yet to start doesn't.
+                float hop = (time - watcher.HopAt) * watcher.HopSpeed / HopSeconds;
+                watcher.HopSpeed = RewindSpeed;
+                if (hop >= 1f)
+                    watcher.HopAt = time + hold - (hopDelay + HopSeconds) / RewindSpeed;
+                else
+                    watcher.HopAt = hop > 0f ? time - (1f - hop) * HopSeconds / RewindSpeed : -10f;
             }
             if (!landing.Exploded)
                 robot.SquashRewindEnd = time + squash;
@@ -1091,6 +1108,16 @@ namespace Ricochet.Client.Board
             }
         }
 
+        // The win is undone: the robots that watched it look where they did before.
+        private static void StopWatching(Landing landing)
+        {
+            foreach ((RobotVisual watcher, Vector2 look, _) in landing.Watched)
+            {
+                watcher.Look = look;
+                watcher.HopAt = -10f;
+            }
+        }
+
         // Cuts a rewind short (the player moved on): its effects vanish and the robot is whole, wherever it was going.
         private void FinishRewind(RobotVisual robot)
         {
@@ -1098,6 +1125,7 @@ namespace Ricochet.Client.Board
             _pendingSounds.RemoveAll(sound => sound.Landing == robot.LastRewind);
             if (robot.Rewinding != null)
             {
+                StopWatching(robot.Rewinding);
                 robot.Exploded = false;
                 _rewindShakeEnd = -10f;
             }
