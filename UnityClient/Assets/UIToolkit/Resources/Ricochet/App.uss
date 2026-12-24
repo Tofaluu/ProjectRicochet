@@ -583,13 +583,13 @@
 .name-ask-title { white-space: normal; font-size: 15px; margin-bottom: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .name-taken { margin: 8px 0 0 2px; font-size: 14px; white-space: normal; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .app .btn.name-ask-save { margin: 0 0 0 8px; }
-.lb-rank { width: 28px; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); color: var(--muted); }
+.lb-rank { flex-shrink: 0; width: 28px; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); color: var(--muted); }
 .lb-rank--1 { color: var(--daily-text); }
 .lb-rank--2 { color: var(--rank-2); }
 .lb-rank--3 { color: var(--rank-3); }
-.lb-name { flex-grow: 1; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lb-moves { width: 40px; font-size: 15px; -unity-text-align: middle-right; }
-.lb-time { width: 64px; margin-left: 6px; font-size: 15px; color: var(--muted); -unity-text-align: middle-right; }
+.lb-name { flex-grow: 1; flex-shrink: 1; flex-basis: 0; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-moves { flex-shrink: 0; width: 40px; font-size: 15px; -unity-text-align: middle-right; }
+.lb-time { flex-shrink: 0; width: 64px; margin-left: 6px; font-size: 15px; color: var(--muted); -unity-text-align: middle-right; }
 
 /* ---- Lobby and match ---- */
 .code-big { font-size: 40px; letter-spacing: 6px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
@@ -814,8 +814,10 @@
 /* The narrower side panel: the title and the switch still share a line. */
 .app--medium #daily-board .h2 { font-size: 20px; }
 .app.app--medium .seg-btn { padding: 0 8px; }
+.app--medium .lb-moves { width: 28px; }
+.app--medium .lb-time { width: 56px; margin-left: 0; }
 .app .seg-btn.is-on, .app .seg-btn.is-on:hover { background-color: var(--panel-hover); color: var(--text); }
-.lb-streak { width: 84px; font-size: 15px; -unity-text-align: middle-right; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.lb-streak { flex-shrink: 0; width: 84px; font-size: 15px; -unity-text-align: middle-right; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 /* "active" (the longest streak is still going) or "now on N" (a newer one is). */
 .lb-streak-tag { flex-shrink: 0; margin-left: 6px; font-size: 13px; color: var(--muted); -unity-text-align: middle-right; }
 .lb-streak-tag.is-active { color: var(--action); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
