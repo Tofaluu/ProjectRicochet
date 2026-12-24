@@ -97,7 +97,7 @@ namespace Ricochet.Client.Board
         private const float WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile
         private const float WaveReach = 4.3f; // tiles
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
-        private static readonly Color WaveGold = new Color(0.87f, 0.52f, 0.02f); // the robot's yellow gets lost on the wood
+        private static readonly Color WaveGold = new Color(0.85f, 0.64f, 0f); // the robot's yellow gets lost on the wood
         private bool _waveShown;
         private Color _waveColor;
         // The number on the centre block (null = the board has none).
