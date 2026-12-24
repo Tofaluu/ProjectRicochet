@@ -96,6 +96,10 @@ namespace Ricochet.Client.Board
         private const float ReachSeconds = 1.3f;
         private const float WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile
         private const float WaveReach = 4.3f; // tiles
+        // The shortest possible solve: the wave crosses the whole board, and each robot smiles and hops as it passes.
+        private const float GrandStagger = 0.095f, GrandTileSeconds = 0.6f, GrandHopSeconds = 0.84f, SmileSeconds = 1.5f;
+        private bool _shortest, _grand;
+        private float _reachSeconds = ReachSeconds; // how long the wave being shown takes
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
         private static readonly Color WaveGold = new Color(0.85f, 0.64f, 0f); // the robot's yellow gets lost on the wood
         private bool _waveShown;
@@ -153,7 +157,7 @@ namespace Ricochet.Client.Board
 
         public void Build(RoundSetup round, RobotPositions robots)
         {
-            _notShorter = false;
+            _notShorter = _shortest = false;
             if (_content != null)
                 Destroy(_content.gameObject);
             _content = new GameObject("Board").transform;
@@ -213,12 +217,9 @@ namespace Ricochet.Client.Board
                                 grain.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                         }
                         float distance = Vector2.Distance(new Vector2(x, y), new Vector2(_target.Position.X, _target.Position.Y));
-                        if (distance < WaveReach)
-                        {
-                            SpriteRenderer wave = CreateRounded("Wave", 0.03f, Color.clear, CellCenter(pos), new Vector2(0.96f, 0.96f), TargetTintOrder);
-                            wave.enabled = false;
-                            _wave.Add((wave, distance, (x + 2 * y) % 4)); // neighbours never share a colour of the mix
-                        }
+                        SpriteRenderer wave = CreateRounded("Wave", 0.03f, Color.clear, CellCenter(pos), new Vector2(0.96f, 0.96f), TargetTintOrder);
+                        wave.enabled = false;
+                        _wave.Add((wave, distance, (x + 2 * y) % 4)); // neighbours never share a colour of the mix
                     }
 
                     Walls walls = grid.GetWalls(pos);
@@ -335,7 +336,10 @@ namespace Ricochet.Client.Board
                     robot.Moving = false;
                     robot.Root.localPosition = destination;
                     if (instant)
-                        robot.HopAt = robot.WinceAt = -10f;
+                    {
+                        robot.HopAt = robot.WinceAt = robot.SmileUntil = -10f;
+                        _shortest = false;
+                    }
                     if (instant && delta != Vector3.zero)
                     {
                         robot.Landings.Clear(); // a jump (reset, a new replay) leaves no landings to rewind
@@ -373,14 +377,17 @@ namespace Ricochet.Client.Board
             {
                 if (!_robots.TryGetValue(color, out RobotVisual robot) || robot == winner || robot.Exploded || !robot.Root.gameObject.activeSelf)
                     continue;
-                float hopDelay = delay + stagger * hopped++;
+                float hopDelay = _grand ? GrandStagger * Vector3.Distance(at, robot.Destination) : delay + stagger * hopped++;
                 _recording?.Watched.Add((robot, robot.Look, hopDelay));
                 Vector3 towards = (at - robot.Destination).normalized;
                 robot.Look = new Vector2(towards.x, towards.y);
+                if (_grand)
+                    robot.Smile(Time.time + hopDelay);
                 if (!Viewport.ReducedMotion)
                 {
                     robot.HopAt = Time.time + hopDelay;
                     robot.HopSpeed = 1f;
+                    robot.HopSeconds = _grand ? GrandHopSeconds : HopSeconds;
                 }
             }
         }
@@ -493,13 +500,13 @@ namespace Ricochet.Client.Board
         // How far the target has turned into its reached look, 0 to 1.
         private float Reached(float time)
         {
-            float reached = Mathf.Clamp01((time - _reachedAt) / ReachSeconds);
-            return time < _leftAt ? reached : Mathf.Min(reached, 1f - Mathf.Clamp01((time - _leftAt) * RewindSpeed / ReachSeconds));
+            float reached = Mathf.Clamp01((time - _reachedAt) / _reachSeconds);
+            return time < _leftAt ? reached : Mathf.Min(reached, 1f - Mathf.Clamp01((time - _leftAt) * RewindSpeed / _reachSeconds));
         }
 
         private void ShowReached(float reached)
         {
-            float seconds = reached * ReachSeconds;
+            float seconds = reached * _reachSeconds;
             float faded = 0.5f * Mathf.Clamp01((seconds - 0.5f) / 0.5f);
             Color tile = _targetTint;
             tile.a *= 1f - faded;
@@ -514,10 +521,11 @@ namespace Ricochet.Client.Board
             if (waving || _waveShown)
             {
                 Color[] mix = Colors.RobotColors;
+                float stagger = _grand ? GrandStagger : WaveStagger, life = _grand ? GrandTileSeconds : WaveTileSeconds;
                 foreach ((SpriteRenderer waveTile, float distance, int mixed) in _wave)
                 {
-                    float t = (seconds - distance * WaveStagger) / WaveTileSeconds;
-                    waveTile.enabled = waving && t > 0f && t < 1f;
+                    float t = (seconds - distance * stagger) / life;
+                    waveTile.enabled = waving && (_grand || distance < WaveReach) && t > 0f && t < 1f;
                     if (!waveTile.enabled)
                         continue;
                     // Snaps on, growing into its cell, then fades.
@@ -525,7 +533,7 @@ namespace Ricochet.Client.Board
                     Color colour = _target.Robot.HasValue ? _waveColor : mix[mixed];
                     if (colour == mix[(int)RobotColor.Yellow])
                         colour = WaveGold;
-                    colour.a = 0.9f * on * Mathf.Clamp01((1f - t) / 0.65f) * (1f - distance / 8f);
+                    colour.a = 0.9f * on * Mathf.Clamp01((1f - t) / 0.65f) * (1f - distance / (_grand ? 30f : 8f));
                     waveTile.color = colour;
                     waveTile.size = new Vector2(side, side);
                 }
@@ -548,7 +556,7 @@ namespace Ricochet.Client.Board
                 if (_target.AcceptsRobot(pair.Key) && WorldToCell(pair.Value.Destination) == _target.Position)
                     return;
                 if (pair.Value.Rewinding != null && pair.Value.Rewinding.Celebrated)
-                    from = Mathf.Max(from, pair.Value.RewindEnd - ReachSeconds / RewindSpeed);
+                    from = Mathf.Max(from, pair.Value.RewindEnd - _reachSeconds / RewindSpeed);
             }
             if (instant)
                 _reachedAt = float.PositiveInfinity;
@@ -641,7 +649,7 @@ namespace Ricochet.Client.Board
                 _targetGlow.transform.localScale = new Vector3(size, size, 1f);
                 Color glow = _targetGlow.color;
                 float reached = Reached(time);
-                glow.a = (0.55f + 0.45f * boost) * (1f - Mathf.Clamp01(reached * ReachSeconds / 0.3f));
+                glow.a = (0.55f + 0.45f * boost) * (1f - Mathf.Clamp01(reached * _reachSeconds / 0.3f));
                 ShowReached(reached);
                 _targetGlow.color = glow;
                 for (int i = 0; i < _targetRings.Length; i++)
@@ -711,7 +719,13 @@ namespace Ricochet.Client.Board
             public bool Exploded;
             public float ExplodedAt = -10f;
             public float PoppedInAt = -10f;
-            public float HopAt = -10f, HopSpeed = 1f;
+            public float HopAt = -10f, HopSpeed = 1f, HopSeconds = BoardView.HopSeconds;
+            // Eyes closed and smiling, over the usual eyes, from one time until the other.
+            public GameObject SmileFace;
+            public float SmileFrom, SmileUntil = -10f;
+
+            public void Smile(float from) => (SmileFrom, SmileUntil) = (from, from + SmileSeconds);
+
             // Bumped by another robot: when, which way it was pushed, and whether that's playing backwards.
             public float WinceAt = -10f;
             public Vector3 WinceAlong;
@@ -833,6 +847,13 @@ namespace Ricochet.Client.Board
                 robot.Eyes[i] = CreateSprite("Eye", ShapeSprites.Circle, Color.white, robot.EyeAt[i], robot.EyeSize, EyeOrder, robot.Body).transform;
                 robot.Pupils[i] = CreateSprite("Pupil", ShapeSprites.Circle, pupil, robot.EyeAt[i], robot.PupilSize, PupilOrder, robot.Body).transform;
             }
+            robot.SmileFace = new GameObject("Smile");
+            robot.SmileFace.transform.SetParent(robot.Body, false);
+            for (int i = 0; i < 2; i++)
+                CreateSprite("Eye", ShapeSprites.Arch, pupil, robot.EyeAt[i], new Vector2(0.2f, 0.2f), PupilOrder, robot.SmileFace.transform);
+            CreateSprite("Mouth", ShapeSprites.Arch, pupil, new Vector3(0f, robot.EyeAt[0].y - 0.15f), new Vector2(0.22f, 0.22f), PupilOrder, robot.SmileFace.transform)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            robot.SmileFace.SetActive(false);
             return robot;
         }
 
@@ -904,9 +925,9 @@ namespace Ricochet.Client.Board
                 ? new Vector3(alongScale, acrossScale, 1f)
                 : new Vector3(acrossScale, alongScale, 1f);
             // A hop: the body lifts off its shadow and lands.
-            float hop = (time - robot.HopAt) * robot.HopSpeed / HopSeconds;
+            float hop = (time - robot.HopAt) * robot.HopSpeed / robot.HopSeconds;
             float wince = Wince(robot, time);
-            robot.Body.localPosition = (hop > 0f && hop < 1f ? new Vector3(0f, HopHeight * Mathf.Sin(hop * Mathf.PI), 0f) : Vector3.zero)
+            robot.Body.localPosition = (hop > 0f && hop < 1f ? new Vector3(0f, HopLift(robot, hop), 0f) : Vector3.zero)
                 + (Viewport.ReducedMotion ? Vector3.zero : robot.WinceAlong * (WinceNudge * wince));
 
             if (robot.Halo != null)
@@ -914,6 +935,15 @@ namespace Ricochet.Client.Board
                 Color halo = robot.Halo.color;
                 halo.a = 0.4f + 0.15f * Mathf.Sin(time * 2.5f);
                 robot.Halo.color = halo;
+            }
+
+            bool smiling = time >= robot.SmileFrom && time < robot.SmileUntil;
+            if (robot.SmileFace.activeSelf != smiling)
+            {
+                robot.SmileFace.SetActive(smiling);
+                foreach (Transform[] parts in new[] { robot.Eyes, robot.Pupils, robot.EyeRims })
+                    for (int i = 0; parts != null && i < 2; i++)
+                        parts[i].gameObject.SetActive(!smiling);
             }
 
             // Eyes look the way the robot last moved, and blink now and then.
@@ -999,17 +1029,35 @@ namespace Ricochet.Client.Board
             return Mathf.Sin(Mathf.PI * Mathf.Sqrt(robot.WinceBack ? 1f - t : t));
         }
 
+        // How high a hop is at this point of it, 0 to 1; the shortest solve's is a big one, then a small one.
+        private static float HopLift(RobotVisual robot, float hop)
+        {
+            if (robot.HopSeconds <= HopSeconds)
+                return HopHeight * Mathf.Sin(hop * Mathf.PI);
+            return (hop < 0.5f ? 0.5f : HopHeight) * Mathf.Abs(Mathf.Sin(hop * 2f * Mathf.PI));
+        }
+
         private void Celebrate(RobotVisual robot, Color color)
         {
             Vector3 at = robot.Destination;
             if (_notShorter)
             {
-                _notShorter = false;
+                _notShorter = _shortest = false;
                 Spawn(ShapeSprites.Ring(0.12f), Colors.MutedText, at, Vector3.zero, 0.9f, 1.6f, 0.35f, EffectOrder);
                 Play(BoardSounds.NotShorter, 0.8f);
                 return;
             }
             _celebrated = true;
+            _grand = _shortest;
+            _shortest = false;
+            _reachSeconds = ReachSeconds;
+            if (_grand)
+            {
+                foreach ((_, float distance, _) in _wave)
+                    _reachSeconds = Mathf.Max(_reachSeconds, distance * GrandStagger + GrandTileSeconds);
+                _recording.Grand = true;
+                robot.Smile(Time.time);
+            }
             _reachedAt = Time.time;
             _waveColor = color;
             _leftAt = float.PositiveInfinity;
@@ -1111,7 +1159,7 @@ namespace Ricochet.Client.Board
             public Vector3 At;
             public readonly List<ParticleSpec> Specs = new List<ParticleSpec>();
             // It reached the target with a celebration (rewound before the robot slides back), and blew the robot up.
-            public bool Celebrated, Exploded;
+            public bool Celebrated, Exploded, Grand;
             // The slide that led here: its trail ghosts, how long it took, and where the robot looked before it.
             public List<(ParticleSpec Spec, float At)> Trail;
             public float SlideSeconds;
@@ -1233,8 +1281,10 @@ namespace Ricochet.Client.Board
                 effects = Mathf.Max(effects, spec.Life / RewindSpeed);
             }
             // Held before sliding back: through the whole celebration, or just the squash wobble played backwards.
+            // (The shortest solve's hops aren't played back: they go on too long to wait for.)
             foreach ((_, _, float hopDelay) in landing.Watched)
-                effects = Mathf.Max(effects, (hopDelay + HopSeconds) / RewindSpeed);
+                if (!landing.Grand)
+                    effects = Mathf.Max(effects, (hopDelay + HopSeconds) / RewindSpeed);
             float squash = 0.25f / RewindSpeed;
             float hold = landing.Celebrated ? Mathf.Max(effects, squash) : squash;
             robot.Rewinding = landing;
@@ -1242,14 +1292,18 @@ namespace Ricochet.Client.Board
             robot.RewindEnd = time + hold;
             robot.Moving = false; // until RewindEnd (AnimateRobot)
             robot.LookAfterRewind = landing.LookBefore;
+            robot.SmileUntil = -10f;
             foreach ((RobotVisual watcher, _, float hopDelay) in landing.Watched)
             {
+                watcher.SmileUntil = -10f;
                 if (Viewport.ReducedMotion)
                     break;
                 // The hops in reverse order. One still in the air comes down from there; one yet to start doesn't.
-                float hop = (time - watcher.HopAt) * watcher.HopSpeed / HopSeconds;
+                float hop = (time - watcher.HopAt) * watcher.HopSpeed / watcher.HopSeconds;
                 watcher.HopSpeed = RewindSpeed;
-                if (hop >= 1f)
+                if (landing.Grand)
+                    watcher.HopAt = -10f;
+                else if (hop >= 1f)
                     watcher.HopAt = time + hold - (hopDelay + HopSeconds) / RewindSpeed;
                 else
                     watcher.HopAt = hop > 0f ? time - (1f - hop) * HopSeconds / RewindSpeed : -10f;
@@ -1329,6 +1383,9 @@ namespace Ricochet.Client.Board
 
         /// <summary>The solve that's sliding in doesn't beat the best: no celebration when it lands, just a "nope".</summary>
         public void MarkNotShorter() => _notShorter = true;
+
+        /// <summary>The solve that's sliding in is the shortest possible: the whole board celebrates when it lands.</summary>
+        public void MarkShortest() => _shortest = true;
 
         private void Play(AudioClip clip, float volume)
         {

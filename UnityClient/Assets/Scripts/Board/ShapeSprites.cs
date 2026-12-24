@@ -24,6 +24,15 @@ namespace Ricochet.Client.Board
         public static Sprite Ring(float width) =>
             Get("ring" + width, () => FromSdf(p => Mathf.Abs(p.magnitude - (1f - width / 2f)) - width / 2f));
 
+        /// <summary>An arch with round ends: a smiling eye, or turned over, a mouth.</summary>
+        public static Sprite Arch => Get("arch", () => FromSdf(p =>
+        {
+            const float radius = 0.78f, half = 0.2f, spread = 1.15f; // radians either side of the top
+            Vector2 at = p + new Vector2(0f, 0.35f);
+            float turn = Mathf.Clamp(Mathf.Atan2(at.x, at.y), -spread, spread);
+            return (at - new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * radius).magnitude - half;
+        }));
+
         /// <summary>
         /// A rounded rectangle for 9-slicing (<see cref="SpriteDrawMode.Sliced"/>): set the renderer's size, and
         /// the corners keep a radius of <paramref name="radius"/> world units.

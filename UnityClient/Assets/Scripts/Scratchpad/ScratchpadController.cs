@@ -382,6 +382,7 @@ namespace Ricochet.Client.Scratchpad
         // The quicker pace of the shortest-solution replay in a lobby (a player's replay is 1 s/move).
         private const float HintStepSeconds = 0.6f;
         // Generated boards solve in well under a second; this only guards against a pathological one.
+        private static readonly System.TimeSpan ShortestTimeLimit = System.TimeSpan.FromMilliseconds(60);
         private static readonly System.TimeSpan HintTimeLimit = System.TimeSpan.FromSeconds(30);
         private Task<SolverResult> _hintTask;
         private RoundSetup _hintRound;
@@ -590,8 +591,24 @@ namespace Ricochet.Client.Scratchpad
             {
                 _boardView.ShowRobots(Session.Robots, instant: false);
                 if (Session.IsSolved)
+                {
+                    if (IsShortest(Session.Moves.Count))
+                        _boardView.MarkShortest();
                     Solved?.Invoke(Session.Moves.Count);
+                }
             }
+        }
+
+        // Nobody could solve the board in fewer moves. The search is usually about a millisecond; a rare hard board
+        // that takes longer gets the normal celebration.
+        private bool IsShortest(int moves)
+        {
+            if (_tutorial)
+                return false;
+            if (_shownShortest > 0)
+                return moves <= _shownShortest;
+            SolverResult result = Solver.Solve(Session.Round, maxMoves: moves, timeLimit: ShortestTimeLimit);
+            return result.Solved && moves <= result.Moves.Length;
         }
 
         /// <summary>
