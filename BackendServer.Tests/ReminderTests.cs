@@ -112,8 +112,8 @@ public class ReminderTests
     public async Task TheHourIsWhereThePlayerLives_AndTooLateMeansTomorrow()
     {
         Setup s = Create();
-        // 17:00 UTC is 9:00 in Vancouver: 10:00 there is an hour away.
-        await s.Reminders.SetAsync(Alice, ByPush(10, "America/Vancouver"));
+        // 17:00 UTC is 10:00 in Phoenix (no clock changes): 11:00 there is an hour away.
+        await s.Reminders.SetAsync(Alice, ByPush(11, "America/Phoenix"));
         Assert.Equal(1, await s.RunHoursAsync(1));
         // Bob turns his on in the evening for an hour that's gone: nothing today.
         await s.Reminders.SetAsync(Bob, ByPush(9, "America/Toronto", Endpoint + "2"));
