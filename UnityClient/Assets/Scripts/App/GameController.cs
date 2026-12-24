@@ -60,8 +60,15 @@ namespace Ricochet.Client.App
                     return;
                 PlayerPrefs.SetString(NamePrefKey, name);
                 PlayerPrefs.SetInt(NameChangedPrefKey, 1);
+                TakenName = null;
             }
         }
+
+        /// <summary>The name just asked for that another player has (until the next rename), else null.</summary>
+        public string TakenName { get; private set; }
+
+        /// <summary>A rename is on its way to the server.</summary>
+        public bool NameSending { get; private set; }
 
         /// <summary>
         /// Renamed on this device since the server last told it the stored name. Unknown counts as yes, so the first load
@@ -71,16 +78,16 @@ namespace Ricochet.Client.App
 
         /// <summary>
         /// Takes the server's stored name, answering a request sent with <paramref name="sent"/>; ignored if the player
-        /// renamed again meanwhile (that rename goes with the next request). An empty name stays empty rather than
-        /// becoming the server's default.
+        /// renamed again meanwhile (that rename goes with the next request). The server's default means no name.
         /// </summary>
-        public void AdoptName(string sent, string stored)
+        /// <param name="claimed">The request was for the name itself: another one back means it's taken.</param>
+        public void AdoptName(string sent, string stored, bool claimed = true)
         {
             if (string.IsNullOrEmpty(stored) || PlayerName != PlayerNames.Clean(sent))
                 return;
+            TakenName = claimed && NameChanged && PlayerName.Length > 0 && stored != PlayerName ? PlayerName : null;
             PlayerPrefs.SetInt(NameChangedPrefKey, 0);
-            if (!(stored == DefaultServerName && PlayerName.Length == 0))
-                PlayerPrefs.SetString(NamePrefKey, stored);
+            PlayerPrefs.SetString(NamePrefKey, stored == DefaultServerName ? "" : stored);
         }
 
         /// <summary>Tells the server about a rename now, so the leaderboards show it. If it fails, the next daily load does.</summary>
@@ -89,6 +96,7 @@ namespace Ricochet.Client.App
             string name = PlayerName;
             if (!NameChanged || name.Length == 0 || !GuestIdentity.Exists)
                 return;
+            NameSending = true;
             try
             {
                 Network.ServerUrl = ServerUrl;
@@ -97,6 +105,10 @@ namespace Ricochet.Client.App
             catch (Exception e)
             {
                 Debug.LogWarning($"Couldn't send the name: {NetworkManager.DescribeError(e)}");
+            }
+            finally
+            {
+                NameSending = false;
             }
         }
 

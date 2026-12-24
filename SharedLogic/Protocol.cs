@@ -141,7 +141,7 @@ namespace SharedLogic
         /// </summary>
         public const string FinishRatedBoard = "FinishRatedBoard";
 
-        /// <summary>(string guestId, string name) returns the stored name: a rename the leaderboards show at once (protocol 20).</summary>
+        /// <summary>(string guestId, string name) returns the name they have now: a rename the leaderboards show at once, or the old name (or "Player") if someone else has it.</summary>
         public const string Rename = "Rename";
 
         /// <summary>(string guestId, long boardId) returns the seconds played (double): the board went out of sight.</summary>

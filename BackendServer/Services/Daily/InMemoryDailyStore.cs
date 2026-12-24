@@ -40,6 +40,21 @@ namespace BackendServer.Services
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<DailyPlayerRecord>> GetPlayersAsync()
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<DailyPlayerRecord>>(_players.Values.Select(p => new DailyPlayerRecord
+                    { GuestId = p.GuestId, Name = p.Name, CreatedUtc = p.CreatedUtc, LastSeenUtc = p.LastSeenUtc }).ToList());
+        }
+
+        public Task SeenAsync(string guestId, DateTime now)
+        {
+            lock (_gate)
+                if (_players.TryGetValue(guestId, out DailyPlayerRecord? player))
+                    player.LastSeenUtc = now;
+            return Task.CompletedTask;
+        }
+
         public Task<DailyEntryRecord> OpenAsync(int number, string guestId, string name, bool rename, DateTime now)
         {
             lock (_gate)

@@ -32,7 +32,7 @@ public class AccountTests
     {
         var time = new FakeTimeProvider(LaunchNoon);
         var daily = new DailyService(store, Options.Create(new DailyOptions { LaunchDate = Launch, Seed = 7, MinMoves = 4, MaxMoves = 5 }),
-            time, NullLogger<DailyService>.Instance);
+            time, NullLogger<DailyService>.Instance, accounts: accounts);
         var service = new AccountService(accounts, store, usage, new FakeGoogle(), time, NullLogger<AccountService>.Instance,
             breachCheck ?? new FakeBreachCheck(), mail);
         return new Setup(service, daily, store, usage, time);
@@ -342,6 +342,64 @@ public class AccountTests
         // ...except on the home device itself, where a rename since it last heard the name is the player's choice.
         Assert.Equal("Lexi", (await s.Accounts.SignInWithGoogleAsync(Tablet, "google:alex", "Lexi", rename: true)).Name);
         Assert.Equal("Lexi", await s.Store.GetNameAsync(Tablet));
+    }
+
+    [Fact]
+    public async Task UniqueNames_InMemory() =>
+        await UniqueNamesScenario(Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore()));
+
+    [Fact]
+    public async Task UniqueNames_TheDatabaseStores()
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<DailyDbContext>().UseSqlite(connection).Options;
+        using (var db = new DailyDbContext(options))
+            db.Database.EnsureCreated();
+        var factory = new Factory(options);
+        await UniqueNamesScenario(Create(new EfDailyStore(factory), new EfUsageStore(factory), new EfAccountStore(factory)));
+    }
+
+    private static async Task UniqueNamesScenario(Setup s)
+    {
+        const string Desk = "desk-guest-id-000004";
+        await s.Daily.GetDailyAsync(Laptop, "Sam", rename: true);
+        await s.Daily.GetDailyAsync(Phone, "Kim", rename: true);
+
+        // Looks the same = the same. The name they had stands.
+        foreach (string copy in new[] { "Sam", "sam", " S a m ", "S\u200bam", "\uff33am" })
+            Assert.Equal("Kim", await s.Daily.RenameAsync(Phone, copy));
+        Assert.Equal("Kim", (await s.Daily.GetDailyAsync(Phone, "SAM", rename: true)).Name);
+        Assert.Equal("Player", (await s.Daily.GetDailyAsync(Tablet, "Sam", rename: true)).Name); // a new player: none yet
+        Assert.Equal("Player", await s.Daily.RenameAsync("never-played-guest-01", "sam"));
+        Assert.Equal("Player", await s.Daily.RenameAsync(Tablet, "player")); // like no name at all
+        Assert.Equal("Player", await s.Daily.RenameAsync(Tablet, "\u200b"));
+        Assert.Equal("Kim", await s.Daily.RenameAsync(Phone, Nicknames.For(Tablet))); // on the leaderboards too
+
+        // Their own name is always theirs, in any capitals; an old one is free at once.
+        Assert.Equal("SAM", await s.Daily.RenameAsync(Laptop, "SAM"));
+        Assert.Equal("Alex", await s.Daily.RenameAsync(Laptop, "Alex"));
+        Assert.Equal("Sam", await s.Daily.RenameAsync(Tablet, "Sam"));
+
+        // Players who shared a name from before both keep it.
+        await s.Store.SetNameAsync(Desk, "Kim", s.Time.GetUtcNow().UtcDateTime);
+        Assert.Equal("Kim", (await s.Daily.GetDailyAsync(Desk, "Kim", rename: true)).Name);
+        Assert.Equal("Kim", (await s.Daily.GetDailyAsync(Phone, "Kim", rename: true)).Name);
+
+        // Away for two months: a guest's name is free, an account's isn't.
+        await s.Accounts.SignInWithGoogleAsync(Laptop, "google:alex", "Alex");
+        s.Time.Advance(NameClaims.HeldFor - TimeSpan.FromDays(1));
+        Assert.Equal("Kim", await s.Daily.RenameAsync(Phone, "Sam"));
+        await s.Daily.GetDailyAsync(Phone, "Kim", rename: false);
+        s.Time.Advance(TimeSpan.FromDays(2));
+        Assert.Equal("Kim", await s.Daily.RenameAsync(Phone, "Alex"));
+        Assert.Equal("Sam", await s.Daily.RenameAsync(Phone, "Sam"));
+        Assert.Equal("Player", (await s.Daily.GetDailyAsync(Tablet, "Sam", rename: false)).Name); // it moved on
+
+        // An account without a name doesn't get someone else's from a device.
+        await s.Accounts.SignInWithGoogleAsync(Desk, "google:kit", "");
+        await s.Daily.RenameAsync(Desk, "");
+        Assert.Equal("Player", (await s.Accounts.SignInWithGoogleAsync("fresh-device-guest-01", "google:kit", "Sam", rename: true)).Name);
     }
 
     [Fact]

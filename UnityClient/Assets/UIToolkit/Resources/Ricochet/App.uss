@@ -582,7 +582,8 @@
 .lb-row.is-me { background-color: var(--panel-2); }
 .lb-row.is-me:hover { background-color: var(--panel-hover); }
 .name-ask { margin-top: 10px; padding-top: 12px; border-top-width: 1px; border-color: var(--line); }
-.name-ask-title { font-size: 15px; margin-bottom: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.name-ask-title { white-space: normal; font-size: 15px; margin-bottom: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.name-taken { margin: 8px 0 0 2px; font-size: 14px; white-space: normal; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .app .btn.name-ask-save { margin: 0 0 0 8px; }
 .lb-rank { width: 28px; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); color: var(--muted); }
 .lb-rank--1 { color: var(--daily-text); }

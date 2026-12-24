@@ -24,6 +24,12 @@ namespace BackendServer.Services
         /// <summary>Sets the player's name, creating the player if they have never played.</summary>
         Task SetNameAsync(string guestId, string name, DateTime now);
 
+        /// <summary>Every player: id, name and when they last played.</summary>
+        Task<IReadOnlyList<DailyPlayerRecord>> GetPlayersAsync();
+
+        /// <summary>The player is playing now; nothing if they aren't stored.</summary>
+        Task SeenAsync(string guestId, DateTime now);
+
         /// <summary>Sets the player's clock on the puzzle (see <see cref="DailyEntryRecord.PlayedSeconds"/>); no entry = nothing.</summary>
         Task SetClockAsync(int number, string guestId, double playedSeconds, DateTime? since);
 

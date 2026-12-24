@@ -169,7 +169,7 @@ namespace Ricochet.Client.App
 
         private void ApplySignIn(AccountInfo account, string sentName)
         {
-            _game.AdoptName(sentName, account.Name); // before ChangePlayer reloads the daily with it
+            _game.AdoptName(sentName, account.Name, claimed: false); // before ChangePlayer reloads the daily with it
             Email = string.IsNullOrEmpty(account.Email) ? "your Google account" : account.Email;
             _hasPassword = account.HasPassword;
             _checked = true;

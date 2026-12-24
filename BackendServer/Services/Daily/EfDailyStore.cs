@@ -51,6 +51,18 @@ namespace BackendServer.Services
             await db.SaveChangesAsync();
         }
 
+        public async Task<IReadOnlyList<DailyPlayerRecord>> GetPlayersAsync()
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.Players.AsNoTracking().ToListAsync();
+        }
+
+        public async Task SeenAsync(string guestId, DateTime now)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            await db.Players.Where(p => p.GuestId == guestId).ExecuteUpdateAsync(s => s.SetProperty(p => p.LastSeenUtc, now));
+        }
+
         public async Task<DailyEntryRecord> OpenAsync(int number, string guestId, string name, bool rename, DateTime now)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();

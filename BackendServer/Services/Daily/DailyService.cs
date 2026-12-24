@@ -27,13 +27,15 @@ namespace BackendServer.Services
         private readonly TimeZoneInfo _zone;
         private readonly DateOnly _launch;
         private readonly SemaphoreSlim _generating = new(1, 1);
+        private readonly IAccountStore? _accounts;
         // Connections whose player's clock is running on today's puzzle, to pause it if the connection drops.
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string GuestId, int Number)> _running = new();
 
         public DailyService(IDailyStore store, IOptions<DailyOptions> options, TimeProvider time, ILogger<DailyService> log,
-            IEnumerable<IGuestStore>? others = null)
+            IEnumerable<IGuestStore>? others = null, IAccountStore? accounts = null)
         {
             _store = store;
+            _accounts = accounts;
             _others = others?.ToList() ?? new List<IGuestStore>();
             _options = options.Value;
             _time = time;
@@ -96,8 +98,8 @@ namespace BackendServer.Services
                 throw new HubException($"The daily puzzle starts on {_launch:yyyy-MM-dd}.");
 
             DailyPuzzleRecord puzzle = await EnsurePuzzleAsync(number);
-            DailyEntryRecord entry = await _store.OpenAsync(number, guestId, CleanName(name), rename, now);
-            string storedName = CleanName(await _store.GetNameAsync(guestId) ?? name);
+            string storedName = await SettleNameAsync(guestId, name, rename);
+            DailyEntryRecord entry = await _store.OpenAsync(number, guestId, storedName, rename: false, now);
             await StartClockAsync(entry, now, connectionId);
             StreakInfo streak = await StreakAsync(guestId, number);
             return new DailyPuzzleInfo
@@ -118,24 +120,30 @@ namespace BackendServer.Services
             };
         }
 
-        /// <summary>The player's stored name; <paramref name="name"/> becomes it for a new player or with <paramref name="rename"/>.</summary>
+        /// <summary>
+        /// The player's stored name; <paramref name="name"/> becomes it for a new player or with <paramref name="rename"/>,
+        /// unless it's someone else's (<see cref="NameClaims"/>).
+        /// </summary>
         public async Task<string> SettleNameAsync(string guestId, string name, bool rename)
         {
             guestId = Player(guestId);
             string? stored = await _store.GetNameAsync(guestId);
-            if (stored != null && !rename)
-                return CleanName(stored);
-            await _store.SetNameAsync(guestId, CleanName(name), UtcNow);
-            return CleanName(name);
+            if (stored == null || rename)
+                stored = await NameClaims.ClaimAsync(_store, _accounts, guestId, name, UtcNow);
+            await _store.SeenAsync(guestId, UtcNow);
+            return CleanName(stored);
         }
 
-        /// <summary>A rename between puzzles. Someone who never opened one isn't stored: their first puzzle brings the name.</summary>
+        /// <summary>
+        /// A rename between puzzles; returns the name they have now (not the new one if it's taken). Someone who never opened
+        /// a puzzle isn't stored: their first one brings the name.
+        /// </summary>
         public async Task<string> RenameAsync(string guestId, string name)
         {
             guestId = Player(guestId);
             if (await _store.GetNameAsync(guestId) != null)
-                await _store.SetNameAsync(guestId, CleanName(name), UtcNow);
-            return CleanName(name);
+                return await NameClaims.ClaimAsync(_store, _accounts, guestId, name, UtcNow);
+            return await NameClaims.IsTakenAsync(_store, _accounts, guestId, name, UtcNow) ? DefaultName : CleanName(name);
         }
 
         public async Task<string> ListedNameAsync(string guestId) => ListedName(guestId, await _store.GetNameAsync(guestId));

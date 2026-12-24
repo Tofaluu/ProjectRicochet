@@ -182,8 +182,7 @@ namespace BackendServer.Services
                 : (stored == null || stored == DailyService.DefaultName) && deviceName != DailyService.DefaultName;
             if (!deviceWins)
                 return stored ?? deviceName;
-            await _daily.SetNameAsync(home, deviceName, now);
-            return deviceName;
+            return await NameClaims.ClaimAsync(_daily, _accounts, home, deviceName, now);
         }
 
         // For the stats page; a failure here never fails the sign-in.

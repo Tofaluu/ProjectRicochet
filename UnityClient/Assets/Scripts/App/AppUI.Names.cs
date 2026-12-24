@@ -11,6 +11,7 @@ namespace Ricochet.Client.App
         private const string NameAskedOnPrefKey = "Ricochet.NameAskedOn";
         private const float NameSavedSeconds = 4f;
 
+        private Label _nameTaken;
         private NameAsk _dailyNameAsk, _puzzlesNameAsk;
         private bool _namedJustNow; // the reminder offer would push the leaderboard away: it waits for the next visit
 
@@ -21,6 +22,7 @@ namespace Ricochet.Client.App
             private readonly VisualElement _row = new VisualElement();
             private readonly AppUI _ui;
             private float _savedUntil;
+            private bool _sent;
 
             public NameAsk(AppUI ui)
             {
@@ -49,10 +51,16 @@ namespace Ricochet.Client.App
 
             public void Show(bool listed)
             {
-                bool saved = Time.unscaledTime < _savedUntil, ask = !saved && NameOffer.Asks(_ui._game.PlayerName, listed);
+                if (_sent && !_ui._game.NameSending)
+                {
+                    _sent = false;
+                    if (_ui._game.TakenName == null)
+                        _savedUntil = Time.unscaledTime + NameSavedSeconds;
+                }
+                bool saved = Time.unscaledTime < _savedUntil, ask = !saved && (_sent || NameOffer.Asks(_ui._game.PlayerName, listed));
                 Display(this, listed && (ask || saved));
                 Display(_row, ask);
-                _title.text = saved ? $"You're on it as {_ui._game.PlayerName}." : "Pick a name for the leaderboard";
+                _title.text = saved ? $"You're on it as {_ui._game.PlayerName}." : _ui.TakenLine ?? "Pick a name for the leaderboard";
             }
 
             private void Save()
@@ -64,10 +72,10 @@ namespace Ricochet.Client.App
                     return;
                 }
                 Field.Blur();
-                _savedUntil = Time.unscaledTime + NameSavedSeconds;
                 _ui._namedJustNow = true;
                 _ui._game.PlayerName = name;
                 _ui._game.SendName();
+                _sent = true;
             }
         }
 
@@ -78,9 +86,15 @@ namespace Ricochet.Client.App
             card.Insert(card.IndexOf(_dailyAll) + 1, _dailyNameAsk);
             _puzzlesNameAsk = new NameAsk(this);
             _puzzlesRows.parent.Insert(_puzzlesRows.parent.IndexOf(_puzzlesRows) + 1, _puzzlesNameAsk);
-            _nameField.RegisterCallback<FocusOutEvent>(_ => _game.SendName());
+            // Not the lobby's box: a name that's taken can still be used with friends.
             _profileNameField.RegisterCallback<FocusOutEvent>(_ => _game.SendName());
+            _nameTaken = new Label();
+            _nameTaken.AddToClassList("name-taken");
+            _profileNameField.parent.Insert(_profileNameField.parent.IndexOf(_profileNameField) + 1, _nameTaken);
         }
+
+        private string TakenLine => _game.TakenName == null ? null
+            : _account.SignedIn ? $"{_game.TakenName} is taken. Try another." : $"{_game.TakenName} is taken. If it's yours, sign in.";
 
         private void ShowNames(Screen screen)
         {
@@ -88,6 +102,8 @@ namespace Ricochet.Client.App
             if (!solved)
                 _namedJustNow = false;
             _dailyNameAsk.Show(solved);
+            Display(_nameTaken, _game.TakenName != null);
+            _nameTaken.text = TakenLine ?? "";
             _puzzlesNameAsk.Show(screen == Screen.Puzzles && _rated.State.Status.Played > 0);
             if (solved && _game.PlayerName.Length == 0 && PlayerPrefs.GetInt(NameAskedOnPrefKey, 0) == 0)
                 PlayerPrefs.SetInt(NameAskedOnPrefKey, _daily.State.Number);
