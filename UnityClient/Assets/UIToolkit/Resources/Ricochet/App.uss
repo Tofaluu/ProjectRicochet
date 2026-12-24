@@ -268,7 +268,8 @@
 /* ---- Navigation ---- */
 .nav { width: 232px; flex-shrink: 0; background-color: var(--nav); padding: 24px 16px; }
 .brand { flex-direction: row; align-items: center; padding: 2px 8px 18px 8px; }
-.brand-robots { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; width: 40px; }
+.brand-robots { flex-shrink: 0; }
+.brand-robots-row { flex-direction: row; }
 .brand-pawn { margin: 1px; }
 .brand-name { font-size: 26px; margin-left: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .nav-item {

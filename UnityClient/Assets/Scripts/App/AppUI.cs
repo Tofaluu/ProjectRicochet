@@ -2035,11 +2035,19 @@ namespace Ricochet.Client.App
         private void FillLogo(VisualElement logo)
         {
             RobotColor[] colors = { RobotColor.Red, RobotColor.Blue, RobotColor.Green, RobotColor.Yellow };
+            VisualElement row = null;
             for (int i = 0; i < colors.Length; i++)
             {
+                if (i % 2 == 0)
+                {
+                    // Rows of its own: wrapping breaks when the window's scale rounds the widths up.
+                    row = new VisualElement();
+                    row.AddToClassList("brand-robots-row");
+                    logo.Add(row);
+                }
                 VisualElement pawn = Pawn("brand-pawn", 18f, new Vector2(i % 2 == 0 ? 1f : -1f, 0f));
                 PaintPawn(pawn, Theme.RobotColor(colors[i]));
-                logo.Add(pawn);
+                row.Add(pawn);
             }
         }
 
