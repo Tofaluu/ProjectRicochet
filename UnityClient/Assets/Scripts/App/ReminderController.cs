@@ -89,7 +89,8 @@ namespace Ricochet.Client.App
             if (Info == null)
                 return;
             Info.Hour = (hour + 24) % 24;
-            _hourDue = Time.unscaledTime + 0.7f;
+            if (Info.On) // before that it goes with turning it on
+                _hourDue = Time.unscaledTime + 0.7f;
         }
 
         public void Tick()

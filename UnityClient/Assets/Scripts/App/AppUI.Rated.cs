@@ -281,8 +281,8 @@ namespace Ricochet.Client.App
         private Label _dailyReminderTitle, _dailyReminderText;
         private Button _reminderYes, _reminderEmail, _reminderNo;
         private bool _reminderShowHow, _launchedDaily;
-        private VisualElement _reminderRow, _reminderTimeRow, _reminderEmailRow;
-        private Label _reminderTime, _reminderMessage;
+        private VisualElement _reminderRow, _offerTimeRow, _reminderTimeRow, _reminderEmailRow;
+        private Label _offerTime, _reminderTime, _reminderMessage;
 
         private void BindRated()
         {
@@ -691,20 +691,18 @@ namespace Ricochet.Client.App
             });
             _reminderEmail = Click("reminder-email", () => RemindByEmail(fromOffer: true));
             _reminderNo = Click("reminder-no", _reminder.Decline);
+            _offerTimeRow = new VisualElement();
+            _offerTimeRow.AddToClassList("offer-time");
+            _offerTimeRow.Add(new Label("Time"));
+            _offerTimeRow.Add(HourStepper(out _offerTime));
+            _dailyReminder.Insert(_dailyReminder.IndexOf(_reminderButtons), _offerTimeRow);
 
             VisualElement list = _root.Q("settings-reminder");
             _reminderRow = AddRow(list);
             AddSwitch(_reminderRow, "Daily reminder", () => _reminder.Info != null && _reminder.Info.On, ToggleReminder);
             _reminderTimeRow = AddRow(list);
             _reminderTimeRow.Add(SettingLabel("Time"));
-            var stepper = new VisualElement();
-            stepper.AddToClassList("mini-stepper");
-            _reminderTime = new Label();
-            _reminderTime.AddToClassList("mini-stepper-value");
-            stepper.Add(HourButton("−", -1));
-            stepper.Add(_reminderTime);
-            stepper.Add(HourButton("+", 1));
-            _reminderTimeRow.Add(stepper);
+            _reminderTimeRow.Add(HourStepper(out _reminderTime));
             _reminderEmailRow = AddRow(list);
             AddSwitch(_reminderEmailRow, "Send it by email", () => _reminder.Info != null && _reminder.Info.ByEmail,
                 () => _reminder.TurnOn(!_reminder.Info.ByEmail));
@@ -719,6 +717,18 @@ namespace Ricochet.Client.App
                 OpenDaily();
             };
             ReminderPush.ListenForClicks();
+        }
+
+        private VisualElement HourStepper(out Label time)
+        {
+            var stepper = new VisualElement();
+            stepper.AddToClassList("mini-stepper");
+            time = new Label();
+            time.AddToClassList("mini-stepper-value");
+            stepper.Add(HourButton("−", -1));
+            stepper.Add(time);
+            stepper.Add(HourButton("+", 1));
+            return stepper;
         }
 
         private Button HourButton(string text, int step)
@@ -786,8 +796,10 @@ namespace Ricochet.Client.App
                     : info.CanEmail ? "Add Ricochet to your Home Screen for notifications, or get an email."
                     : "Add Ricochet to your Home Screen for notifications.");
                 Display(_reminderButtons, !on);
+                Display(_offerTimeRow, !on && (way == ReminderWay.Push || (info.CanEmail && !guest && !_reminderShowHow)));
+                _offerTime.text = ReminderOffer.Hour(info.Hour);
                 Display(_reminderYes, way == ReminderWay.Push || (way == ReminderWay.HomeScreen && !_reminderShowHow));
-                _reminderYes.text = _reminder.Busy ? "Turning on..." : way == ReminderWay.HomeScreen ? "Show me how" : $"Yes, at {ReminderOffer.Hour(info.Hour)}";
+                _reminderYes.text = _reminder.Busy ? "Turning on..." : way == ReminderWay.HomeScreen ? "Show me how" : "Remind me";
                 Display(_reminderEmail, way == ReminderWay.Email || (way == ReminderWay.HomeScreen && info.CanEmail));
                 _reminderEmail.text = guest ? "Sign in for emails" : "Email me";
                 Display(_reminderNo, way != ReminderWay.HomeScreen || !info.CanEmail || _reminderShowHow);
