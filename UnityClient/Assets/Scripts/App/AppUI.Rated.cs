@@ -520,11 +520,14 @@ namespace Ricochet.Client.App
             }
             foreach (Button next in new[] { _ratedNext, _ratedNextLevel })
             {
-                next.text = loading ? "Finding a puzzle..." : "Next puzzle";
+                next.text = loading ? "Finding a puzzle..." : _shortLabels ? "Next puzzle" : "Next puzzle  (N)";
                 next.SetEnabled(!loading);
             }
             if (result)
                 ShowRatedResult(rated, level);
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (rated.Stage == RatedStage.Done && keyboard != null && keyboard.nKey.wasPressedThisFrame && !IsTyping())
+                _rated.Next();
 
             // Compact: the board while playing and for the shortest, then the result.
             if (rated.Stage == RatedStage.Playing && _ratedBoardSeen != rated.BoardId)
