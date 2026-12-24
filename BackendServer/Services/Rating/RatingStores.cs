@@ -161,7 +161,11 @@ namespace BackendServer.Services
                 foreach (var key in _plays.Keys.Where(k => k.Item1 == from).ToList())
                 {
                     _plays.Remove(key, out RatedPlayRecord? play);
-                    _plays.TryAdd((into, key.Item2), RatingMerge.Move(play!, into, fromWins));
+                    // A board both played: the play behind the rating that's kept.
+                    if (fromWins)
+                        _plays[(into, key.Item2)] = RatingMerge.Move(play!, into, true);
+                    else
+                        _plays.TryAdd((into, key.Item2), RatingMerge.Move(play!, into, false));
                 }
                 if (merged.BoardId is long board && _plays.ContainsKey((into, board)))
                     merged.BoardId = null;
@@ -320,6 +324,8 @@ namespace BackendServer.Services
                 db.RatedPlays.Remove(play);
                 if (played.Add(play.BoardId))
                     db.RatedPlays.Add(RatingMerge.Move(play, into, fromWins));
+                else if (fromWins) // a board both played: the play behind the rating that's kept
+                    db.Entry(kept.Single(p => p.BoardId == play.BoardId)).CurrentValues.SetValues(RatingMerge.Move(play, into, true));
             }
             if (merged.BoardId is long board && played.Contains(board))
                 merged.BoardId = null;
