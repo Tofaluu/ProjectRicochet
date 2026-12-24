@@ -34,6 +34,21 @@ namespace ClientLogic.Tests
         private static RoundResult Result(int round, string winner = "Bob", string matchWinner = null) =>
             new RoundResult { RoundNumber = round, WinnerName = winner, ReplayStepSeconds = 1, ShortestReplayStepSeconds = 0.6, MatchWinnerName = matchWinner };
 
+        [Fact]
+        public void PlayersKeepTheirSeatWhenOthersLeaveAndJoin()
+        {
+            var match = new MatchState();
+            match.OnLobbyState(Lobby(players: new[] { P(Me), P("Bob"), P("Cleo") }), Me);
+            Assert.Equal(new[] { 0, 1, 2 }, new[] { match.Seat(Me), match.Seat("Bob"), match.Seat("Cleo") });
+
+            match.OnLobbyState(Lobby(players: new[] { P(Me), P("Cleo") }), Me);
+            Assert.Equal(2, match.Seat("Cleo"));
+
+            match.OnLobbyState(Lobby(players: new[] { P(Me), P("Cleo"), P("Dan") }), Me);
+            Assert.Equal(2, match.Seat("Cleo"));
+            Assert.Equal(1, match.Seat("Dan"));
+        }
+
         // A match in progress with board <paramref name="round"/> on screen.
         private static MatchState InRound(int round = 7)
         {

@@ -592,10 +592,8 @@
 .lb-time { flex-shrink: 0; width: 64px; margin-left: 6px; font-size: 15px; color: var(--muted); -unity-text-align: middle-right; }
 
 /* ---- Lobby and match ---- */
-.code-big { font-size: 40px; letter-spacing: 6px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .player-row { flex-direction: row; align-items: center; padding: 8px 10px; border-radius: 12px; }
 .player-row.is-me { background-color: var(--panel-2); }
-.player-avatar { width: 34px; height: 34px; border-radius: 17px; margin-right: 12px; -unity-text-align: middle-center; font-size: 15px; color: #ffffff; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); flex-shrink: 0; }
 .player-name { font-size: 16px; margin-right: 8px; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; margin-right: 4px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); flex-shrink: 0; }
 .tag--host { background-color: var(--panel-2); color: var(--muted); }
@@ -604,8 +602,6 @@
 .tag--done { color: var(--good); padding-left: 0; }
 .tag--away { color: var(--muted); padding-left: 0; }
 .player-score { margin-left: auto; padding-left: 8px; font-size: 22px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); flex-shrink: 0; }
-.timer-value { font-size: 44px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-.timer-value.is-bumped { color: var(--good); }
 .app .solution-btn { margin-bottom: 8px; -unity-text-align: middle-left; }
 .app .solution-btn--shortest { background-color: var(--shortest); }
 .mini-stepper { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 10px; }
@@ -623,7 +619,6 @@
 }
 .app .field .unity-base-text-field__input--placeholder, .app .field .unity-base-text-field__input--placeholder .unity-text-element { color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Regular.ttf"); }
 .app .field:focus .unity-base-text-field__input { border-color: var(--action); }
-.app .field--code .unity-base-text-field__input { letter-spacing: 3px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .field-label { font-size: 14px; color: var(--muted); margin-bottom: 6px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 
 /* ---- Switches and the stepper ---- */
@@ -764,10 +759,9 @@
 /* ---- Lobby and match panels (2026-10-27 redesign) ---- */
 .app .card.card--gold { border-width: 2px; border-color: var(--daily-border); }
 .app.palette--toynight .card.card--gold { border-color: var(--daily-border); }
-.code-actions { flex-direction: row; margin-top: 10px; }
+.code-actions { flex-direction: row; margin-top: 18px; }
 .app .code-actions .btn { flex-grow: 1; flex-basis: 0; padding: 0 6px; margin-right: 8px; }
 .app .code-actions #lobby-copy-code { margin-right: 0; }
-.lobby-alone { margin-top: 6px; padding-left: 10px; }
 .app .link-quiet { align-self: center; background-color: rgba(0, 0, 0, 0); border-width: 0; margin: 2px 0 8px 0; padding: 6px 12px;
     color: var(--muted); font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 /* The last thing in a card: halfway between what's above it and the card's edge. */
@@ -776,31 +770,12 @@
 .app .link-quiet:hover { color: var(--text); background-color: rgba(0, 0, 0, 0); }
 .match-head { align-items: flex-end; }
 .match-sub { margin-bottom: 6px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
-.timer-row { align-items: flex-end; margin-bottom: 4px; }
-.timer-unit { margin-left: 10px; margin-bottom: 7px; color: var(--muted); }
-.timer-unit.is-bumped { color: var(--good); }
-.round-detail { font-size: 20px; white-space: normal; margin-bottom: 4px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-.round-progress { height: 6px; border-radius: 3px; background-color: var(--panel-2); margin-top: 12px; overflow: hidden; }
-.round-progress-fill { height: 100%; width: 0; border-radius: 3px; background-color: var(--daily); }
-.best-box { flex-direction: row; align-items: center; margin-top: 12px; padding-top: 12px; border-top-width: 1px; border-color: var(--line); }
-.best-text { flex-grow: 1; flex-shrink: 1; margin-right: 10px; }
-.best-text .round-detail { margin-bottom: 2px; }
 .settings-group { font-size: 14px; color: var(--nav-text); margin-top: 6px; margin-bottom: 2px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .settings-divider { height: 1px; background-color: var(--line); margin: 10px 0 4px 0; opacity: 0.6; }
 .setting-hint { font-size: 13px; color: var(--muted); white-space: normal; margin-top: -6px; margin-bottom: 6px; }
 .setting-row--view { min-height: 36px; }
 .setting-value { font-size: 16px; flex-shrink: 0; margin-left: 10px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-.player-score-box { margin-left: auto; padding-left: 8px; align-items: flex-end; flex-shrink: 0; }
-.player-score-box .player-score { margin-left: 0; padding-left: 0; }
-.player-score-of { margin-left: 4px; font-size: 14px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
-.pips { flex-direction: row; margin-top: 3px; }
-.pip { width: 12px; height: 5px; border-radius: 3px; margin-left: 3px; background-color: var(--panel-2); }
-.player-row.is-me .pip { background-color: var(--panel-hover); }
-.pip.is-on, .player-row.is-me .pip.is-on { background-color: var(--action); }
-.rank { width: 24px; margin-right: 6px; font-size: 16px; color: var(--muted); -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); flex-shrink: 0; }
-.rank--first { color: var(--daily-text); }
 .tag--left { color: var(--muted); border-width: 1px; border-color: var(--line); }
-.app .history-row { flex-direction: row; justify-content: space-between; align-items: center; height: 44px; padding: 0 14px; margin-bottom: 8px; }
 .app .history-row.is-selected { border-color: var(--daily-border); }
 .history-row-text { font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
 .history-row-meta { font-size: 13px; color: var(--muted); margin-left: 8px; flex-shrink: 0; }
@@ -870,3 +845,91 @@
 .app .strip-dow { margin-bottom: 1px; }
 /* The picked day stands out over any ring. */
 .app .cal-row .cal-cell.is-selected, .app .cal-row .cal-cell.is-selected:hover { border-color: var(--text); border-width: 3px; }
+
+/* ---- Play with friends: everyone is a robot (2026-12) ---- */
+.app .btn--lead { height: 54px; font-size: 18px; }
+.friends-lead { align-items: stretch; }
+.play-crew { flex-direction: row; justify-content: center; margin-bottom: 14px; }
+.play-crew-pawn { margin: 0 3px; }
+.friends-lead-title, .friends-lead-sub { -unity-text-align: middle-center; }
+.friends-lead-sub { margin: 4px 0 18px 0; }
+.app .btn.play-join { margin-top: 18px; }
+.playing-as { flex-direction: row; align-items: center; }
+.playing-as-text { flex-grow: 1; flex-shrink: 1; margin-left: 14px; }
+
+/* A code as wooden tiles; the empty ones are the places left to type. */
+.code-tiles { flex-direction: row; justify-content: center; }
+.code-tile {
+    flex-grow: 1; flex-shrink: 1; flex-basis: 0; max-width: 62px; height: 64px; margin: 0 4px; padding: 0; border-radius: 9px;
+    border-width: 3px; border-bottom-width: 6px; border-color: #7d5230; background-color: #e6c48e; color: #3f2714;
+    font-size: 32px; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf");
+}
+.code-tile.is-empty { border-width: 2px; border-color: var(--line); background-color: var(--input); }
+.code-tile.is-next { border-color: var(--daily); }
+.code-entry { height: 64px; }
+.code-field { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.app .code-field .unity-base-text-field__input, .app .code-field:focus .unity-base-text-field__input {
+    height: 64px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: rgba(0, 0, 0, 0);
+    --unity-cursor-color: rgba(0, 0, 0, 0); --unity-selection-color: rgba(0, 0, 0, 0);
+}
+
+.friend-pawn { flex-shrink: 0; transition-property: translate; transition-duration: 0.18s; transition-timing-function: ease-out; }
+.friend-pawn.is-hop { translate: 0 -10px; }
+.player-row .friend-pawn { margin-right: 12px; }
+.seat-row { flex-direction: row; margin: 0 -4px 8px -4px; }
+.seat { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 4px; padding: 12px 4px 8px 4px; border-radius: 10px; align-items: center; background-color: var(--input); overflow: hidden; }
+.seat.is-me { background-color: var(--panel-2); }
+.seat.is-spare { background-color: rgba(0, 0, 0, 0); }
+.seat.is-away .friend-pawn { opacity: 0.4; }
+.seat-empty { width: 48px; height: 48px; border-radius: 24px; border-width: 2px; border-color: var(--line); margin-bottom: 2px; }
+.seat .seat-name { max-width: 100%; margin-top: 8px; font-size: 14px; overflow: hidden; white-space: normal; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
+.seat .seat-note { height: 18px; margin-top: 2px; font-size: 12px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.seat.is-empty .seat-name { color: var(--muted); }
+.lobby-alone { margin-top: 2px; }
+.settings-summary { flex-grow: 1; flex-shrink: 1; margin-right: 10px; }
+.settings-summary .small { margin-top: 4px; }
+.settings-list { margin-top: 14px; }
+
+.round-live { flex-direction: row; align-items: center; min-height: 54px; }
+.round-live .friend-pawn { margin-right: 12px; }
+.round-text { flex-grow: 1; flex-shrink: 1; overflow: hidden; }
+.round-text .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.round-text .round-headline { margin-top: 2px; font-size: 22px; white-space: normal; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.timer-value { flex-shrink: 0; margin-left: 10px; font-size: 40px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.timer-value.is-bumped { color: var(--good); }
+.timer-value.is-low { color: var(--loss); }
+.round-result { align-items: center; }
+.round-title { margin-top: 4px; -unity-text-align: middle-center; }
+.round-detail { margin-top: 0; -unity-text-align: middle-center; }
+.round-progress { height: 9px; border-radius: 4px; background-color: var(--input); margin-top: 14px; overflow: hidden; }
+.round-progress-fill { height: 100%; width: 0; border-radius: 4px; background-color: var(--daily); }
+.round-foot { flex-direction: row; align-items: center; min-height: 40px; margin-top: 10px; margin-bottom: -10px; }
+.round-sub { flex-grow: 1; flex-shrink: 1; margin-right: 8px; }
+
+/* The match as a race: a robot per lane, a step nearer the star with every point. */
+.app .card.race-card { padding-top: 12px; padding-bottom: 18px; }
+.lane-head { flex-direction: row; align-items: center; height: 28px; margin-top: 3px; }
+.lane-head Label, .round-text Label, .seat Label, .settings-summary Label { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+.lane-head .tag { padding: 2px 8px; }
+.lane-score { margin-left: auto; padding-left: 8px; font-size: 16px; flex-shrink: 0; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.lane { height: 44px; border-radius: 9px; border-width: 2px; border-color: #7d5230; background-color: #e6c48e; margin-top: 2px; }
+.lane-run { position: absolute; left: 3px; top: 0; right: 41px; bottom: 0; }
+.lane-tick { position: absolute; top: 8px; bottom: 8px; width: 2px; margin-left: 18px; background-color: #c79f68; }
+.lane-star { position: absolute; left: 100%; top: 0; width: 38px; height: 40px; }
+.lane .friend-pawn { position: absolute; top: 0; left: 0; transition-property: left, translate; transition-duration: 0.6s, 0.18s; transition-timing-function: ease-out-back, ease-out; }
+.lane.is-away .friend-pawn { opacity: 0.4; }
+.points { flex-direction: row; margin-left: auto; padding-left: 8px; flex-shrink: 0; }
+.point { width: 13px; height: 13px; border-radius: 4px; margin-left: 4px; background-color: var(--panel-hover); }
+
+.app .card.podium-card { padding-bottom: 0; overflow: hidden; }
+.podium { flex-direction: row; justify-content: center; align-items: flex-end; }
+.podium-place { flex-grow: 1; flex-shrink: 1; flex-basis: 0; max-width: 130px; margin: 0 4px; align-items: center; overflow: visible; }
+.podium-name { max-width: 100%; margin: 6px 0; font-size: 15px; overflow: hidden; white-space: normal; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.podium-step { align-self: stretch; height: 44px; border-top-left-radius: 8px; border-top-right-radius: 8px; border-top-width: 5px; border-color: #96683f; background-color: #7d5230; color: #f3dfb8; font-size: 24px; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.podium-step--2 { height: 64px; }
+.podium-step--1 { height: 100px; border-color: #ffc233; background-color: #c98f1d; color: #2b2117; }
+.standings-rest { margin-bottom: 14px; }
+.app .history-row { flex-direction: row; align-items: center; height: 48px; padding: 0 14px 0 10px; margin-bottom: 8px; }
+.history-row .friend-pawn { margin-right: 10px; }
+.history-row-meta { margin-left: auto; padding-left: 8px; }
+.app--still .friend-pawn, .app--still .lane .friend-pawn { transition-duration: 0s; }

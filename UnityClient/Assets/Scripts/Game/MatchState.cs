@@ -93,6 +93,15 @@ namespace Ricochet.Client.Game
         /// <summary>Highest score first; ties stay in join order.</summary>
         public IReadOnlyList<PlayerInfo> Standings { get; private set; } = new PlayerInfo[0];
 
+        // Which seat each player took, in join order. It stays theirs, so a robot keeps its colour when others come and go.
+        private readonly Dictionary<string, int> _seats = new Dictionary<string, int>();
+
+        /// <summary>The players in join order.</summary>
+        public IReadOnlyList<PlayerInfo> Players => _players;
+
+        /// <summary>The player's seat (0, 1, 2...); 0 for someone never seen here.</summary>
+        public int Seat(string name) => name != null && _seats.TryGetValue(name, out int seat) ? seat : 0;
+
         // ---- The round on screen ----
 
         /// <summary>The server's (wire) round number of the board on screen; 0 when there's none.</summary>
@@ -189,6 +198,17 @@ namespace Ricochet.Client.Game
             Standings = state.Players.OrderBy(p => -p.Score).ToArray(); // OrderBy is stable
 
             _playerNames = new HashSet<string>(state.Players.Select(p => p.Name));
+            if (first)
+                _seats.Clear();
+            foreach (PlayerInfo p in state.Players)
+            {
+                if (_seats.ContainsKey(p.Name))
+                    continue;
+                int seat = 0;
+                while (_seats.Any(s => s.Value == seat && _playerNames.Contains(s.Key)))
+                    seat++;
+                _seats[p.Name] = seat;
+            }
             LobbyChange change = ApplyPhase(state, first, previous);
             UpdateFinalStandings(first || previous != MatchPhase.Finished);
 

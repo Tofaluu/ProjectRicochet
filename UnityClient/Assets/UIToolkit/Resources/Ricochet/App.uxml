@@ -153,17 +153,29 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-play" class="screen">
-                    <ui:Label text="Play with friends" class="h1 gap-s" />
+                    <ui:Label text="Play with friends" class="h1 gap-m" />
+                    <ui:VisualElement class="card card--gold friends-lead">
+                        <ui:VisualElement name="play-crew" class="play-crew" />
+                        <ui:Label text="Race to the shortest path" class="h2 friends-lead-title" />
+                        <ui:Label text="Everyone gets the same board." class="muted body friends-lead-sub" />
+                        <ui:Button name="play-create" text="Create a lobby" class="btn btn--primary btn--lead" />
+                    </ui:VisualElement>
                     <ui:VisualElement class="card">
-                        <ui:Label text="Your name" class="field-label" />
-                        <ui:TextField name="play-name" max-length="20" class="field gap-m" />
-                        <ui:Button name="play-create" text="Create a lobby" class="btn btn--primary gap-l" />
-                        <ui:Label text="Join with a code" class="field-label" />
-                        <ui:VisualElement class="row">
-                            <ui:TextField name="play-code" max-length="8" class="field field--code" />
-                            <ui:Button name="play-join" text="Join" class="btn" style="margin-left: 8px;" />
+                        <ui:Label text="Got a code?" class="h2 gap-m" />
+                        <!-- The field lies over the tiles with its own text hidden: they show what's typed. -->
+                        <ui:VisualElement class="code-entry">
+                            <ui:VisualElement name="play-code-tiles" class="code-tiles" picking-mode="Ignore" />
+                            <ui:TextField name="play-code" max-length="8" class="field code-field" />
                         </ui:VisualElement>
-                        <ui:Label name="play-status" text="" class="muted small" style="margin-top: 10px;" />
+                        <ui:Button name="play-join" text="Join" class="btn play-join" />
+                        <ui:Label name="play-status" text="" class="notice" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="card playing-as">
+                        <ui:VisualElement name="play-pawn" />
+                        <ui:VisualElement class="playing-as-text">
+                            <ui:Label text="Your name" class="field-label" />
+                            <ui:TextField name="play-name" max-length="20" class="field" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -333,39 +345,51 @@
                 <ui:VisualElement name="screen-lobby" class="screen">
                     <ui:Label name="lobby-title" text="Lobby" class="h1 gap-s" />
                     <ui:Label name="lobby-sub" text="" class="muted body gap-m" />
-                    <ui:VisualElement name="lobby-standings" class="card card--gold">
-                        <ui:Label text="FINAL STANDINGS" class="h3 gap-s" />
-                        <ui:VisualElement name="lobby-standings-list" />
+                    <ui:VisualElement name="lobby-standings" class="card card--gold podium-card">
+                        <ui:VisualElement name="lobby-podium" class="podium" />
                     </ui:VisualElement>
+                    <ui:VisualElement name="lobby-standings-list" class="standings-rest" />
                     <ui:VisualElement name="lobby-code-card" class="card">
-                        <ui:Label text="LOBBY CODE" class="h3 gap-s" />
-                        <ui:Label name="lobby-code" text="ABCD" class="code-big" />
+                        <ui:VisualElement name="lobby-code" class="code-tiles" />
                         <ui:VisualElement class="code-actions">
-                            <ui:Button name="lobby-copy" text="Copy invite link" class="btn btn--small" />
+                            <ui:Button name="lobby-copy" text="Copy invite link" class="btn btn--small btn--daily" />
                             <ui:Button name="lobby-copy-code" text="Copy code" class="btn btn--small" />
                         </ui:VisualElement>
-                        <ui:Label name="lobby-copied" text="" class="notice" />
                     </ui:VisualElement>
                     <ui:VisualElement name="lobby-players-card" class="card">
-                        <ui:Label name="lobby-players-title" text="PLAYERS" class="h3 gap-s" />
+                        <ui:VisualElement class="row row--spread gap-m">
+                            <ui:Label text="Players" class="h2" />
+                            <ui:Label name="lobby-players-count" text="" class="muted body" />
+                        </ui:VisualElement>
                         <ui:VisualElement name="lobby-players" />
                         <ui:Label name="lobby-alone" text="Share the code, or start alone." class="muted small lobby-alone" />
                     </ui:VisualElement>
-                    <ui:Button name="lobby-start" text="Start match" class="btn btn--primary gap-l" />
+                    <ui:Button name="lobby-start" text="Start match" class="btn btn--primary btn--lead gap-l" />
                     <ui:VisualElement name="lobby-history" class="card">
-                        <ui:Label text="MATCH HISTORY" class="h3 gap-s" />
+                        <ui:Label text="Boards" class="h2 gap-m" />
                         <ui:VisualElement name="history-list" />
                     </ui:VisualElement>
                     <ui:VisualElement name="lobby-settings" class="card">
-                        <ui:Label text="MATCH SETTINGS" class="h3 gap-s" />
-                        <ui:VisualElement name="lobby-settings-list" />
+                        <ui:VisualElement class="row row--spread">
+                            <ui:VisualElement class="settings-summary">
+                                <ui:Label name="lobby-settings-goal" text="" class="setting-label" />
+                                <ui:Label name="lobby-settings-line" text="" class="muted small" />
+                            </ui:VisualElement>
+                            <ui:Button name="lobby-settings-toggle" text="Change" class="btn btn--small" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="lobby-settings-list" class="settings-list" />
                     </ui:VisualElement>
                     <ui:VisualElement name="lobby-settings-view" class="card">
-                        <ui:Label text="MATCH SETTINGS" class="h3 gap-s" />
-                        <ui:VisualElement name="lobby-settings-view-list" />
+                        <ui:VisualElement class="row row--spread">
+                            <ui:VisualElement class="settings-summary">
+                                <ui:Label name="lobby-settings-view-goal" text="" class="setting-label" />
+                                <ui:Label name="lobby-settings-view-line" text="" class="muted small" />
+                            </ui:VisualElement>
+                            <ui:Button name="lobby-settings-view-toggle" text="Change" class="btn btn--small" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="lobby-settings-view-list" class="settings-list" />
                     </ui:VisualElement>
                     <ui:Label name="lobby-feedback" text="" class="notice gap-m" />
-                    <ui:Label name="lobby-tip" text="" class="muted small gap-m" />
                     <ui:Button name="lobby-leave" text="Leave lobby" class="link-quiet" />
                 </ui:VisualElement>
 
@@ -374,33 +398,34 @@
                         <ui:Label name="match-title" text="Round 1" class="h1" />
                         <ui:Label name="match-sub" text="" class="muted small match-sub" />
                     </ui:VisualElement>
-                    <!-- The round: its clock before and after the first solution, then its result while the replays play. -->
+                    <!-- The round: who leads and its clock, then its result while the replays play. -->
                     <ui:VisualElement name="round-card" class="card">
-                        <ui:Label name="timer-caption" text="" class="h3 gap-s" />
-                        <ui:VisualElement class="row timer-row">
+                        <ui:VisualElement name="round-live" class="round-live">
+                            <ui:VisualElement name="round-leader" />
+                            <ui:VisualElement class="round-text">
+                                <ui:Label name="round-caption" text="" class="muted small" />
+                                <ui:Label name="round-headline" text="" class="round-headline" />
+                            </ui:VisualElement>
                             <ui:Label name="timer-value" text="" class="timer-value" />
-                            <ui:Label name="timer-unit" text="" class="body timer-unit" />
                         </ui:VisualElement>
-                        <ui:Label name="round-detail" text="" class="round-detail" />
-                        <ui:Label name="timer-sub" text="" class="muted body" />
+                        <ui:VisualElement name="round-result" class="round-result">
+                            <ui:VisualElement name="round-winner" />
+                            <ui:Label name="round-title" text="" class="h2 round-title" />
+                            <ui:Label name="round-detail" text="" class="body round-detail" />
+                        </ui:VisualElement>
                         <ui:VisualElement name="round-progress" class="round-progress">
                             <ui:VisualElement name="round-progress-fill" class="round-progress-fill" />
                         </ui:VisualElement>
-                        <ui:VisualElement name="match-best-box" class="best-box">
-                            <ui:VisualElement class="best-text">
-                                <ui:Label name="match-best" text="" class="round-detail" />
-                                <ui:Label name="match-best-sub" text="" class="muted small" />
-                            </ui:VisualElement>
+                        <ui:VisualElement class="round-foot">
+                            <ui:Label name="timer-sub" text="" class="muted small round-sub" />
                             <ui:Button name="match-watch" text="Watch" class="btn btn--small" />
                         </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="card">
-                        <ui:Label text="PLAYERS" class="h3 gap-s" />
+                    <ui:VisualElement class="card race-card">
                         <ui:VisualElement name="match-players" />
                     </ui:VisualElement>
                     <ui:Button name="match-done" text="I'm done" class="btn gap-m" />
                     <ui:Label name="match-feedback" text="" class="notice gap-m" />
-                    <ui:Label name="match-tip" text="" class="muted small gap-m" />
                     <ui:Button name="match-leave" text="Leave lobby" class="link-quiet" />
                 </ui:VisualElement>
 
