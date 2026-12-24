@@ -267,14 +267,10 @@
 
 /* ---- Navigation ---- */
 .nav { width: 232px; flex-shrink: 0; background-color: var(--nav); padding: 24px 16px; }
-.brand { flex-direction: row; align-items: center; padding: 4px 10px 22px 10px; }
-.brand-dots { flex-direction: row; flex-wrap: wrap; width: 28px; }
-.dot { width: 11px; height: 11px; border-radius: 6px; margin: 1px; }
-.dot--red { background-color: #e0484d; }
-.dot--blue { background-color: #3b74e6; }
-.dot--green { background-color: #2f9e5b; }
-.dot--yellow { background-color: #efb02e; }
-.brand-name { font-size: 26px; margin-left: 10px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.brand { flex-direction: row; align-items: center; padding: 2px 8px 18px 8px; }
+.brand-robots { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; width: 40px; }
+.brand-pawn { margin: 1px; }
+.brand-name { font-size: 26px; margin-left: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .nav-item {
     height: 46px; margin: 0 0 6px 0; padding: 0 12px 0 52px; border-width: 0; border-radius: 12px;
     background-color: rgba(0, 0, 0, 0); color: var(--nav-text); font-size: 16px; -unity-text-align: middle-left;

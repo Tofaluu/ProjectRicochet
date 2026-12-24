@@ -4,12 +4,7 @@
 
         <!-- Compact layout only (phones, tablets upright): brand, Settings and the profile; the nav becomes a bottom tab bar. -->
         <ui:VisualElement name="topbar" class="topbar">
-            <ui:VisualElement class="brand-dots">
-                <ui:VisualElement class="dot dot--red" />
-                <ui:VisualElement class="dot dot--blue" />
-                <ui:VisualElement class="dot dot--green" />
-                <ui:VisualElement class="dot dot--yellow" />
-            </ui:VisualElement>
+            <ui:VisualElement class="brand-robots" />
             <ui:Label text="Ricochet" class="topbar-name" />
             <ui:VisualElement class="spacer" />
             <ui:Button name="topbar-settings" text="Settings" class="btn btn--small topbar-settings" />
@@ -18,12 +13,7 @@
 
         <ui:VisualElement name="nav" class="nav">
             <ui:VisualElement class="brand">
-                <ui:VisualElement class="brand-dots">
-                    <ui:VisualElement class="dot dot--red" />
-                    <ui:VisualElement class="dot dot--blue" />
-                    <ui:VisualElement class="dot dot--green" />
-                    <ui:VisualElement class="dot dot--yellow" />
-                </ui:VisualElement>
+                <ui:VisualElement class="brand-robots" />
                 <ui:Label text="Ricochet" class="brand-name" />
             </ui:VisualElement>
             <ui:Button name="nav-home" text="Home" class="nav-item" />

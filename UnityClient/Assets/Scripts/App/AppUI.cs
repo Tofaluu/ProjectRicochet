@@ -2024,12 +2024,25 @@ namespace Ricochet.Client.App
                 PaintPawn(pawn, Theme.RobotColor(colors[i]));
                 crew.Add(pawn);
             }
+            _root.Query(className: "brand-robots").ForEach(FillLogo);
             _still = Viewport.ReducedMotion;
             _app.EnableInClassList("app--still", _still);
         }
 
         // The board's wooden pawn in UI elements (BoardView's Wood case, scaled to `size` px across): edge, body, band, head, eyes.
         // look: where the pupils point (-1..1 each way; 0 = straight ahead). pad: a ring of the root's own background around it.
+        // The logo: the four robots, looking at each other.
+        private void FillLogo(VisualElement logo)
+        {
+            RobotColor[] colors = { RobotColor.Red, RobotColor.Blue, RobotColor.Green, RobotColor.Yellow };
+            for (int i = 0; i < colors.Length; i++)
+            {
+                VisualElement pawn = Pawn("brand-pawn", 18f, new Vector2(i % 2 == 0 ? 1f : -1f, 0f));
+                PaintPawn(pawn, Theme.RobotColor(colors[i]));
+                logo.Add(pawn);
+            }
+        }
+
         private static VisualElement Pawn(string className, float size, Vector2 look = default, float pad = 0f)
         {
             var pawn = new VisualElement { pickingMode = PickingMode.Ignore };
