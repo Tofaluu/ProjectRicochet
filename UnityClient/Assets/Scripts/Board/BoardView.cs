@@ -87,6 +87,9 @@ namespace Ricochet.Client.Board
         private Sprite _cometRing, _dashedRing;
         private SpriteRenderer _targetGlow;
         private float _targetGlowFrom;
+        // A new board: rings close in on the target, one after another.
+        private readonly SpriteRenderer[] _targetRings = new SpriteRenderer[3];
+        private const float RingSeconds = 1f, RingStagger = 0.55f, RingDelay = 0.15f;
         // A new board's target glows brighter and wider for a few seconds (a few slow beats, fading back to the usual glow),
         // so the eye finds it before the player starts thinking.
         private const float IntroGlowSeconds = 3f;
@@ -209,39 +212,30 @@ namespace Ricochet.Client.Board
             if (blockMax.X >= 0)
                 CreateCentreBlock(blockMin, blockMax, round.Target, activeColor);
 
-            for (int i = 0; i < grid.Targets.Count; i++)
+            // Only the round's target: every round deals a new board, so the others never come into play.
+            Target target = round.Target;
+            Color targetColor = Colors.TargetColor(target);
+            Vector3 at = CellCenter(target.Position);
+            // The any-robot target glows in its four colours (the renderer colour only sets how strong).
+            Color glow = target.Robot.HasValue ? targetColor : Color.white;
+            glow.a = 0.55f;
+            Sprite glowSprite = target.Robot.HasValue ? ShapeSprites.SoftCircle : ShapeSprites.AnyTargetGlow(Colors.RobotColors);
+            _targetGlow = CreateSprite("Target Glow", glowSprite, glow, at, new Vector2(1.5f, 1.5f), TargetGlowOrder);
+            _targetGlowFrom = Time.time;
+            // Its tile takes on the target's colour.
+            Color tint = targetColor;
+            tint.a = style.Kind == BoardKind.Wood ? 0.28f : style.Kind == BoardKind.Ink ? 0.22f : 0.16f;
+            CreateRounded("Target Tile", 0.08f, tint, at, new Vector2(0.96f, 0.96f), TargetTintOrder);
+            Color outline = style.Kind == BoardKind.Wood ? new Color(0.25f, 0.13f, 0.05f)
+                : style.Kind == BoardKind.Ink ? BoardStyle.Ink : Color.white;
+            SpriteRenderer symbol = CreateSymbol(target, targetColor, outline, at, 0.66f);
+            if (!target.Robot.HasValue)
+                _anySpin = symbol;
+            for (int i = 0; i < _targetRings.Length; i++)
             {
-                Target target = grid.Targets[i];
-                Color color = Colors.TargetColor(target);
-                Vector3 at = CellCenter(target.Position);
-                if (i == round.TargetIndex)
-                {
-                    // The any-robot target glows in its four colours (the renderer colour only sets how strong).
-                    Color glow = target.Robot.HasValue ? color : Color.white;
-                    glow.a = 0.55f;
-                    Sprite glowSprite = target.Robot.HasValue ? ShapeSprites.SoftCircle : ShapeSprites.AnyTargetGlow(Colors.RobotColors);
-                    _targetGlow = CreateSprite("Target Glow", glowSprite, glow, at, new Vector2(1.5f, 1.5f), TargetGlowOrder);
-                    _targetGlowFrom = Time.time;
-                    // Its tile takes on the target's colour.
-                    Color tint = color;
-                    tint.a = style.Kind == BoardKind.Wood ? 0.28f : style.Kind == BoardKind.Ink ? 0.22f : 0.16f;
-                    CreateRounded("Target Tile", 0.08f, tint, at, new Vector2(0.96f, 0.96f), TargetTintOrder);
-                    Color outline = style.Kind == BoardKind.Wood ? new Color(0.25f, 0.13f, 0.05f)
-                        : style.Kind == BoardKind.Ink ? BoardStyle.Ink : Color.white;
-                    SpriteRenderer symbol = CreateSymbol(target, color, outline, at, 0.66f);
-                    if (!target.Robot.HasValue)
-                        _anySpin = symbol;
-                }
-                else
-                {
-                    // The others: smaller and faded into the tile, so the active one stands out.
-                    float fade = style.Kind == BoardKind.Ink ? 0.3f : 0.4f;
-                    Color faded = Color.Lerp(color, style.TileA, fade);
-                    Color ink = BoardStyle.Ink;
-                    Color? outline = style.Kind == BoardKind.Wood ? new Color(0.27f, 0.15f, 0.05f, 0.5f)
-                        : style.Kind == BoardKind.Ink ? new Color(ink.r, ink.g, ink.b, 0.45f) : (Color?)null;
-                    CreateSymbol(target, faded, outline, at, 0.44f, fade);
-                }
+                _targetRings[i] = CreateSprite("Target Ring", ShapeSprites.Ring(0.05f), target.Robot.HasValue ? targetColor : Colors.RobotColors[i],
+                    at, Vector2.one, TargetGlowOrder);
+                _targetRings[i].enabled = false;
             }
 
             for (int i = 0; i < _moveDots.Length; i++)
@@ -531,6 +525,19 @@ namespace Ricochet.Client.Board
                 Color glow = _targetGlow.color;
                 glow.a = 0.55f + 0.45f * boost;
                 _targetGlow.color = glow;
+                for (int i = 0; i < _targetRings.Length; i++)
+                {
+                    float t = (age - RingDelay - RingStagger * i) / RingSeconds;
+                    SpriteRenderer ring = _targetRings[i];
+                    ring.enabled = t > 0f && t < 1f && !Viewport.ReducedMotion;
+                    if (!ring.enabled)
+                        continue;
+                    float ringSize = Mathf.Lerp(4.6f, 0.9f, Mathf.SmoothStep(0f, 1f, t));
+                    ring.transform.localScale = new Vector3(ringSize, ringSize, 1f);
+                    Color faded = ring.color;
+                    faded.a = 0.9f * Mathf.Clamp01(Mathf.Min(t / 0.3f, (1f - t) / 0.25f));
+                    ring.color = faded;
+                }
             }
             UpdateParticles(time);
             for (int i = _pendingSounds.Count - 1; i >= 0; i--)
@@ -1263,15 +1270,14 @@ namespace Ricochet.Client.Board
             }
         }
 
-        // A target symbol, with an outline under it when given. The any-robot target draws its four colours instead of
-        // the fill, faded into the tile by <paramref name="fade"/> (as Color.Lerp towards the tile fades the others).
-        private SpriteRenderer CreateSymbol(Target target, Color fill, Color? outline, Vector3 at, float size, float fade = 0f)
+        // A target symbol, with an outline under it when given. The any-robot target draws its four colours instead of the fill.
+        private SpriteRenderer CreateSymbol(Target target, Color fill, Color? outline, Vector3 at, float size)
         {
             if (outline.HasValue)
                 CreateSprite("Target Outline", ShapeSprites.TargetOutline(target.Robot, OutlineGrow), outline.Value, at,
                     Vector2.one * size * (1f + OutlineGrow), TargetOutlineOrder);
             if (!target.Robot.HasValue)
-                return CreateSprite("Target", ShapeSprites.AnyTargetSymbol(Colors.RobotColors), new Color(1f, 1f, 1f, 1f - fade), at,
+                return CreateSprite("Target", ShapeSprites.AnyTargetSymbol(Colors.RobotColors), Color.white, at,
                     Vector2.one * size, TargetOrder);
             return CreateSprite("Target", ShapeSprites.TargetSymbol(target.Robot), fill, at, Vector2.one * size, TargetOrder);
         }

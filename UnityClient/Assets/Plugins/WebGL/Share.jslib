@@ -144,16 +144,13 @@ mergeInto(LibraryManager.library, {
 
     var mid = n / 2, active = card.Active * 3;
 
-    for (var t = 0; t < card.Targets.length; t += 3) {
-      var on = t === active, tx = card.Targets[t], ty = card.Targets[t + 1], robot = card.Targets[t + 2];
-      if (on) {
-        g.globalAlpha = 0.28;
-        g.fillStyle = robot < 0 ? '#ffffff' : colors[robot];
-        g.fillRect(ox + tx * cell, oy + (n - 1 - ty) * cell, cell, cell);
-        g.globalAlpha = 1;
-      }
-      symbol(cx(tx), cy(ty), robot, cell * (on ? 0.3 : 0.22), on ? 1 : 0.55);
-    }
+    // Only the puzzle's target, as on the board.
+    var tx = card.Targets[active], ty = card.Targets[active + 1], robot = card.Targets[active + 2];
+    g.globalAlpha = 0.28;
+    g.fillStyle = robot < 0 ? '#ffffff' : colors[robot];
+    g.fillRect(ox + tx * cell, oy + (n - 1 - ty) * cell, cell, cell);
+    g.globalAlpha = 1;
+    symbol(cx(tx), cy(ty), robot, cell * 0.3, 1);
 
     // Walls: North 1, East 2, South 4, West 8.
     var wall = cell * 0.16;
