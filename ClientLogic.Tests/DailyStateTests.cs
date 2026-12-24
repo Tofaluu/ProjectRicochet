@@ -33,6 +33,11 @@ namespace ClientLogic.Tests
             return moves;
         }
 
+        [Theory]
+        [InlineData(8, 8, "8 moves again")]
+        [InlineData(10, 8, "10 moves. Best is still 8")]
+        public void ASolveThatIsNotShorterSaysSo(int moves, int best, string line) => Assert.Equal(line, DailyState.MissLine(moves, best));
+
         [Fact]
         public void TheClock_StopsWhilePaused_AndTheServersCountWins()
         {

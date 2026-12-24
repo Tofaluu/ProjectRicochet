@@ -44,8 +44,23 @@ namespace Ricochet.Client.App
         private float _homeLoadedAt = -1000f;
         private bool _homeLoading;
 
-        /// <summary>A short message to show for a moment ("Copied!", "Not shorter than your best"), else null.</summary>
+        /// <summary>A short message to show for a moment ("A new daily puzzle is out!", an error), else null.</summary>
         public string Notice => Time.time < _noticeUntil ? _notice : null;
+
+        private const float NoticeTime = 2.5f, SlowSend = 0.7f;
+        private string _miss, _copied;
+        private int _missNumber;
+        private bool _copiedImage;
+        private float _missUntil, _copiedUntil, _sentAt;
+
+        /// <summary>For a moment after a solve of this puzzle that isn't shorter than the best: what to say, else null.</summary>
+        public string Miss(int number) => number == _missNumber && Time.time < _missUntil ? _miss : null;
+
+        /// <summary>For a moment after sharing copied something (the picture, or the text): what the button says, else null.</summary>
+        public string Copied(bool image) => image == _copiedImage && Time.time < _copiedUntil ? _copied : null;
+
+        /// <summary>A solution has been on its way for long enough to say so.</summary>
+        public bool SendingSlowly => Time.time > _sentAt + SlowSend;
 
         /// <summary>The device is about to play as another guest id; then: it does.</summary>
         public event Action PlayerChanging, PlayerChanged;
@@ -252,7 +267,7 @@ namespace Ricochet.Client.App
         {
             ShareRoute route = ShareImage.ShareText(State.ShareText(ShareLink));
             if (route != ShareRoute.Sheet)
-                Show("Copied! Paste it anywhere.");
+                ShowCopied("Copied!", image: false);
             return route;
         }
 
@@ -263,7 +278,7 @@ namespace Ricochet.Client.App
             card.Colors = colors;
             ShareRoute route = ShareImage.Share(JsonConvert.SerializeObject(card), State.ShareText(ShareLink));
             if (route != ShareRoute.Sheet)
-                Show(route == ShareRoute.ImageCopied ? "Image copied! Paste it anywhere." : "Copied! Paste it anywhere.");
+                ShowCopied(route == ShareRoute.ImageCopied ? "Image copied!" : "Copied!", image: true);
             return route;
         }
 
@@ -280,7 +295,7 @@ namespace Ricochet.Client.App
             if (!State.IsImprovement(moves))
             {
                 Scratchpad.View.MarkNotShorter();
-                Show($"Not shorter than your best ({State.BestMoves}). Try again!");
+                ShowMiss(State.Number, moves, State.BestMoves);
             }
             else
             {
@@ -307,6 +322,7 @@ namespace Ricochet.Client.App
         private async void Submit(Move[] solution)
         {
             State.OnSubmitting();
+            _sentAt = Time.time;
             try
             {
                 DailyResult result = await Network.SubmitDailyAsync(GuestIdentity.Id, State.Number, solution);
@@ -575,7 +591,7 @@ namespace Ricochet.Client.App
             if (!past.IsImprovement(moves))
             {
                 Scratchpad.View.MarkNotShorter();
-                Show($"Not shorter than your best later play ({past.LaterMoves}).");
+                ShowMiss(past.Number, moves, past.BestMoves);
             }
             else
             {
@@ -592,6 +608,7 @@ namespace Ricochet.Client.App
         private async void SubmitPast(PastPuzzle past, Move[] solution)
         {
             past.OnSubmitting();
+            _sentAt = Time.time;
             try
             {
                 DailyPastResult result = await Network.SubmitPastDailyAsync(GuestIdentity.Id, past.Number, solution);
@@ -616,7 +633,21 @@ namespace Ricochet.Client.App
         private void Show(string notice)
         {
             _notice = notice;
-            _noticeUntil = Time.time + 2.5f;
+            _noticeUntil = Time.time + NoticeTime;
+        }
+
+        private void ShowMiss(int number, int moves, int best)
+        {
+            _miss = DailyState.MissLine(moves, best);
+            _missNumber = number;
+            _missUntil = Time.time + NoticeTime;
+        }
+
+        private void ShowCopied(string text, bool image)
+        {
+            _copied = text;
+            _copiedImage = image;
+            _copiedUntil = Time.time + NoticeTime;
         }
 
         private void Update()

@@ -577,6 +577,7 @@
 .squares { flex-direction: row; flex-wrap: wrap; }
 .square { width: 28px; height: 28px; border-radius: 6px; margin: 0 5px 5px 0; align-items: center; justify-content: center; }
 .square-arrow { width: 16px; height: 16px; -unity-background-scale-mode: scale-to-fit; }
+.app .is-miss { color: var(--daily-text); }
 .notice { margin-top: 10px; font-size: 14px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); white-space: normal; }
 .lb-row { flex-direction: row; align-items: center; padding: 7px 8px; border-radius: 10px; }
 .app .link-quiet.lb-all { margin: 6px 0 -6px 0; }
@@ -770,6 +771,8 @@
 .lobby-alone { margin-top: 6px; padding-left: 10px; }
 .app .link-quiet { align-self: center; background-color: rgba(0, 0, 0, 0); border-width: 0; margin: 2px 0 8px 0; padding: 6px 12px;
     color: var(--muted); font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
+/* Halfway between the buttons and the bottom of the card. */
+.app #daily-share-image { margin: 13px 0 -10px 0; }
 .app .link-quiet:hover { color: var(--text); background-color: rgba(0, 0, 0, 0); }
 .match-head { align-items: flex-end; }
 .match-sub { margin-bottom: 6px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }

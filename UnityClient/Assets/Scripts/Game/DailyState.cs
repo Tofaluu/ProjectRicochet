@@ -104,6 +104,9 @@ namespace Ricochet.Client.Game
         /// <summary>Would this solution beat the player's best? (Only those are worth sending.)</summary>
         public bool IsImprovement(int moves) => moves > 0 && (BestMoves == 0 || moves < BestMoves);
 
+        /// <summary>What a solve that isn't shorter than the best says.</summary>
+        public static string MissLine(int moves, int best) => moves == best ? $"{moves} moves again" : $"{moves} moves. Best is still {best}";
+
         public void OnSubmitting() => Submitting = true;
 
         public void OnSubmitted(DailyResult result)

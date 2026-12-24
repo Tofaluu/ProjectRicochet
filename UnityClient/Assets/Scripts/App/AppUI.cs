@@ -1485,7 +1485,10 @@ namespace Ricochet.Client.App
             bool error = daily.Stage == DailyStage.Error, loading = daily.Stage == DailyStage.Loading;
             bool solved = daily.Stage == DailyStage.Playing && daily.HasSolved;
 
-            _dailyHeadline.text = loading ? "Loading today's puzzle..." : error ? "Couldn't load the puzzle"
+            // What a solve or a share says for a moment takes the place of text already there: the card never changes height for it.
+            string miss = solved ? _daily.Miss(daily.Number) : null;
+            _dailyHeadline.EnableInClassList("is-miss", miss != null);
+            _dailyHeadline.text = miss != null ? miss : daily.Submitting && _daily.SendingSlowly ? "Sending..." : loading ? "Loading today's puzzle..." : error ? "Couldn't load the puzzle"
                 : daily.IsPerfect ? "Perfect solve!" : solved ? $"Solved in {daily.BestMoves} moves" : "Today's puzzle";
             _dailyStats.style.display = loading || error ? DisplayStyle.None : DisplayStyle.Flex;
             // A new best (seen by this screen): the result moment - moves count up one per move, then the shortest
@@ -1539,7 +1542,9 @@ namespace Ricochet.Client.App
             Display(_dailyCopy.parent, solved);
             _dailyShareImage.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyRetry.style.display = error ? DisplayStyle.Flex : DisplayStyle.None;
-            string notice = _daily.Notice ?? (daily.Submitting ? "Sending..." : null);
+            _dailyCopy.text = _daily.Copied(image: false) ?? "Share";
+            _dailyShareImage.text = _daily.Copied(image: true) ?? "Share image";
+            string notice = _daily.Notice;
             _dailyNotice.text = notice ?? "";
             _dailyNotice.style.display = notice != null ? DisplayStyle.Flex : DisplayStyle.None;
 
@@ -1774,7 +1779,9 @@ namespace Ricochet.Client.App
             DailyArchive.TryParse(day?.Date ?? "", out DateTime date);
             _archiveDayTitle.text = day != null
                 ? $"{date.ToString("dddd, MMM d", CultureInfo.InvariantCulture).ToUpperInvariant()}  ·  #{day.Number}" : $"#{shown}";
-            _archiveDayHeadline.text = past == null ? (archive.LoadingPast ? "Loading..." : "Couldn't load it")
+            string miss = past != null ? _daily.Miss(past.Number) : null;
+            _archiveDayHeadline.EnableInClassList("is-miss", miss != null);
+            _archiveDayHeadline.text = miss != null ? miss : past != null && past.Submitting && _daily.SendingSlowly ? "Sending..." : past == null ? (archive.LoadingPast ? "Loading..." : "Couldn't load it")
                 : past.IsPerfect ? $"Perfect: {past.BestMoves} moves"
                 : past.BestMoves > 0 ? $"Solved in {past.BestMoves} moves"
                 : past.Opened || past.SawSolution ? "Not solved yet" : "Not played yet";
@@ -1794,7 +1801,7 @@ namespace Ricochet.Client.App
                 : past.Opened ? "You opened it on the day but didn't solve it." : "You didn't play it on the day.";
             _archiveDayDetail.text = onTheDay + (past.SawSolution ? " You've seen the solution." : "");
             _archiveSolution.text = past.SawSolution ? "Show the solution again" : "Show the solution";
-            string notice = _daily.Notice ?? (past.Submitting ? "Sending..." : null);
+            string notice = _daily.Notice;
             _archiveNotice.text = notice ?? "";
             _archiveNotice.style.display = notice != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
