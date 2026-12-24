@@ -69,7 +69,7 @@ namespace ClientLogic.Tests
                 Top = new[] { new DailyLeaderboardEntry { Moves = 8 }, new DailyLeaderboardEntry { Moves = 9, Seconds = 134, IsMe = true } },
             });
             Assert.Equal("Solved in 9", home.Headline);
-            Assert.Equal("Best 8 · 2:14 · 4-day streak", home.Subline);
+            Assert.Equal("Best 8 · 2:14", home.Subline);
             Assert.Equal("You: 6th of 15", home.Corner);
             Assert.Equal(WeekBarKind.TodaySolved, home.Week()[2].Kind);
         }
@@ -81,7 +81,7 @@ namespace ClientLogic.Tests
             home.OnLeaderboard(new DailyLeaderboard { Number = 61, Players = 1, MyRank = 1,
                 Top = new[] { new DailyLeaderboardEntry { Moves = 9, Seconds = 134, IsMe = true } } });
             Assert.Equal("Solved in 9", home.Headline);
-            Assert.Equal("2:14 · 4-day streak", home.Subline);
+            Assert.Equal("2:14", home.Subline);
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace ClientLogic.Tests
         {
             HomeDaily home = Home(todayBest: 8);
             Assert.True(home.Perfect);
-            Assert.Equal("Perfect · 4-day streak", home.Subline);
+            Assert.Equal("Perfect", home.Subline);
             Assert.Equal(WeekBarKind.TodayPerfect, home.Week()[2].Kind);
         }
 

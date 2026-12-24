@@ -366,6 +366,7 @@ namespace Ricochet.Client.App
             _profileNameField.value = _game.PlayerName;
             _profileNameField.RegisterValueChangedCallback(e => _game.PlayerName = e.newValue);
             BindNames();
+            BindIcons();
             _profileNameField.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
@@ -926,6 +927,7 @@ namespace Ricochet.Client.App
             ShowProfile();
             ShowHome();
             ShowRating(screen);
+            ShowIcons();
             ShowNames(screen);
             ShowReminder(screen);
             if (screen == Screen.Daily)
@@ -1490,6 +1492,7 @@ namespace Ricochet.Client.App
             // lands beside them, the streak pops if it grew, and the robots on the board hop.
             if (daily.Stage == DailyStage.Playing && daily.Number > 0)
             {
+                long flareAfter = 0;
                 if (_momentNumber == daily.Number && !_still)
                 {
                     if (solved && daily.BestMoves != _momentBest)
@@ -1504,12 +1507,16 @@ namespace Ricochet.Client.App
                             }).ExecuteLater(900);
                         Pop(_dailyMoves, "is-pop", (long)((_momentAt - now + CountDelay + CountStep * daily.BestMoves) * 1000), 320);
                     }
+                    flareAfter = (long)((_momentAt - now + CountDelay + CountStep * daily.BestMoves + 0.3f) * 1000);
                     if (daily.Streak > _momentStreak)
-                        Pop(_dailyStreak, "is-pop", (long)((_momentAt - now + CountDelay + CountStep * daily.BestMoves + 0.3f) * 1000), 320);
+                        Pop(_dailyStreak, "is-pop", flareAfter, 320);
                 }
                 _momentNumber = daily.Number;
                 _momentBest = solved ? daily.BestMoves : 0;
                 _momentStreak = daily.Streak;
+                HomeDaily home = _daily.Home;
+                bool frozen = home.HasData && home.Number == daily.Number && home.JustSaved;
+                _dailyFlame.Show(solved ? FlameState.Lit : frozen ? FlameState.Frozen : FlameState.Waiting, _still, Math.Max(0, flareAfter));
             }
             float counted = (now - _momentAt - CountDelay) / CountStep;
             // The best possible stays hidden until the first solve, which reveals it (the count-up, then "/9").
@@ -2118,11 +2125,10 @@ namespace Ricochet.Client.App
             _homeDailyPlay.text = data ? $"Play No. {home.Number}" : "Play today’s puzzle";
             _homeDailyShare.text = Time.time < _homeCopiedUntil ? "Copied!" : "Share";
 
-            // The streak line under the button before solving (after, the subline carries it); it pops when it grows.
+            // The streak line under the button; it pops when it grows, and the flame lights up once today is solved.
             int streak = data ? home.Streak : _daily.KnownStreak;
-            bool showStreak = streak > 0 && !(data && home.Solved);
             _homeDailyStreak.text = $"{streak}-day streak";
-            Display(_homeDailyStreak.parent, showStreak);
+            Display(_homeDailyStreak.parent, streak > 0);
             string freeze = data ? home.FreezeLine : "";
             _homeDailyFreeze.text = freeze.Length > 0 ? "·  " + freeze : "";
             ShowSavedStreak(home);
@@ -2131,6 +2137,7 @@ namespace Ricochet.Client.App
                 if (_homeStreakSeen >= 0 && streak > _homeStreakSeen && !_still)
                     Pop(_homeDailyStreak, "is-pop", 900, 320);
                 _homeStreakSeen = streak;
+                _homeFlame.Show(home.Solved ? FlameState.Lit : home.JustSaved ? FlameState.Frozen : FlameState.Waiting, _still, 900);
             }
 
             if (!data)

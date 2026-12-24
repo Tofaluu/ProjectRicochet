@@ -276,12 +276,25 @@
 .dot--yellow { background-color: #efb02e; }
 .brand-name { font-size: 26px; margin-left: 10px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .nav-item {
-    height: 46px; margin: 0 0 6px 0; padding: 0 12px; border-width: 0; border-radius: 12px;
+    height: 46px; margin: 0 0 6px 0; padding: 0 12px 0 52px; border-width: 0; border-radius: 12px;
     background-color: rgba(0, 0, 0, 0); color: var(--nav-text); font-size: 16px; -unity-text-align: middle-left;
     -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf");
 }
 .app .nav-item:hover { background-color: var(--panel); color: var(--text); }
 .app .nav-item.is-active { background-color: var(--panel-2); color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+/* The tabs' icons (AppUI.Icons): the parts lean towards what they do under the mouse; the rest plays when the tab opens. */
+.nav-icon { position: absolute; left: 11px; top: 8px; }
+.nav-lift, .nav-left, .nav-right, .nav-start, .nav-turn { transition-property: translate, rotate; transition-duration: 0.18s; transition-timing-function: ease-out; }
+.nav-item:hover .nav-lift { translate: 0 -2px; }
+.nav-item:hover .nav-left { translate: 1px 0; }
+.nav-item:hover .nav-right { translate: -1px 0; }
+.nav-item:hover .nav-start { translate: 2px 0; }
+.nav-item.is-active:hover .nav-start { translate: 0 0; }
+.nav-item:hover .nav-turn { rotate: 22deg; }
+.app--still .nav-item:hover .nav-lift, .app--still .nav-item:hover .nav-left, .app--still .nav-item:hover .nav-right, .app--still .nav-item:hover .nav-start { translate: 0 0; }
+.app--still .nav-item:hover .nav-turn { rotate: 0deg; }
+.streak-flame { margin-right: 6px; }
+.streak-row { flex-direction: row; align-items: center; }
 .spacer { flex-grow: 1; }
 .profile { padding-top: 6px; margin-top: 6px; border-top-width: 1px; border-color: var(--panel-2); }
 /* Opens the profile popover (name, guest note). */
@@ -665,6 +678,8 @@
 /* ---- Medium: the desktop layout under 1400 panel units wide (tablets held sideways, small windows; AppUI adds
    .app--medium). Narrower sidebar, side panel and margins so the board keeps its room. ---- */
 .app--medium .nav { width: 196px; padding: 20px 12px; }
+.app--medium .nav-item { padding: 0 6px 0 44px; font-size: 15px; }
+.app--medium .nav-icon { left: 7px; }
 .app--medium .main { padding: 20px 24px; }
 .app--medium .side { width: 330px; margin-left: 24px; }
 .app--medium .main--home .side { width: 440px; margin-left: 0; margin-right: 24px; }
@@ -696,7 +711,9 @@
 
 .app--compact .nav { width: auto; flex-direction: row; flex-shrink: 0; padding: 6px 6px; border-top-width: 1px; border-color: var(--panel-2); }
 .app--compact .nav .brand, .app--compact .nav .spacer, .app--compact #nav-settings, .app--compact .nav .profile { display: none; }
-.app--compact .nav-item { flex-grow: 1; flex-basis: 0; height: 48px; margin: 0 2px; padding: 0; font-size: 14px; -unity-text-align: middle-center; }
+.app--compact .nav-item { flex-grow: 1; flex-basis: 0; height: 56px; margin: 0 2px; padding: 0 0 4px 0; font-size: 12px; -unity-text-align: lower-center; }
+.app--compact .nav-icon { left: 50%; top: 4px; margin-left: -15px; }
+.app--compact .nav-item:hover .nav-lift, .app--compact .nav-item:hover .nav-left, .app--compact .nav-item:hover .nav-right, .app--compact .nav-item:hover .nav-start { translate: 0 0; }
 
 .app--compact .main { flex-direction: column; padding: 8px 12px 0 12px; }
 .app--compact .main--home .stage { display: none; }

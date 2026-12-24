@@ -233,8 +233,7 @@ namespace Ricochet.Client.Game
                 // Someone else's better result only: their own would just repeat the headline.
                 string first = Perfect ? "Perfect" : TopMoves > 0 && TopMoves < MyMoves ? $"Best {TopMoves}" : null;
                 string time = MySeconds > 0 ? DailyState.Clock(MySeconds) : null;
-                string streak = Streak > 0 ? $"{Streak}-day streak" : null;
-                return string.Join(" · ", new[] { first, time, streak }.Where(part => part != null));
+                return string.Join(" · ", new[] { first, time }.Where(part => part != null));
             }
         }
 
