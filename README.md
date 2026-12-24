@@ -1,7 +1,7 @@
 # Project Ricochet
 
-**Play it in your browser: [ricochet.thomasliu.dev](https://ricochet.thomasliu.dev)** (desktop browsers; share a
-lobby code with friends to play together)
+**Play it in your browser: [ricochet.thomasliu.dev](https://ricochet.thomasliu.dev)** (computers and phones,
+nothing to install; send friends a link to play together)
 
 ![A 5-move solve on the wooden board: the red robot is moved into place so the green robot can stop on its target, which ends in a burst](docs/solve.gif)
 
@@ -10,7 +10,8 @@ line until they hit a wall or another robot, and the goal is to get the target r
 square in as few moves as possible. The first solution starts a timer, shorter solutions extend it,
 and the shortest solution when time runs out wins the round.
 
-Prototype stage: the gameplay and multiplayer are complete; the art and UI are still placeholders.
+There's a new daily puzzle for everyone, with streaks, a leaderboard and every past day to replay, plus practice
+boards, multiplayer lobbies and a one-minute tutorial.
 
 ## Highlights
 
@@ -28,10 +29,10 @@ Prototype stage: the gameplay and multiplayer are complete; the art and UI are s
 - **One codebase, two runtimes.** The rules, solver and wire formats are a plain C# library compiled by both
   .NET and Unity. In the browser build (WebGL), which has no sockets or threads, the client talks to the
   server through a small JavaScript bridge to the SignalR JS client.
-- **Tested and deployed.** 200+ xUnit tests (rules, solver, board generation, the server's lobby/match logic
+- **Tested and deployed.** 300+ xUnit tests (rules, solver, board generation, the server's lobby/match logic
   with a fake clock, and the client's state). GitHub Actions runs them on every push and deploys the server
   as a Docker image to AWS EC2 behind Caddy (automatic HTTPS).
-- **Everything drawn in code.** Board, robots, effects and sounds are generated at runtime (no art assets yet).
+- **Everything drawn in code.** Board, robots, effects and sounds are generated at runtime, with no art assets.
 
 ## How it's built
 
