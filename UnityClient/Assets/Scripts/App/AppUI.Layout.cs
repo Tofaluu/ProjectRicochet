@@ -166,8 +166,8 @@ namespace Ricochet.Client.App
             _newBoard.text = compact ? "New" : _shortLabels ? "New board" : "New board  (N)";
             _shortest.text = _shortLabels ? "Shortest" : "Shortest  (H)";
             _boardTip.text = tap
-                ? "Tap a robot, then tap a dot to move it. You can swipe it too."
-                : "Click a robot, then a dot to move it. Arrow keys and dragging work too.";
+                ? "Tap a robot, then a dot. Or swipe it."
+                : "Click a robot, then a dot. Arrow keys work too.";
         }
 
         // Compact Home and the rotate notice hide the board: the camera stops drawing it (just the background).

@@ -226,6 +226,7 @@ namespace ClientLogic.Tests
             var replays = match.OnRoundEnded(Result(7, Me, matchWinner: Me), Moves(4), Moves(4));
             Assert.Equal("Your solution", replays.Single().Label);
             Assert.Equal("You win the match!", match.ResultTitle);
+            Assert.True(match.MatchDecided);
             Assert.Equal("4 moves, the shortest possible", match.ResultDetail);
         }
 

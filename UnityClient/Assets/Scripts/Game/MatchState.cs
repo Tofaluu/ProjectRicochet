@@ -88,6 +88,8 @@ namespace Ricochet.Client.Game
         /// <summary>Round number within the match (the next board is <c>MatchRound + 1</c> during a countdown).</summary>
         public int MatchRound { get; private set; }
         public string MatchWinner { get; private set; }
+        /// <summary>The round that just ended won someone the match: the results come next, not another board.</summary>
+        public bool MatchDecided { get; private set; }
         /// <summary>Highest score first; ties stay in join order.</summary>
         public IReadOnlyList<PlayerInfo> Standings { get; private set; } = new PlayerInfo[0];
 
@@ -335,7 +337,8 @@ namespace Ricochet.Client.Game
             }
 
             string matchWinner = result.MatchWinnerName;
-            if (matchWinner != null)
+            MatchDecided = matchWinner != null;
+            if (MatchDecided)
                 ResultTitle = matchWinner == MyName ? "You win the match!" : $"{matchWinner} wins the match!";
             return replays;
         }

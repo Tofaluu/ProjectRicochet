@@ -298,7 +298,7 @@
 .board-area { flex-grow: 1; margin: 10px 0; min-height: 300px; }
 .board-controls { flex-direction: row; margin: 0 -5px; }
 /* First visit only: how to move, floating over the bottom of the board until the first move. */
-.board-tip { position: absolute; display: none; padding: 8px 16px; border-radius: 10px; background-color: rgba(18, 20, 31, 0.88); color: #ecebf5; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); -unity-text-align: middle-center; }
+.board-tip { position: absolute; display: none; padding: 4px 16px; border-radius: 10px; background-color: rgba(18, 20, 31, 0.88); color: #ecebf5; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); -unity-text-align: middle-center; }
 .board-tip.is-visible { display: flex; }
 /* The tutorial's card: lesson pegs + Skip, the lesson, one big line, then Show me / Next (the done screen: crew, line, two buttons). */
 .tutorial-card { display: none; width: 340px; flex-shrink: 0; margin-left: 24px; padding: 14px 18px 18px; border-radius: 18px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); }

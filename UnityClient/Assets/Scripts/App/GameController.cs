@@ -50,10 +50,10 @@ namespace Ricochet.Client.App
         /// </summary>
         public string PlayerName
         {
-            get => PlayerPrefs.GetString(NamePrefKey, "");
+            get => PlayerNames.Clean(PlayerPrefs.GetString(NamePrefKey, ""));
             set
             {
-                string name = (value ?? "").Trim();
+                string name = PlayerNames.Clean(value);
                 if (name == PlayerName)
                     return;
                 PlayerPrefs.SetString(NamePrefKey, name);
@@ -74,7 +74,7 @@ namespace Ricochet.Client.App
         /// </summary>
         public void AdoptName(string sent, string stored)
         {
-            if (string.IsNullOrEmpty(stored) || PlayerName != (sent ?? "").Trim())
+            if (string.IsNullOrEmpty(stored) || PlayerName != PlayerNames.Clean(sent))
                 return;
             PlayerPrefs.SetInt(NameChangedPrefKey, 0);
             if (!(stored == DefaultServerName && PlayerName.Length == 0))

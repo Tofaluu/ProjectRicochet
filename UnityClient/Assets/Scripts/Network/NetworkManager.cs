@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Ricochet.Client.Game;
 using SharedLogic;
 using UnityEngine;
 
@@ -25,6 +26,7 @@ namespace Ricochet.Client.Network
         private readonly string _playerId = Guid.NewGuid().ToString("N");
         private IHubConnection _connection;
         private string _connectedUrl;
+        private readonly SharedAttempt _connecting = new SharedAttempt();
         private bool _listening;
         private string _lobbyCode;
 
@@ -95,8 +97,8 @@ namespace Ricochet.Client.Network
         {
             try
             {
-                if (_connection == null || _connection.IsDisconnected || _connectedUrl != _serverUrl)
-                    await ConnectAsync();
+                if (NeedsConnection)
+                    await ConnectSharedAsync();
 
                 SetStatus("Joining " + lobbyCode + "...");
                 // Lobby messages start arriving before the join call returns.
@@ -324,12 +326,19 @@ namespace Ricochet.Client.Network
         // Reuses a live connection (never resets a lobby's); connects otherwise.
         private async Task EnsureConnectedAsync()
         {
-            if (_connection == null || _connection.IsDisconnected || _connectedUrl != _serverUrl)
+            if (NeedsConnection)
             {
-                await ConnectAsync();
-                SetStatus(""); // connected: clear "Connecting to..." (a lobby join sets its own status)
+                bool joined = _connecting.IsRunning(_serverUrl);
+                await ConnectSharedAsync();
+                if (!joined)
+                    SetStatus(""); // connected: clear "Connecting to..." (a lobby join sets its own status)
             }
         }
+
+        private bool NeedsConnection => _connection == null || _connection.IsDisconnected || _connectedUrl != _serverUrl
+            || _connecting.IsRunning(_serverUrl);
+
+        private Task ConnectSharedAsync() => _connecting.Run(_serverUrl, ConnectAsync);
 
         private async Task ConnectAsync()
         {

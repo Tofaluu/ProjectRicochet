@@ -16,7 +16,6 @@ namespace BackendServer.Services
     public class DailyService
     {
         private static readonly Regex GuestIdPattern = new("^[A-Za-z0-9_-]{16,64}$");
-        private const int MaxNameLength = 20;
         // Streaks are counted over at most this many days back (a year and a bit).
         private const int StreakWindow = 400;
 
@@ -92,7 +91,7 @@ namespace BackendServer.Services
 
             DailyPuzzleRecord puzzle = await EnsurePuzzleAsync(number);
             DailyEntryRecord entry = await _store.OpenAsync(number, guestId, CleanName(name), rename, now);
-            string storedName = await _store.GetNameAsync(guestId) ?? CleanName(name);
+            string storedName = CleanName(await _store.GetNameAsync(guestId) ?? name);
             await StartClockAsync(entry, now, connectionId);
             return new DailyPuzzleInfo
             {
@@ -217,7 +216,7 @@ namespace BackendServer.Services
             return new DailyLeaderboard
             {
                 Number = number,
-                Top = top.Select(r => new DailyLeaderboardEntry { Name = r.Name, Moves = r.Moves, Seconds = r.Seconds, IsMe = r.GuestId == guestId })
+                Top = top.Select(r => new DailyLeaderboardEntry { Name = CleanName(r.Name), Moves = r.Moves, Seconds = r.Seconds, IsMe = r.GuestId == guestId })
                     .ToArray(),
                 MyRank = mine != null && mine.BestMoves > 0 ? await _store.GetRankAsync(number, mine.BestMoves, mine.BestSeconds) : 0,
                 Players = players,
@@ -344,7 +343,7 @@ namespace BackendServer.Services
             return new StreakLeaderboard
             {
                 Top = streaks.Take(_options.LeaderboardSize)
-                    .Select(s => new StreakEntry { Name = s.Name, Days = s.Days, Current = s.Current, Rank = RankOf(s.Days), IsMe = s.GuestId == guestId })
+                    .Select(s => new StreakEntry { Name = CleanName(s.Name), Days = s.Days, Current = s.Current, Rank = RankOf(s.Days), IsMe = s.GuestId == guestId })
                     .ToArray(),
                 MyBest = mine.Days,
                 MyCurrent = mine.Current,
@@ -527,12 +526,10 @@ namespace BackendServer.Services
         /// <summary>The name given to players who never chose one.</summary>
         public const string DefaultName = "Player";
 
-        /// <summary>Trimmed and cut to the length limit; empty = <see cref="DefaultName"/>.</summary>
+        /// <summary><see cref="PlayerNames.Clean"/>; empty = <see cref="DefaultName"/>.</summary>
         public static string CleanName(string? name)
         {
-            name = (name ?? "").Trim();
-            if (name.Length > MaxNameLength)
-                name = name.Substring(0, MaxNameLength);
+            name = PlayerNames.Clean(name);
             return name.Length == 0 ? DefaultName : name;
         }
     }

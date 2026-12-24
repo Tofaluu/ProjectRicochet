@@ -89,6 +89,7 @@ namespace Ricochet.Client.App
         private WeekBarKind _homeTodaySeen = WeekBarKind.None;
         private int _homeStreakSeen = -1;
         private float _homeCopiedUntil;
+        private bool _linkFailureShown;
         // The browser asks for less motion: UI animations are skipped (USS app--still).
         private bool _still;
         private VisualElement _lobbyPlayers, _lobbySettings, _lobbySettingsView, _lobbyHistory, _historyList, _matchPlayers;
@@ -1337,7 +1338,7 @@ namespace Ricochet.Client.App
         {
             ReplaySegment replay = Session.CurrentReplay;
             if (replay == null)
-                return "The next board is on its way.";
+                return _game.Match.MatchDecided ? "The results are next." : "The next board is on its way.";
             int step = Session.ReplayStep;
             return step == 0 ? $"Replaying {replay.Label}..." : $"Replaying {replay.Label}  ·  move {step} of {replay.Moves.Count}";
         }
@@ -1392,7 +1393,7 @@ namespace Ricochet.Client.App
         {
             MatchState match = _game.Match;
             VisualElement row = PlayerRowStart(p.Name, names, null, false);
-            if (p.Name == match.Host)
+            if (p.Name == match.Host && !duringMatch)
                 row.Add(Tag("host", "tag--host"));
             if (!p.Connected)
                 row.Add(Tag("reconnecting...", "tag--away"));
@@ -2052,6 +2053,12 @@ namespace Ricochet.Client.App
 
         private void ShowHome()
         {
+            // A lobby link that didn't work: the join screen says why and takes the code by hand.
+            if (_game.LaunchedIntoLobby && !_linkFailureShown && _game.Status.StartsWith("Join failed"))
+            {
+                _linkFailureShown = true;
+                _chosen = Screen.Play;
+            }
             _playStatus.text = _game.Status.StartsWith("Join failed") || _game.Status.StartsWith("Enter") ? _game.Status : "";
             HomeDaily home = _daily.Home;
             home.OnToday(_daily.State);
@@ -2222,7 +2229,9 @@ namespace Ricochet.Client.App
 
         private const string TipSeenKey = "Ricochet.SeenMoveTip";
 
-        // How to move, over the bottom of the board, until the player's first move ever (then never again here).
+        private const float TipFrameOverlap = 0.024f;
+
+        // How to move, on the board's bottom frame (clear of the squares), until the player's first move ever (then never again here).
         private void ShowTip()
         {
             bool seen = PlayerPrefs.GetInt(TipSeenKey, 0) == 1;
@@ -2238,7 +2247,7 @@ namespace Ricochet.Client.App
             Rect board = BoardOnPanel();
             _boardTip.style.left = board.x + board.width * 0.08f;
             _boardTip.style.width = board.width * 0.84f;
-            _boardTip.style.top = board.yMax - 64f;
+            _boardTip.style.top = board.yMax - board.width * TipFrameOverlap;
         }
 
         // ---- The full-board tutorial (TutorialState) ----

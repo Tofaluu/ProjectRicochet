@@ -389,7 +389,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:Label name="board-tip" text="Click a robot, then a dot to move it. Arrow keys and dragging work too." class="board-tip" picking-mode="Ignore" />
+        <ui:Label name="board-tip" text="Click a robot, then a dot. Arrow keys work too." class="board-tip" picking-mode="Ignore" />
         <ui:VisualElement name="board-overlay" class="board-overlay" picking-mode="Ignore">
             <ui:Label name="overlay-caption" text="" class="overlay-caption" picking-mode="Ignore" />
             <ui:Label name="overlay-number" text="" class="overlay-number" picking-mode="Ignore" />

@@ -145,7 +145,7 @@ public class ReconnectTests
     }
 
     [Fact]
-    public async Task DisconnectedPlayers_AreNotWaitedOnInVotes()
+    public async Task DisconnectedPlayers_HoldUpVotesOnlyForAMoment()
     {
         var h = new LobbyHarness();
         TestClient alice = await h.JoinAsync("Alice");
@@ -157,7 +157,34 @@ public class ReconnectTests
         await alice.SetDoneAsync();
         Assert.Equal(0, alice.Count(HubMethods.RoundEnded)); // still waiting for Carol
         await h.DropAsync(carol);
-        await LobbyHarness.Until(() => alice.Count(HubMethods.RoundEnded) == 1, "the round to end");
+        await h.AdvanceAsync(h.Options.VoteGraceSeconds - 2);
+        Assert.Equal(0, alice.Count(HubMethods.RoundEnded));
+        await h.AdvanceUntil(() => alice.Count(HubMethods.RoundEnded) == 1, "the round to end", maxSeconds: 5);
+    }
+
+    [Fact]
+    public async Task RefreshingThePage_DoesNotHandTheLeaderTheRound()
+    {
+        var h = new LobbyHarness();
+        TestClient alice = await h.JoinAsync("Alice");
+        TestClient bob = await h.JoinAsync("Bob");
+        await h.StartMatchAsync(alice);
+        await alice.SubmitLongerAsync();
+
+        await h.DropAsync(bob);
+        await h.AdvanceAsync(10);
+        TestClient back = await h.RejoinAsync(bob, playerId: "a-new-page");
+        await h.AdvanceAsync(h.Options.VoteGraceSeconds);
+        Assert.Equal("Bob", back.Name);
+        Assert.Equal(0, alice.Count(HubMethods.RoundEnded));
+    }
+
+    [Fact]
+    public async Task NamesLoseTheirAngleBrackets()
+    {
+        var h = new LobbyHarness();
+        TestClient alice = await h.JoinAsync("<size=99>Alice");
+        Assert.Equal("size=99Alice", alice.Name);
     }
 
     [Fact]

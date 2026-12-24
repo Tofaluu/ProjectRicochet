@@ -55,6 +55,9 @@ namespace BackendServer.Services
         /// </summary>
         public double ReconnectGraceSeconds { get; set; } = 60;
 
+        /// <summary>How long votes still wait on a disconnected player: long enough to refresh the page.</summary>
+        public double VoteGraceSeconds { get; set; } = 15;
+
         /// <summary>New lobbies' <see cref="MatchSettings.MinMoves"/>: boards whose shortest solution is shorter are thrown away.</summary>
         public int MinBoardMoves { get; set; } = MatchSettings.DefaultMinMoves;
 
@@ -187,7 +190,6 @@ namespace BackendServer.Services
     public class LobbyManager
     {
         private static readonly Regex LobbyCodePattern = new("^[A-Z0-9]{1,8}$");
-        private const int MaxNameLength = 20;
         private const int MaxPlayerIdLength = 64;
 
         private sealed record Seat(Lobby Lobby, Player Player);
@@ -227,9 +229,8 @@ namespace BackendServer.Services
             if (!LobbyCodePattern.IsMatch(code))
                 throw new HubException("Lobby code must be 1-8 letters or digits.");
 
-            string name = (playerName ?? "").Trim();
+            string name = PlayerNames.Clean(playerName);
             if (name.Length == 0) name = "Player";
-            if (name.Length > MaxNameLength) name = name.Substring(0, MaxNameLength);
 
             string id = string.IsNullOrWhiteSpace(playerId) ? connectionId : playerId.Trim();
             if (id.Length > MaxPlayerIdLength) id = id.Substring(0, MaxPlayerIdLength);
@@ -399,8 +400,8 @@ namespace BackendServer.Services
         }
 
         /// <summary>
-        /// The connection dropped: the seat stays (shown as disconnected, not waited on in votes) for
-        /// <see cref="GameOptions.ReconnectGraceSeconds"/>, then it's freed as if they'd left.
+        /// The connection dropped: the seat stays (shown as disconnected; votes wait on it for
+        /// <see cref="GameOptions.VoteGraceSeconds"/>) for <see cref="GameOptions.ReconnectGraceSeconds"/>, then it's freed as if they'd left.
         /// </summary>
         public async Task DisconnectAsync(string connectionId)
         {
@@ -420,12 +421,29 @@ namespace BackendServer.Services
                 _log.LogInformation("Lobby {Code}: {Name} disconnected", lobby.Code, seat.Player.Name);
                 state = SnapshotLocked(lobby);
                 round = lobby.RoundNumber;
-                // The one player everyone was waiting on may have just dropped.
                 endRound = CheckAllOthersDoneLocked(lobby);
             }
 
             await AfterSeatChangeAsync(seat.Lobby, state, endRound, round);
+            RunInBackground(() => StopWaitingAsync(seat.Lobby, seat.Player, stamp));
             RunInBackground(() => ExpireSeatAsync(seat.Lobby, seat.Player, stamp));
+        }
+
+        // The one player everyone was waiting on may be the one who dropped.
+        private async Task StopWaitingAsync(Lobby lobby, Player player, DateTime disconnectedAt)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(_options.VoteGraceSeconds), _time);
+            bool endRound;
+            int round;
+            lock (_gate)
+            {
+                if (lobby.Closed || player.DisconnectedAtUtc != disconnectedAt)
+                    return;
+                round = lobby.RoundNumber;
+                endRound = CheckAllOthersDoneLocked(lobby);
+            }
+            if (endRound)
+                await EndRoundAsync(lobby, round);
         }
 
         private async Task ExpireSeatAsync(Lobby lobby, Player player, DateTime disconnectedAt)
@@ -617,21 +635,24 @@ namespace BackendServer.Services
 
         /// <summary>
         /// True when at least one player is connected and every connected voter has voted: during a round everyone
-        /// but the current leader, after it (skipping the replays) everyone, the winner too. Disconnected players
-        /// aren't waited on.
+        /// but the current leader, after it (skipping the replays) everyone, the winner too. Players
+        /// disconnected for longer than <see cref="GameOptions.VoteGraceSeconds"/> aren't waited on.
         /// </summary>
-        private static bool AllOthersDoneLocked(Lobby lobby)
+        private bool AllOthersDoneLocked(Lobby lobby)
         {
             string? excluded = lobby.Phase == RoundPhase.Intermission ? null : lobby.BestPlayerId;
             return lobby.Players.Values.Any(p => p.Connected)
-                && lobby.Players.Values.Where(p => p.Connected && p.Id != excluded).All(p => p.Done);
+                && lobby.Players.Values.Where(p => p.Id != excluded && IsWaitedOn(p)).All(p => p.Done);
         }
+
+        private bool IsWaitedOn(Player player) => player.DisconnectedAtUtc is not DateTime dropped
+            || (UtcNow - dropped).TotalSeconds < _options.VoteGraceSeconds;
 
         /// <summary>
         /// Acts on a completed vote: after a round it skips the replay (here); during one it returns
         /// true so the caller ends the round once it has released the lock.
         /// </summary>
-        private static bool CheckAllOthersDoneLocked(Lobby lobby)
+        private bool CheckAllOthersDoneLocked(Lobby lobby)
         {
             if (!lobby.InRound || !AllOthersDoneLocked(lobby))
                 return false;
