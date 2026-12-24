@@ -138,7 +138,7 @@ public class RatingTests
     });
 
     [Fact]
-    public Task TheLeaderboard_NeedsTenBoards() => OnBothAsync(async store =>
+    public Task TheLeaderboard_NeedsAFinishedBoard() => OnBothAsync(async store =>
     {
         var (rating, _, _, _) = await CreateAsync(store, boards: 16);
         async Task PlayAsync(string who, string name, int boards, bool solve)
@@ -149,8 +149,8 @@ public class RatingTests
                 await rating.FinishAsync(who, board.Id, solve ? Shortest(board) : Array.Empty<byte>());
             }
         }
-        await PlayAsync(Alice, "Ann", 10, false);
-        await PlayAsync(Bob, "Bob", 9, true);
+        await PlayAsync(Alice, "Ann", 1, false);
+        await rating.GetBoardAsync(Bob, "Bob"); // opened, not finished
         RatingLeaderboard before = await rating.GetLeaderboardAsync(Bob);
         Assert.Equal((1, 0, 1), (before.Players, before.MyRank, before.Needed));
         await PlayAsync(Bob, "Bob", 1, true);

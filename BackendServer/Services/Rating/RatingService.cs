@@ -21,7 +21,7 @@ namespace BackendServer.Services
         private const double Easiest = 250, Hardest = 1900;
         private const int LeaderboardSize = 10;
         /// <summary>Boards to finish before the leaderboard shows a player.</summary>
-        public const int LeaderboardBoards = 10;
+        public const int LeaderboardBoards = 1;
 
         private readonly IRatingStore _store;
         private readonly RatedBoardPool _pool;
