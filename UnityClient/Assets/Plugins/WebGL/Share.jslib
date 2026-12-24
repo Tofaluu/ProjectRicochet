@@ -85,13 +85,25 @@ mergeInto(LibraryManager.library, {
       g.fillStyle = fill; g.fill();
     }
 
-    // Header: the logo's four dots + Ricochet, the puzzle on the right.
+    // A robot: the wooden pawn, u = a cell's size, look = -1 left to 1 right.
+    function pawn(px, py, u, fill, look) {
+      circle(px, py + 0.045 * u, 0.45 * u, mix(fill, '#000000', 0.35));
+      circle(px, py, 0.45 * u, fill);
+      circle(px, py - 0.03 * u, 0.35 * u, mix(fill, '#000000', 0.2));
+      circle(px, py - 0.03 * u, 0.3 * u, mix(fill, '#ffffff', 0.18));
+      [-0.115, 0.115].forEach(function (dx) {
+        ellipse(px + dx * u, py - 0.05 * u, 0.1 * u, 0.1175 * u, '#ffffff');
+        ellipse(px + (dx + 0.04 * look) * u, py - 0.05 * u, 0.05 * u, 0.06 * u, '#291708');
+      });
+    }
+
+    // Header: the logo (the four robots) + Ricochet, the puzzle on the right.
     var colors = card.Colors;
-    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (p, i) { circle(78 + p[0] * 22, 128 + p[1] * 22, 10, colors[i]); });
+    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (p, i) { pawn(80 + p[0] * 34, 122 + p[1] * 34, 35, colors[i], p[0] ? -1 : 1); });
     font(44);
     g.fillStyle = CREAM;
     g.textBaseline = 'middle';
-    g.fillText('Ricochet', 126, 140);
+    g.fillText('Ricochet', 146, 140);
     font(30);
     g.fillStyle = GOLD;
     g.textAlign = 'right';
@@ -170,18 +182,8 @@ mergeInto(LibraryManager.library, {
     roundRect(ox + (mid - 1) * cell + cell * 0.18, oy + (mid - 1) * cell + cell * 0.18, 1.64 * cell, 1.64 * cell, cell * 0.1, '#7d5230');
     symbol(ox + mid * cell, oy + mid * cell, card.Targets[active + 2], cell * 0.5, 1);
 
-    // Robots: the wooden pawn, looking straight ahead.
-    for (var r = 0; r < 4; r++) {
-      var px = cx(card.Robots[r * 2]), py = cy(card.Robots[r * 2 + 1]), fill = colors[r], u = cell;
-      circle(px, py + 0.045 * u, 0.45 * u, mix(fill, '#000000', 0.35));
-      circle(px, py, 0.45 * u, fill);
-      circle(px, py - 0.03 * u, 0.35 * u, mix(fill, '#000000', 0.2));
-      circle(px, py - 0.03 * u, 0.3 * u, mix(fill, '#ffffff', 0.18));
-      [-0.115, 0.115].forEach(function (dx) {
-        ellipse(px + dx * u, py - 0.05 * u, 0.1 * u, 0.1175 * u, '#ffffff');
-        ellipse(px + dx * u, py - 0.05 * u, 0.05 * u, 0.06 * u, '#291708');
-      });
-    }
+    for (var r = 0; r < 4; r++)
+      pawn(cx(card.Robots[r * 2]), cy(card.Robots[r * 2 + 1]), cell, colors[r], 0);
 
     // The result: score + badge on the left, time and streak on the right.
     var rowY = by + B + 104;
