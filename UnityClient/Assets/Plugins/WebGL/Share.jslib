@@ -177,10 +177,9 @@ mergeInto(LibraryManager.library, {
       }
     }
 
-    // Centre block (over its own walls), showing the round's target.
+    // Centre block (over its own walls).
     roundRect(ox + (mid - 1) * cell, oy + (mid - 1) * cell, 2 * cell, 2 * cell, cell * 0.12, '#6a4426');
     roundRect(ox + (mid - 1) * cell + cell * 0.18, oy + (mid - 1) * cell + cell * 0.18, 1.64 * cell, 1.64 * cell, cell * 0.1, '#7d5230');
-    symbol(ox + mid * cell, oy + mid * cell, card.Targets[active + 2], cell * 0.5, 1);
 
     for (var r = 0; r < 4; r++)
       pawn(cx(card.Robots[r * 2]), cy(card.Robots[r * 2 + 1]), cell, colors[r], 0);

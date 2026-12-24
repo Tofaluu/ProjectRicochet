@@ -87,6 +87,16 @@ namespace Ricochet.Client.Board
         private Sprite _cometRing, _dashedRing;
         private SpriteRenderer _targetGlow;
         private float _targetGlowFrom;
+        private const float TargetSize = 0.66f;
+        private SpriteRenderer _targetTile, _targetSymbol, _targetOutline;
+        private Color _targetTint;
+        // Reached: the symbol pops, the tile fills with the colour and the glow goes. When that began, and when it began to
+        // go back (infinity = it hasn't).
+        private float _reachedAt = float.PositiveInfinity, _leftAt = float.PositiveInfinity;
+        private const float ReachSeconds = 0.3f;
+        // The number on the centre block (null = the board has none).
+        private TextMesh _counter, _counterShadow;
+        private float _countedAt = -10f;
         // A new board: rings close in on the target, one after another.
         private readonly SpriteRenderer[] _targetRings = new SpriteRenderer[3];
         private const float RingSeconds = 1f, RingStagger = 0.55f, RingDelay = 0.15f;
@@ -147,6 +157,8 @@ namespace Ricochet.Client.Board
             _pendingSounds.Clear();
             _hasSelection = false;
             _anySpin = null;
+            _counter = _counterShadow = null;
+            _reachedAt = _leftAt = float.PositiveInfinity;
             _round = round;
 
             if (Camera.main != null)
@@ -154,7 +166,6 @@ namespace Ricochet.Client.Board
 
             GridState grid = round.Grid;
             _target = round.Target;
-            Color activeColor = Colors.TargetColor(round.Target);
             int width = grid.Width, height = grid.Height;
             var centre = new Vector3(width / 2f, height / 2f);
             BoardStyle style = Style;
@@ -210,7 +221,7 @@ namespace Ricochet.Client.Board
             CreateWall(new Vector3(width, height / 2f), new Vector2(WallThickness, height + WallThickness));
 
             if (blockMax.X >= 0)
-                CreateCentreBlock(blockMin, blockMax, round.Target, activeColor);
+                CreateCentreBlock(blockMin, blockMax);
 
             // Only the round's target: every round deals a new board, so the others never come into play.
             Target target = round.Target;
@@ -225,12 +236,17 @@ namespace Ricochet.Client.Board
             // Its tile takes on the target's colour.
             Color tint = targetColor;
             tint.a = style.Kind == BoardKind.Wood ? 0.28f : style.Kind == BoardKind.Ink ? 0.22f : 0.16f;
-            CreateRounded("Target Tile", 0.08f, tint, at, new Vector2(0.96f, 0.96f), TargetTintOrder);
+            _targetTile = CreateRounded("Target Tile", 0.08f, tint, at, new Vector2(0.96f, 0.96f), TargetTintOrder);
             Color outline = style.Kind == BoardKind.Wood ? new Color(0.25f, 0.13f, 0.05f)
                 : style.Kind == BoardKind.Ink ? BoardStyle.Ink : Color.white;
-            SpriteRenderer symbol = CreateSymbol(target, targetColor, outline, at, 0.66f);
+            _targetTint = tint;
+            _targetOutline = CreateSprite("Target Outline", ShapeSprites.TargetOutline(target.Robot, OutlineGrow), outline, at,
+                Vector2.one * TargetSize * (1f + OutlineGrow), TargetOutlineOrder);
+            // The any-robot target draws its four colours instead of the fill.
+            _targetSymbol = CreateSprite("Target", target.Robot.HasValue ? ShapeSprites.TargetSymbol(target.Robot) : ShapeSprites.AnyTargetSymbol(Colors.RobotColors),
+                target.Robot.HasValue ? targetColor : Color.white, at, Vector2.one * TargetSize, TargetOrder);
             if (!target.Robot.HasValue)
-                _anySpin = symbol;
+                _anySpin = _targetSymbol;
             for (int i = 0; i < _targetRings.Length; i++)
             {
                 _targetRings[i] = CreateSprite("Target Ring", ShapeSprites.Ring(0.05f), target.Robot.HasValue ? targetColor : Colors.RobotColors[i],
@@ -324,6 +340,7 @@ namespace Ricochet.Client.Board
                 if (rewind != null)
                     StartRewind(robot, rewind);
             }
+            LeaveTarget(instant);
         }
 
         private const float HopSeconds = 0.32f, HopHeight = 0.28f;
@@ -445,14 +462,66 @@ namespace Ricochet.Client.Board
                 _frame.color = Colors.FrameColor(mode, _target);
         }
 
+        /// <summary>The number on the centre block: moves made, or a replay's so far (0 = blank).</summary>
+        public void ShowMoves(int moves)
+        {
+            if (_counter == null)
+                return;
+            string text = moves > 0 ? moves.ToString() : "";
+            if (_counter.text == text)
+                return;
+            _counter.text = _counterShadow.text = text;
+            _countedAt = Time.time;
+        }
+
+        // How far the target has turned into its reached look, 0 to 1.
+        private float Reached(float time)
+        {
+            float reached = Mathf.Clamp01((time - _reachedAt) / ReachSeconds);
+            return time < _leftAt ? reached : Mathf.Min(reached, 1f - Mathf.Clamp01((time - _leftAt) * RewindSpeed / ReachSeconds));
+        }
+
+        private void ShowReached(float reached)
+        {
+            Color full = Colors.TargetColor(_target);
+            Color tile = _targetTint;
+            tile.a = Mathf.Lerp(_targetTint.a, 1f, reached);
+            _targetTile.color = tile;
+            if (_target.Robot.HasValue)
+                _targetSymbol.color = Color.Lerp(full, Color.Lerp(full, Color.white, 0.85f), reached);
+            float size = TargetSize * (Viewport.ReducedMotion ? 1f : 1f + 0.35f * Mathf.Sin(reached * Mathf.PI));
+            _targetSymbol.transform.localScale = new Vector3(size, size, 1f);
+            size *= 1f + OutlineGrow;
+            _targetOutline.transform.localScale = new Vector3(size, size, 1f);
+        }
+
+        // The robot that reached the target is leaving it: its look goes back, with a rewound burst just as that ends.
+        private void LeaveTarget(bool instant)
+        {
+            if (float.IsInfinity(_reachedAt))
+                return;
+            float from = Time.time;
+            foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
+            {
+                if (_target.AcceptsRobot(pair.Key) && WorldToCell(pair.Value.Destination) == _target.Position)
+                    return;
+                if (pair.Value.Rewinding != null && pair.Value.Rewinding.Celebrated)
+                    from = Mathf.Max(from, pair.Value.RewindEnd - ReachSeconds / RewindSpeed);
+            }
+            if (instant)
+                _reachedAt = float.PositiveInfinity;
+            else if (float.IsInfinity(_leftAt))
+                _leftAt = from;
+        }
+
         /// <summary>Redraws the board in the current <see cref="BoardStyle"/> (the player picked another), keeping where things are.</summary>
         public void Restyle()
         {
             if (_round == null)
                 return;
-            float glowFrom = _targetGlowFrom; // a new board's intro glow doesn't start over
+            float glowFrom = _targetGlowFrom, reachedAt = _reachedAt, leftAt = _leftAt; // a new board's intro glow doesn't start over
             Build(_round, _shownRobots);
-            _targetGlowFrom = glowFrom;
+            (_targetGlowFrom, _reachedAt, _leftAt) = (glowFrom, reachedAt, leftAt);
         }
 
         /// <summary>Re-colours the frame and the board's shadow (the palette changed).</summary>
@@ -523,13 +592,15 @@ namespace Ricochet.Client.Board
                 float size = 1.5f * pulse + 2.6f * boost;
                 _targetGlow.transform.localScale = new Vector3(size, size, 1f);
                 Color glow = _targetGlow.color;
-                glow.a = 0.55f + 0.45f * boost;
+                float reached = Reached(time);
+                glow.a = (0.55f + 0.45f * boost) * (1f - reached);
+                ShowReached(reached);
                 _targetGlow.color = glow;
                 for (int i = 0; i < _targetRings.Length; i++)
                 {
                     float t = (age - RingDelay - RingStagger * i) / RingSeconds;
                     SpriteRenderer ring = _targetRings[i];
-                    ring.enabled = t > 0f && t < 1f && !Viewport.ReducedMotion;
+                    ring.enabled = t > 0f && t < 1f && reached <= 0f && !Viewport.ReducedMotion;
                     if (!ring.enabled)
                         continue;
                     float ringSize = Mathf.Lerp(4.6f, 0.9f, Mathf.SmoothStep(0f, 1f, t));
@@ -538,6 +609,12 @@ namespace Ricochet.Client.Board
                     faded.a = 0.9f * Mathf.Clamp01(Mathf.Min(t / 0.3f, (1f - t) / 0.25f));
                     ring.color = faded;
                 }
+            }
+            if (_counter != null)
+            {
+                float pop = Mathf.Clamp01((time - _countedAt) / 0.18f);
+                float counterSize = Viewport.ReducedMotion ? 1f : 1f + 0.16f * Mathf.Sin(pop * Mathf.PI);
+                _counter.transform.localScale = _counterShadow.transform.localScale = new Vector3(counterSize, counterSize, 1f);
             }
             UpdateParticles(time);
             for (int i = _pendingSounds.Count - 1; i >= 0; i--)
@@ -883,6 +960,8 @@ namespace Ricochet.Client.Board
                 return;
             }
             _celebrated = true;
+            _reachedAt = Time.time;
+            _leftAt = float.PositiveInfinity;
             bool ownSolve = _mode == BoardMode.Practice || _mode == BoardMode.Round;
             Cheer(robot, at, ownSolve);
             if (PlayerSettings.BigBurst)
@@ -1243,7 +1322,7 @@ namespace Ricochet.Client.Board
 
         // The walled-off centre: a raised block showing the active target's symbol (wood: walnut with the symbol in its
         // colour; ink and paper: a block in its colour with a white symbol).
-        private void CreateCentreBlock(GridPos min, GridPos max, Target target, Color color)
+        private void CreateCentreBlock(GridPos min, GridPos max)
         {
             var size = new Vector2(max.X - min.X + 1, max.Y - min.Y + 1);
             var centre = new Vector3(min.X + size.x / 2f, min.Y + size.y / 2f);
@@ -1253,33 +1332,43 @@ namespace Ricochet.Client.Board
                 case BoardKind.Wood:
                     CreateRounded("Block Shadow", 0.25f, Colors.Shadow, centre + new Vector3(0.06f, -0.12f), size - new Vector2(0.1f, 0.1f), BlockShadowOrder);
                     CreateRounded("Block", 0.25f, Style.Wall, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
-                    CreateRounded("Block Top", 0.2f, WalnutTop, centre + new Vector3(0f, 0.04f), size - new Vector2(0.3f, 0.3f), BlockTopOrder);
-                    CreateSymbol(target, color, null, centre + new Vector3(0f, 0.04f), 0.9f);
+                    centre += new Vector3(0f, 0.04f);
+                    CreateRounded("Block Top", 0.2f, WalnutTop, centre, size - new Vector2(0.3f, 0.3f), BlockTopOrder);
                     break;
                 case BoardKind.Ink:
                     CreateRounded("Block Shadow", 0.25f, ink, centre + new Vector3(0f, -0.12f), size - new Vector2(0.14f, 0.14f), BlockShadowOrder);
                     CreateRounded("Block", 0.25f, ink, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
-                    CreateRounded("Block Top", 0.18f, color, centre, size - new Vector2(0.38f, 0.38f), BlockTopOrder);
-                    CreateSymbol(target, Color.white, ink, centre, 0.9f);
+                    CreateRounded("Block Top", 0.18f, Color.Lerp(ink, Color.white, 0.14f), centre, size - new Vector2(0.38f, 0.38f), BlockTopOrder);
                     break;
                 default:
                     CreateRounded("Block", 0.2f, Style.Wall, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
-                    CreateRounded("Block Top", 0.14f, color, centre, size - new Vector2(0.3f, 0.3f), BlockTopOrder);
-                    CreateSymbol(target, Color.white, null, centre, 0.9f);
+                    CreateRounded("Block Top", 0.14f, Color.Lerp(Style.Wall, Color.white, 0.14f), centre, size - new Vector2(0.3f, 0.3f), BlockTopOrder);
                     break;
             }
+            // The move counter: empty until the first move, so it isn't taken for a goal.
+            _counterShadow = CreateCounter("Move Counter Shadow", new Color(0f, 0f, 0f, 0.45f), centre + new Vector3(0f, -0.05f), TargetGlowOrder);
+            _counter = CreateCounter("Move Counter", CounterColor, centre, TargetOutlineOrder);
         }
 
-        // A target symbol, with an outline under it when given. The any-robot target draws its four colours instead of the fill.
-        private SpriteRenderer CreateSymbol(Target target, Color fill, Color? outline, Vector3 at, float size)
+        private static readonly Color CounterColor = new Color(0.98f, 0.93f, 0.82f);
+
+        private TextMesh CreateCounter(string name, Color color, Vector3 at, int order)
         {
-            if (outline.HasValue)
-                CreateSprite("Target Outline", ShapeSprites.TargetOutline(target.Robot, OutlineGrow), outline.Value, at,
-                    Vector2.one * size * (1f + OutlineGrow), TargetOutlineOrder);
-            if (!target.Robot.HasValue)
-                return CreateSprite("Target", ShapeSprites.AnyTargetSymbol(Colors.RobotColors), Color.white, at,
-                    Vector2.one * size, TargetOrder);
-            return CreateSprite("Target", ShapeSprites.TargetSymbol(target.Robot), fill, at, Vector2.one * size, TargetOrder);
+            var go = new GameObject(name);
+            go.transform.SetParent(_content, false);
+            go.transform.localPosition = at;
+            var text = go.AddComponent<TextMesh>();
+            Font font = Colors.TitleFont;
+            text.font = font;
+            text.fontSize = 160;
+            text.characterSize = 0.08f;
+            text.anchor = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignment.Center;
+            text.color = color;
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = font.material;
+            renderer.sortingOrder = order;
+            return text;
         }
 
         private SpriteRenderer CreateRounded(string name, float radius, Color color, Vector3 position, Vector2 size, int order)

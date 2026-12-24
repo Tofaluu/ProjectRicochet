@@ -634,6 +634,7 @@ namespace Ricochet.Client.Scratchpad
         {
             CheckHint();
             _boardView.ShowMode(Session.Mode);
+            _boardView.ShowMoves(Session.Moves.Count);
             Keyboard keys = Keyboard.current;
             if (keys != null && keys.mKey.wasPressedThisFrame && !IsTypingInUI())
                 PlayerSettings.Muted = !PlayerSettings.Muted;
