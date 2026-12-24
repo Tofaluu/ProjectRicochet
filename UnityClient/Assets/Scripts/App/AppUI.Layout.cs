@@ -54,8 +54,9 @@ namespace Ricochet.Client.App
 
         // The board isn't on screen: compact Home, or the rotate notice.
         // The daily screen hides the board until today's puzzle is on it (no flash of the practice board while it loads).
-        private bool BoardHidden => _layout == Layout.Rotate || _tutorial.IsDone || (Compact && Current == Screen.Home && !_tutorial.IsActive)
-            || (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard);
+        private bool BoardHidden => _layout == Layout.Rotate || _tutorial.IsDone || Current == Screen.Puzzles || (Compact && Current == Screen.Home && !_tutorial.IsActive)
+            || (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard)
+            || (Current == Screen.Rated && !_rated.ShowingBoard);
 
         private void InitLayout()
         {
@@ -121,6 +122,8 @@ namespace Ricochet.Client.App
                     _app.Insert(_app.IndexOf(_main) + 1, _nav);
                 else
                     _app.Insert(0, _nav);
+                // One column: the leaderboard comes before the ranks.
+                _root.Q(layout == Layout.Compact ? "puzzles-right" : "puzzles-left").Add(_root.Q("puzzles-ranks-card"));
                 ApplyLayoutTexts();
                 // Touch screens scroll the panel by dragging: no scrollbar beside the cards.
                 _side.verticalScrollerVisibility = layout == Layout.Compact ? ScrollerVisibility.Hidden : _desktopScroller;
@@ -141,7 +144,12 @@ namespace Ricochet.Client.App
             if (!Compact)
             {
                 // Back to the desktop layout: the sheet's sizes and positions go, and its head hides again (App.uss).
-                _boardArea.style.height = StyleKeyword.Null;
+                // Home's stage is taller than the board is wide: a square area keeps the goal and the buttons beside the board.
+                float square = Mathf.Floor(Mathf.Min(_stage.layout.width,
+                    _main.contentRect.height - _stageHead.layout.height - _boardControls.layout.height - 32f));
+                bool fits = Current == Screen.Home && !_tutorial.IsActive && square > 0f;
+                _boardArea.style.height = fits ? square : StyleKeyword.Null;
+                _boardArea.style.flexGrow = fits ? 0f : StyleKeyword.Null;
                 _sheetHead.style.display = StyleKeyword.Null;
                 foreach (VisualElement element in new[] { _side, _sheetHead })
                 {
@@ -161,6 +169,7 @@ namespace Ricochet.Client.App
             bool tap = compact || Touch;
             _navDaily.text = compact ? "Daily" : "Daily puzzle";
             _navPlay.text = compact ? "Play" : "Play with friends";
+            _homePlayTitle.text = _shortLabels ? "Friends" : "Play with friends";
             _undo.text = _shortLabels ? "Undo" : "Undo  (Z)";
             _reset.text = _shortLabels ? "Reset" : "Reset  (R)";
             _newBoard.text = compact ? "New" : _shortLabels ? "New board" : "New board  (N)";
@@ -175,6 +184,7 @@ namespace Ricochet.Client.App
         {
             // The goal line and controls wait with the board on the daily screen.
             _stage.style.visibility = (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard)
+                || (Current == Screen.Rated && !_rated.ShowingBoard)
                 ? Visibility.Hidden : Visibility.Visible;
             Camera camera = Scratchpad.Camera;
             if (camera == null || BoardHidden == _boardCulled)
@@ -228,7 +238,7 @@ namespace Ricochet.Client.App
         // ---- The compact sheet ----
 
         private static bool SheetUpByDefault(Screen screen) =>
-            screen == Screen.Home || screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Archive;
+            screen == Screen.Home || screen == Screen.Puzzles || screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Archive;
 
         // Each frame in the compact layout, after the screens have updated their labels: sizes the board so the sheet's
         // summary fits under it, and slides the sheet to where it's headed.
@@ -248,7 +258,7 @@ namespace Ricochet.Client.App
                     _boardArea.style.height = side;
                 return;
             }
-            bool home = screen == Screen.Home;
+            bool home = screen == Screen.Home || screen == Screen.Puzzles; // no board, just the panel
             if (_sheetScreen != screen)
             {
                 bool first = _sheetScreen == null;
@@ -305,6 +315,10 @@ namespace Ricochet.Client.App
             {
                 case Screen.Practice:
                     return BoardCounter(named: true) ?? "Practice";
+                case Screen.Rated:
+                    RatedState rated = _rated.State;
+                    return rated.Result != null ? BoardCounter(named: true) ?? "Puzzle"
+                        : Join("Puzzle", rated.Stage == RatedStage.Playing ? BoardCounter(named: false) : null);
                 case Screen.Daily:
                     DailyState daily = _daily.State;
                     if (daily.Number <= 0 || daily.Stage != DailyStage.Playing)

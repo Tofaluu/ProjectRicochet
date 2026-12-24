@@ -47,6 +47,9 @@ namespace Ricochet.Client.App
         /// <summary>A short message to show for a moment ("Copied!", "Not shorter than your best"), else null.</summary>
         public string Notice => Time.time < _noticeUntil ? _notice : null;
 
+        /// <summary>The device is about to play as another guest id; then: it does.</summary>
+        public event Action PlayerChanging, PlayerChanged;
+
         /// <summary>The streak as last seen (0 if never played on this device).</summary>
         public int KnownStreak => State.Number > 0 ? State.Streak : PlayerPrefs.GetInt(StreakPrefKey, 0);
         public int KnownNumber => State.Number > 0 ? State.Number : PlayerPrefs.GetInt(NumberPrefKey, 0);
@@ -225,7 +228,9 @@ namespace Ricochet.Client.App
             }
             if (daily || archive)
                 Close(backToPractice: true);
+            PlayerChanging?.Invoke();
             GuestIdentity.Switch(guestId);
+            PlayerChanged?.Invoke();
             State = new DailyState();
             Archive = new DailyArchive();
             _attempt = null;

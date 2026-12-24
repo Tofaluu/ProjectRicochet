@@ -3,6 +3,14 @@ using BackendServer.Services;
 using Microsoft.EntityFrameworkCore;
 using SharedLogic;
 
+if (args.Contains("--make-push-keys"))
+{
+    // A new key pair for notifications (see ReminderOptions): paste both lines into the server's db.env.
+    (string publicKey, string privateKey) = WebPushSender.MakeKeys();
+    Console.WriteLine($"Reminders__PushPublicKey={publicKey}\nReminders__PushPrivateKey={privateKey}");
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSignalR();
@@ -10,6 +18,8 @@ builder.Services.Configure<GameOptions>(builder.Configuration.GetSection("Game")
 builder.Services.Configure<DailyOptions>(builder.Configuration.GetSection("Daily"));
 builder.Services.Configure<UsageOptions>(builder.Configuration.GetSection("Usage"));
 builder.Services.Configure<AccountOptions>(builder.Configuration.GetSection("Accounts"));
+builder.Services.Configure<RatingOptions>(builder.Configuration.GetSection("Rating"));
+builder.Services.Configure<ReminderOptions>(builder.Configuration.GetSection("Reminders"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LobbyManager>();
 
@@ -22,13 +32,19 @@ if (!string.IsNullOrWhiteSpace(dailyDatabase))
     builder.Services.AddSingleton<IDailyStore, EfDailyStore>();
     builder.Services.AddSingleton<IUsageStore, EfUsageStore>();
     builder.Services.AddSingleton<IAccountStore, EfAccountStore>();
+    builder.Services.AddSingleton<IRatingStore, EfRatingStore>();
+    builder.Services.AddSingleton<IReminderStore, EfReminderStore>();
 }
 else
 {
     builder.Services.AddSingleton<IDailyStore, InMemoryDailyStore>();
     builder.Services.AddSingleton<IUsageStore, InMemoryUsageStore>();
     builder.Services.AddSingleton<IAccountStore, InMemoryAccountStore>();
+    builder.Services.AddSingleton<IRatingStore, InMemoryRatingStore>();
+    builder.Services.AddSingleton<IReminderStore, InMemoryReminderStore>();
 }
+builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IRatingStore>());
+builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IReminderStore>());
 builder.Services.AddSingleton<UsageService>();
 builder.Services.AddSingleton<DailyService>();
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
@@ -46,6 +62,15 @@ builder.Services.AddSingleton<IAccountMail>(services => services.GetRequiredServ
 builder.Services.AddHostedService(services => services.GetRequiredService<AccountMail>());
 builder.Services.AddSingleton<AccountService>();
 builder.Services.AddHostedService<DailyPrepareService>();
+builder.Services.AddSingleton<RatedBoardPool>();
+builder.Services.AddHostedService(services => services.GetRequiredService<RatedBoardPool>());
+builder.Services.AddSingleton<RatingService>();
+// Its request lines hold players' push addresses, which are private: no logs.
+builder.Services.AddHttpClient(nameof(WebPushSender), client => client.Timeout = TimeSpan.FromSeconds(10)).RemoveAllLoggers();
+builder.Services.AddSingleton<IPushSender, WebPushSender>();
+builder.Services.AddSingleton<IReminderMail>(services => services.GetRequiredService<AccountMail>());
+builder.Services.AddSingleton<ReminderService>();
+builder.Services.AddHostedService<ReminderSender>();
 
 // Only browser clients (e.g. a future WebGL build) need CORS; the Unity desktop client doesn't.
 // Wide open for local development only.
@@ -84,5 +109,11 @@ app.MapPost("/api/online", async (OnlinePingRequest request, UsageService usage)
     await usage.PingAsync(request) ? Results.NoContent() : Results.BadRequest());
 app.MapGet("/api/stats", async (string? key, UsageService usage) =>
     usage.StatsKeyMatches(key) ? Results.Content(UsagePage.Render(await usage.SummaryAsync()), "text/html") : Results.NotFound());
+
+// The "stop" link in reminder emails. Opening it only asks (mail scanners open links too); the button, and mail apps' own
+// unsubscribe button, post.
+app.MapGet("/api/reminders/stop", (string? token) => Results.Content(ReminderPage.Ask(token), "text/html"));
+app.MapPost("/api/reminders/stop", async (string? token, ReminderService reminders) =>
+    Results.Content(ReminderPage.Done(await reminders.StopAsync(token)), "text/html"));
 
 app.Run();

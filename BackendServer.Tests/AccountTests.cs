@@ -71,6 +71,28 @@ public class AccountTests
         }
     }
 
+    [Fact]
+    public async Task SigningInAndDeleting_TakeTheRatingAndReminderAlong()
+    {
+        var daily = new InMemoryDailyStore();
+        var rating = new InMemoryRatingStore();
+        var reminders = new InMemoryReminderStore();
+        var service = new AccountService(new InMemoryAccountStore(), daily, new InMemoryUsageStore(), new FakeGoogle(),
+            new FakeTimeProvider(LaunchNoon), NullLogger<AccountService>.Instance, new FakeBreachCheck(), null, new IGuestStore[] { rating, reminders });
+        await service.SignInWithGoogleAsync(Laptop, "google:sam");
+        await rating.SavePlayerAsync(new RatedPlayerRecord { GuestId = Phone, Rating = 1200, Best = 1210, Deviation = 60, Played = 9 });
+        await reminders.SaveAsync(new ReminderRecord { GuestId = Phone, On = true, StopToken = "t" });
+
+        AccountInfo info = await service.SignInWithGoogleAsync(Phone, "google:sam");
+        Assert.True(info.Merged);
+        Assert.Equal(9, (await rating.GetPlayerAsync(Laptop))!.Played);
+        Assert.True((await reminders.GetAsync(Laptop))!.On);
+
+        await service.DeleteAccountAsync(Laptop);
+        Assert.Null(await rating.GetPlayerAsync(Laptop));
+        Assert.Null(await reminders.GetAsync(Laptop));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

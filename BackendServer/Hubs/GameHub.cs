@@ -15,9 +15,13 @@ namespace BackendServer.Hubs
         private readonly LobbyManager _lobbies;
         private readonly DailyService _daily;
         private readonly AccountService _accounts;
+        private readonly RatingService _rating;
+        private readonly ReminderService _reminders;
 
-        public GameHub(LobbyManager lobbies, DailyService daily, AccountService accounts)
+        public GameHub(LobbyManager lobbies, DailyService daily, AccountService accounts, RatingService rating, ReminderService reminders)
         {
+            _rating = rating;
+            _reminders = reminders;
             _lobbies = lobbies;
             _daily = daily;
             _accounts = accounts;
@@ -114,6 +118,39 @@ namespace BackendServer.Hubs
         [HubMethodName(HubMethods.GetStreakLeaderboard)]
         public Task<StreakLeaderboard> GetStreakLeaderboard(string guestId) => _daily.GetStreakLeaderboardAsync(guestId);
 
+        [HubMethodName(HubMethods.GetRating)]
+        public Task<RatingStatus> GetRating(string guestId, int protocolVersion)
+        {
+            CheckVersion(protocolVersion);
+            return _rating.GetStatusAsync(guestId);
+        }
+
+        [HubMethodName(HubMethods.GetRatedBoard)]
+        public Task<RatedBoard> GetRatedBoard(string guestId, string name, bool nameChanged, int protocolVersion)
+        {
+            CheckVersion(protocolVersion);
+            return _rating.GetBoardAsync(guestId, name, nameChanged, Context.ConnectionId);
+        }
+
+        [HubMethodName(HubMethods.PauseRated)]
+        public Task<double> PauseRated(string guestId, long boardId) => _rating.PauseAsync(guestId, boardId, Context.ConnectionId);
+
+        [HubMethodName(HubMethods.ResumeRated)]
+        public Task<double> ResumeRated(string guestId, long boardId) => _rating.ResumeAsync(guestId, boardId, Context.ConnectionId);
+
+        [HubMethodName(HubMethods.GetRatingLeaderboard)]
+        public Task<RatingLeaderboard> GetRatingLeaderboard(string guestId) => _rating.GetLeaderboardAsync(guestId);
+
+        [HubMethodName(HubMethods.FinishRatedBoard)]
+        public Task<RatedResult> FinishRatedBoard(string guestId, long boardId, byte[] moves) =>
+            _rating.FinishAsync(guestId, boardId, moves);
+
+        [HubMethodName(HubMethods.GetReminder)]
+        public Task<ReminderInfo> GetReminder(string guestId) => _reminders.GetAsync(guestId);
+
+        [HubMethodName(HubMethods.SetReminder)]
+        public Task<ReminderInfo> SetReminder(string guestId, ReminderChange change) => _reminders.SetAsync(guestId, change);
+
         [HubMethodName(HubMethods.LeaveLobby)]
         public Task LeaveLobby() => _lobbies.LeaveAsync(Context.ConnectionId);
 
@@ -141,6 +178,7 @@ namespace BackendServer.Hubs
             // Unlike LeaveLobby, the seat is kept for a while in case they reconnect.
             await _lobbies.DisconnectAsync(Context.ConnectionId);
             await _daily.DisconnectedAsync(Context.ConnectionId);
+            await _rating.DisconnectedAsync(Context.ConnectionId);
             await base.OnDisconnectedAsync(exception);
         }
     }

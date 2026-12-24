@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
@@ -20,6 +22,7 @@ namespace BackendServer.Services
         private const int StreakWindow = 400;
 
         private readonly IDailyStore _store;
+        private readonly IReadOnlyList<IGuestStore> _others;
         private readonly DailyOptions _options;
         private readonly TimeProvider _time;
         private readonly ILogger<DailyService> _log;
@@ -29,9 +32,11 @@ namespace BackendServer.Services
         // Connections whose player's clock is running on today's puzzle, to pause it if the connection drops.
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string GuestId, int Number)> _running = new();
 
-        public DailyService(IDailyStore store, IOptions<DailyOptions> options, TimeProvider time, ILogger<DailyService> log)
+        public DailyService(IDailyStore store, IOptions<DailyOptions> options, TimeProvider time, ILogger<DailyService> log,
+            IEnumerable<IGuestStore>? others = null)
         {
             _store = store;
+            _others = others?.ToList() ?? new List<IGuestStore>();
             _options = options.Value;
             _time = time;
             _log = log;
@@ -51,7 +56,9 @@ namespace BackendServer.Services
 
         private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
-        /// <summary>The puzzle day at <paramref name="utc"/> (its date where the puzzle changes).</summary>
+        /// <summary>Where the puzzle changes at midnight.</summary>
+        public TimeZoneInfo Zone => _zone;
+
         /// <summary>
         /// How many robots every shortest solution of the day's puzzle must move (user, 2026-11-04): Monday to Wednesday
         /// any, Thursday to Sunday not the target robot alone (2+). Preferred &gt; required tries for more robots for
@@ -64,6 +71,7 @@ namespace BackendServer.Services
             _ => (2, 2),
         };
 
+        /// <summary>The puzzle day at <paramref name="utc"/> (its date where the puzzle changes).</summary>
         public DateOnly DayAt(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, _zone));
 
         public int NumberOf(DateOnly day) => day.DayNumber - _launch.DayNumber + 1;
@@ -93,6 +101,7 @@ namespace BackendServer.Services
             DailyEntryRecord entry = await _store.OpenAsync(number, guestId, CleanName(name), rename, now);
             string storedName = CleanName(await _store.GetNameAsync(guestId) ?? name);
             await StartClockAsync(entry, now, connectionId);
+            StreakInfo streak = await StreakAsync(guestId, number);
             return new DailyPuzzleInfo
             {
                 Number = number,
@@ -104,10 +113,25 @@ namespace BackendServer.Services
                 BestMoves = entry.BestMoves,
                 BestSeconds = entry.BestSeconds,
                 BestSolution = entry.BestSolution ?? Array.Empty<byte>(),
-                Streak = await StreakAsync(guestId, number),
+                Streak = streak.Current,
+                FreezeReady = streak.FreezeReady,
+                Frozen = streak.Frozen.ToArray(),
                 Name = storedName,
             };
         }
+
+        /// <summary>The player's stored name; <paramref name="name"/> becomes it for a new player or with <paramref name="rename"/>.</summary>
+        public async Task<string> SettleNameAsync(string guestId, string name, bool rename)
+        {
+            guestId = Player(guestId);
+            string? stored = await _store.GetNameAsync(guestId);
+            if (stored != null && !rename)
+                return CleanName(stored);
+            await _store.SetNameAsync(guestId, CleanName(name), UtcNow);
+            return CleanName(name);
+        }
+
+        public async Task<string> ListedNameAsync(string guestId) => ListedName(guestId, await _store.GetNameAsync(guestId));
 
         /// <summary>
         /// Pauses the player's clock on today's puzzle (the game went out of sight, or to another screen); returns the
@@ -201,7 +225,7 @@ namespace BackendServer.Services
                 BestSolution = bestSolution,
                 Rank = await _store.GetRankAsync(number, bestMoves, bestSeconds),
                 Players = players,
-                Streak = await StreakAsync(guestId, number),
+                Streak = (await StreakAsync(guestId, number)).Current,
                 ShortestLength = puzzle.Shortest.Length,
             };
         }
@@ -216,7 +240,7 @@ namespace BackendServer.Services
             return new DailyLeaderboard
             {
                 Number = number,
-                Top = top.Select(r => new DailyLeaderboardEntry { Name = CleanName(r.Name), Moves = r.Moves, Seconds = r.Seconds, IsMe = r.GuestId == guestId })
+                Top = top.Select(r => new DailyLeaderboardEntry { Name = ListedName(r.GuestId, r.Name), Moves = r.Moves, Seconds = r.Seconds, IsMe = r.GuestId == guestId })
                     .ToArray(),
                 MyRank = mine != null && mine.BestMoves > 0 ? await _store.GetRankAsync(number, mine.BestMoves, mine.BestSeconds) : 0,
                 Players = players,
@@ -333,8 +357,8 @@ namespace BackendServer.Services
             var streaks = solves.GroupBy(s => s.GuestId)
                 .Select(g =>
                 {
-                    HashSet<int> solved = g.Select(s => s.Number).ToHashSet();
-                    return (GuestId: g.Key, Name: g.First().Name, Days: LongestStreak(solved), Current: CountStreak(solved, today));
+                    StreakInfo streak = StreakOf(g.Select(s => s.Number).ToHashSet(), today);
+                    return (GuestId: g.Key, Name: g.First().Name, Days: streak.Longest, Current: streak.Current);
                 })
                 .OrderByDescending(s => s.Days).ThenByDescending(s => s.Current).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -343,7 +367,7 @@ namespace BackendServer.Services
             return new StreakLeaderboard
             {
                 Top = streaks.Take(_options.LeaderboardSize)
-                    .Select(s => new StreakEntry { Name = CleanName(s.Name), Days = s.Days, Current = s.Current, Rank = RankOf(s.Days), IsMe = s.GuestId == guestId })
+                    .Select(s => new StreakEntry { Name = ListedName(s.GuestId, s.Name), Days = s.Days, Current = s.Current, Rank = RankOf(s.Days), IsMe = s.GuestId == guestId })
                     .ToArray(),
                 MyBest = mine.Days,
                 MyCurrent = mine.Current,
@@ -456,43 +480,26 @@ namespace BackendServer.Services
             };
         }
 
-        // Days in a row solved, ending today if today is solved (else yesterday: today can still be saved).
-        private async Task<int> StreakAsync(string guestId, int today)
-        {
-            var solved = new HashSet<int>(await _store.GetSolvedNumbersAsync(guestId, Math.Max(1, today - StreakWindow), today));
-            return CountStreak(solved, today);
-        }
+        private async Task<StreakInfo> StreakAsync(string guestId, int today) =>
+            StreakOf(new HashSet<int>(await _store.GetSolvedNumbersAsync(guestId, Math.Max(1, today - StreakWindow), today)), today);
 
-        private static int CountStreak(HashSet<int> solved, int today)
-        {
-            int day = solved.Contains(today) ? today : today - 1;
-            int streak = 0;
-            while (solved.Contains(day))
-            {
-                streak++;
-                day--;
-            }
-            return streak;
-        }
+        private StreakInfo StreakOf(HashSet<int> solved, int today) =>
+            StreakRules.Count(solved, today, DayOf(today).ToDateTime(TimeOnly.MinValue));
 
-        // The longest run of consecutive numbers.
-        private static int LongestStreak(HashSet<int> solved)
+        /// <summary>How a player stands on today's puzzle, without opening it for them (for reminders).</summary>
+        public async Task<DailyStanding> GetStandingAsync(string guestId)
         {
-            int longest = 0;
-            foreach (int day in solved)
-            {
-                if (solved.Contains(day - 1))
-                    continue; // not a run's first day
-                int length = 1;
-                while (solved.Contains(day + length))
-                    length++;
-                longest = Math.Max(longest, length);
-            }
-            return longest;
+            DateTime now = UtcNow;
+            DateOnly today = DayAt(now);
+            int number = NumberOf(today);
+            IReadOnlyList<DailyEntryRecord> entries = await _store.GetEntriesAsync(guestId);
+            return new DailyStanding(number, today, NextResetUtc(today) - now, entries.Any(e => e.Number == number && e.BestMoves > 0),
+                entries.Count == 0 ? null : entries.Max(e => e.OpenedUtc),
+                StreakOf(entries.Where(e => e.BestMoves > 0).Select(e => e.Number).ToHashSet(), number));
         }
 
         // A valid guest id, as the player it belongs to (a second device's id is its first's: DailyOptions.GuestAliases).
-        private string Player(string guestId)
+        public string Player(string guestId)
         {
             CheckGuestId(guestId);
             return _options.GuestAliases.TryGetValue(guestId, out string? first) && GuestIdPattern.IsMatch(first) ? first : guestId;
@@ -512,8 +519,10 @@ namespace BackendServer.Services
                     continue;
                 }
                 int moved = await _store.MergeGuestAsync(second, first);
+                foreach (IGuestStore other in _others)
+                    moved += await other.MergeGuestAsync(second, first);
                 if (moved > 0)
-                    _log.LogInformation("Merged {Rows} daily rows of an aliased guest into its first id", moved);
+                    _log.LogInformation("Merged {Rows} rows of an aliased guest into its first id", moved);
             }
         }
 
@@ -532,5 +541,19 @@ namespace BackendServer.Services
             name = PlayerNames.Clean(name);
             return name.Length == 0 ? DefaultName : name;
         }
+
+        /// <summary>The name on a leaderboard. Players without one get a number that stays theirs, to tell them apart.</summary>
+        public static string ListedName(string guestId, string? name)
+        {
+            name = CleanName(name);
+            if (name != DefaultName)
+                return name;
+            // From a hash: the id itself is a secret.
+            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(guestId));
+            return $"{DefaultName} {1000 + BitConverter.ToUInt32(hash) % 9000}";
+        }
     }
+
+    /// <summary>Today's puzzle and one player's place in it.</summary>
+    public sealed record DailyStanding(int Number, DateOnly Date, TimeSpan UntilNext, bool Solved, DateTime? LastOpenedUtc, StreakInfo Streak);
 }

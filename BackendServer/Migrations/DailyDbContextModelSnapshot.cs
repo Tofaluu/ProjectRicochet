@@ -214,6 +214,203 @@ namespace BackendServer.Migrations
                     b.ToTable("usage_online_peaks", (string)null);
                 });
 
+            modelBuilder.Entity("BackendServer.Services.RatedBoardRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<byte[]>("Board")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Deviation")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Length")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Plays")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("Rating")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Robots")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Shortest")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Ways")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Rating");
+
+                    b.ToTable("rated_boards", (string)null);
+                });
+
+            modelBuilder.Entity("BackendServer.Services.RatedPlayRecord", b =>
+                {
+                    b.Property<double>("BoardRating")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("GuestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("BoardId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("BestBefore")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Moves")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("RatingAfter")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("RatingBefore")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Seconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<byte[]>("Solution")
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("SpeedPoints")
+                        .HasColumnType("integer");
+
+                    b.HasKey("GuestId", "BoardId");
+
+                    b.HasIndex("GuestId", "AtUtc");
+
+                    b.ToTable("rated_plays", (string)null);
+                });
+
+            modelBuilder.Entity("BackendServer.Services.RatedPlayerRecord", b =>
+                {
+                    b.Property<DateTime?>("ClockSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GuestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<double>("Best")
+                        .HasColumnType("double precision");
+
+                    b.Property<long?>("BoardId")
+                        .HasColumnType("bigint");
+
+                    b.Property<double>("Deviation")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime?>("LastPlayedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Played")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("PlayedSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Rating")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("GuestId");
+
+                    b.ToTable("rated_players", (string)null);
+                });
+
+            modelBuilder.Entity("BackendServer.Services.ReminderDeviceRecord", b =>
+                {
+                    b.Property<string>("Endpoint")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GuestId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Endpoint");
+
+                    b.HasIndex("GuestId");
+
+                    b.ToTable("reminder_devices", (string)null);
+                });
+
+            modelBuilder.Entity("BackendServer.Services.ReminderRecord", b =>
+                {
+                    b.Property<string>("GuestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("ByEmail")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Hour")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Ignored")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("LastDay")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("LastSentUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("On")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("StopToken")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("GuestId");
+
+                    b.HasIndex("On");
+
+                    b.HasIndex("StopToken")
+                        .IsUnique();
+
+                    b.ToTable("reminders", (string)null);
+                });
+
             modelBuilder.Entity("BackendServer.Services.UsageEventRecord", b =>
                 {
                     b.Property<long>("Id")

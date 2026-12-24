@@ -176,4 +176,34 @@ public class SolverTests
         }
         return null;
     }
+
+    [Fact]
+    public void CountShortest_MatchesTryingEverything()
+    {
+        int checkedBoards = 0;
+        for (int seed = 0; checkedBoards < 25; seed++)
+        {
+            RoundSetup round = BoardGenerator.GenerateRound(new Random(seed));
+            Move[] best = Solver.Solve(round).Moves;
+            if (best.Length > 4)
+                continue;
+            checkedBoards++;
+            Assert.Equal(CountAll(round, new List<Move>(), best.Length), Solver.CountShortest(round, best.Length));
+        }
+    }
+
+    private static int CountAll(RoundSetup round, List<Move> moves, int left)
+    {
+        if (left == 0)
+            return GameRules.ValidateSolution(round.Grid, round.Robots, round.Target, moves) == SolutionResult.Valid ? 1 : 0;
+        int count = 0;
+        foreach (RobotColor robot in Enum.GetValues<RobotColor>())
+            foreach (Direction direction in Enum.GetValues<Direction>())
+            {
+                moves.Add(new Move(robot, direction));
+                count += CountAll(round, moves, left - 1);
+                moves.RemoveAt(moves.Count - 1);
+            }
+        return count;
+    }
 }

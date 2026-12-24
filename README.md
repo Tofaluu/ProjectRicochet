@@ -10,8 +10,8 @@ line until they hit a wall or another robot, and the goal is to get the target r
 square in as few moves as possible. The first solution starts a timer, shorter solutions extend it,
 and the shortest solution when time runs out wins the round.
 
-There's a new daily puzzle for everyone, with streaks, a leaderboard and every past day to replay, plus practice
-boards, multiplayer lobbies and a one-minute tutorial.
+There's a new daily puzzle for everyone, with streaks, a leaderboard and every past day to replay, plus rated
+puzzles with a leaderboard, practice, multiplayer lobbies and a one-minute tutorial.
 
 ## Highlights
 
@@ -26,6 +26,11 @@ boards, multiplayer lobbies and a one-minute tutorial.
 - **Server-authoritative multiplayer.** ASP.NET Core SignalR server with lobbies, hosts, match settings,
   round timers, votes and replays. It validates every solution, survives disconnects (seats are kept so
   players can rejoin with their score) and never trusts the client.
+- **Rated boards.** Players and boards both carry a Glicko rating. A new board's rating is estimated from what the
+  solver knows (shortest length, robots needed, how many shortest solutions there are), then its own results correct
+  it. Boards come from a band around the player's rating, so the length can't be guessed from it, and the server sends
+  neither the length nor the board's rating before the result. A quick shortest solution earns more; the server keeps the clock.
+- **Daily reminders.** Opt-in web push, encrypted on the server from the RFCs (8291, 8292) without a library, or email.
 - **One codebase, two runtimes.** The rules, solver and wire formats are a plain C# library compiled by both
   .NET and Unity. In the browser build (WebGL), which has no sockets or threads, the client talks to the
   server through a small JavaScript bridge to the SignalR JS client.

@@ -18,6 +18,11 @@ namespace BackendServer.Services
         public DbSet<UsageEventRecord> UsageEvents => Set<UsageEventRecord>();
         public DbSet<OnlinePeakRecord> OnlinePeaks => Set<OnlinePeakRecord>();
         public DbSet<AccountRecord> Accounts => Set<AccountRecord>();
+        public DbSet<RatedBoardRecord> RatedBoards => Set<RatedBoardRecord>();
+        public DbSet<RatedPlayerRecord> RatedPlayers => Set<RatedPlayerRecord>();
+        public DbSet<RatedPlayRecord> RatedPlays => Set<RatedPlayRecord>();
+        public DbSet<ReminderRecord> Reminders => Set<ReminderRecord>();
+        public DbSet<ReminderDeviceRecord> ReminderDevices => Set<ReminderDeviceRecord>();
         public DbSet<AccountLoginRecord> AccountLogins => Set<AccountLoginRecord>();
 
         protected override void OnModelCreating(ModelBuilder model)
@@ -50,6 +55,45 @@ namespace BackendServer.Services
                 e.ToTable("daily_archive");
                 e.HasKey(x => new { x.Number, x.GuestId });
                 e.Property(x => x.GuestId).HasMaxLength(64);
+                e.HasIndex(x => x.GuestId);
+            });
+            model.Entity<RatedBoardRecord>(e =>
+            {
+                e.ToTable("rated_boards");
+                e.HasKey(x => x.Id);
+                e.HasIndex(x => x.Rating);
+            });
+            model.Entity<RatedPlayerRecord>(e =>
+            {
+                e.ToTable("rated_players");
+                e.HasKey(x => x.GuestId);
+                e.Property(x => x.GuestId).HasMaxLength(64);
+            });
+            model.Entity<RatedPlayRecord>(e =>
+            {
+                e.ToTable("rated_plays");
+                e.HasKey(x => new { x.GuestId, x.BoardId }); // one go per board
+                e.Property(x => x.GuestId).HasMaxLength(64);
+                e.HasIndex(x => new { x.GuestId, x.AtUtc });
+            });
+            model.Entity<ReminderRecord>(e =>
+            {
+                e.ToTable("reminders");
+                e.HasKey(x => x.GuestId);
+                e.Property(x => x.GuestId).HasMaxLength(64);
+                e.Property(x => x.TimeZone).HasMaxLength(64);
+                e.Property(x => x.StopToken).HasMaxLength(32);
+                e.HasIndex(x => x.On);
+                e.HasIndex(x => x.StopToken).IsUnique();
+            });
+            model.Entity<ReminderDeviceRecord>(e =>
+            {
+                e.ToTable("reminder_devices");
+                e.HasKey(x => x.Endpoint);
+                e.Property(x => x.Endpoint).HasMaxLength(1000);
+                e.Property(x => x.GuestId).HasMaxLength(64);
+                e.Property(x => x.P256dh).HasMaxLength(100);
+                e.Property(x => x.Auth).HasMaxLength(40);
                 e.HasIndex(x => x.GuestId);
             });
             model.Entity<UsageEventRecord>(e =>

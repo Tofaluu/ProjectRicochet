@@ -283,7 +283,58 @@ namespace Ricochet.Client.Network
             return await _connection.InvokeAsync<StreakLeaderboard>(HubMethods.GetStreakLeaderboard, guestId);
         }
 
-        /// <summary>The server's message for a failed call (without the transport's prefix).</summary>
+        // ---- Rated boards and the daily reminder (no lobby needed) ----
+
+        public async Task<RatingStatus> GetRatingAsync(string guestId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<RatingStatus>(HubMethods.GetRating, guestId, HubMethods.ProtocolVersion);
+        }
+
+        /// <summary>The board the player hasn't finished, else a new one.</summary>
+        public async Task<RatedBoard> GetRatedBoardAsync(string guestId, string name, bool nameChanged)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<RatedBoard>(HubMethods.GetRatedBoard, guestId, name, nameChanged, HubMethods.ProtocolVersion);
+        }
+
+        public async Task<double> PauseRatedAsync(string guestId, long boardId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<double>(HubMethods.PauseRated, guestId, boardId);
+        }
+
+        public async Task<double> ResumeRatedAsync(string guestId, long boardId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<double>(HubMethods.ResumeRated, guestId, boardId);
+        }
+
+        public async Task<RatingLeaderboard> GetRatingLeaderboardAsync(string guestId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<RatingLeaderboard>(HubMethods.GetRatingLeaderboard, guestId);
+        }
+
+        /// <summary>The player's first solution, or no moves to give up.</summary>
+        public async Task<RatedResult> FinishRatedBoardAsync(string guestId, long boardId, IReadOnlyList<Move> moves)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<RatedResult>(HubMethods.FinishRatedBoard, guestId, boardId, MoveCodec.Encode(moves));
+        }
+
+        public async Task<ReminderInfo> GetReminderAsync(string guestId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<ReminderInfo>(HubMethods.GetReminder, guestId);
+        }
+
+        public async Task<ReminderInfo> SetReminderAsync(string guestId, ReminderChange change)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<ReminderInfo>(HubMethods.SetReminder, guestId, change);
+        }
+
         // ---- Accounts (optional; see AccountService on the server) ----
 
         /// <summary>Signs in with a Google ID token; the device plays as <see cref="AccountInfo.GuestId"/> from then on.</summary>
@@ -321,6 +372,7 @@ namespace Ricochet.Client.Network
             await _connection.InvokeAsync(HubMethods.DeleteAccount, guestId);
         }
 
+        /// <summary>The server's message for a failed call (without the transport's prefix).</summary>
         public static string DescribeError(Exception e) => Describe(e);
 
         // Reuses a live connection (never resets a lobby's); connects otherwise.

@@ -128,6 +128,30 @@ public class DailyTests
     }
 
     [Fact]
+    public async Task AMissedDay_IsCoveredByTheWeeksFreeze_EverywhereAStreakShows()
+    {
+        var (daily, time) = Create();
+        time.SetUtcNow(new DateTimeOffset(2027, 1, 4, 17, 0, 0, TimeSpan.Zero)); // a Monday, noon
+        async Task SolveAsync()
+        {
+            DailyPuzzleInfo info = await daily.GetDailyAsync(Alice, "Alice");
+            await daily.SubmitAsync(Alice, info.Number, Encode(Shortest(info)));
+        }
+        await SolveAsync();
+        time.Advance(TimeSpan.FromDays(1));
+        Assert.True((await daily.GetDailyAsync(Alice, "Alice")).FreezeReady); // opened Tuesday, not solved
+        time.Advance(TimeSpan.FromDays(1));
+        DailyPuzzleInfo wednesday = await daily.GetDailyAsync(Alice, "Alice");
+        Assert.Equal((1, false), (wednesday.Streak, wednesday.FreezeReady));
+        Assert.Equal(new[] { wednesday.Number - 1 }, wednesday.Frozen);
+        Assert.Equal(2, (await daily.SubmitAsync(Alice, wednesday.Number, Encode(Shortest(wednesday)))).Streak);
+        StreakLeaderboard board = await daily.GetStreakLeaderboardAsync(Alice);
+        Assert.Equal((2, 2), (board.MyBest, board.MyCurrent));
+        time.Advance(TimeSpan.FromDays(2)); // Thursday missed too
+        Assert.Equal(0, (await daily.GetDailyAsync(Alice, "Alice")).Streak);
+    }
+
+    [Fact]
     public async Task BadRequests_AreRefused()
     {
         var (daily, time) = Create();

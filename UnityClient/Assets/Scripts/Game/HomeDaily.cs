@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using SharedLogic;
@@ -17,6 +18,15 @@ namespace Ricochet.Client.Game
         TodaySolved,
         TodayPerfect,
         Future,
+        /// <summary>Missed, but the week's freeze kept the streak.</summary>
+        Frozen,
+    }
+
+    /// <summary>One day of the "still going" card's strip.</summary>
+    public sealed class StreakDay
+    {
+        public string Letters;
+        public bool Solved, Frozen;
     }
 
     public sealed class WeekBar
@@ -64,7 +74,7 @@ namespace Ricochet.Client.Game
         public int Rank => _ownRank > 0 ? _ownRank : _leaderboard?.MyRank ?? 0;
         /// <summary>Anyone's fewest moves today (0 = no one has solved it yet).</summary>
         public int TopMoves => _leaderboard?.Top != null && _leaderboard.Top.Length > 0 ? _leaderboard.Top[0].Moves : 0;
-        public int Streak => _ownStreak >= 0 ? _ownStreak : CalendarStreak();
+        public int Streak => _ownStreak >= 0 ? _ownStreak : StreakNow().Current;
 
         private DailyDay Today => Find(Number);
 
@@ -162,6 +172,7 @@ namespace Ricochet.Client.Game
             var week = new WeekBar[7];
             if (!HasData)
                 return week;
+            StreakInfo streak = StreakNow();
             DateTime monday = Date.AddDays(-(((int)Date.DayOfWeek + 6) % 7));
             for (int i = 0; i < 7; i++)
             {
@@ -184,7 +195,7 @@ namespace Ricochet.Client.Game
                     else
                     {
                         bar.Moves = day.ShortestLength > 0 ? day.ShortestLength : bar.Moves;
-                        bar.Kind = day.BestMoves <= 0 ? WeekBarKind.Missed
+                        bar.Kind = day.BestMoves <= 0 ? streak.Frozen.Contains(day.Number) ? WeekBarKind.Frozen : WeekBarKind.Missed
                             : day.BestMoves <= day.ShortestLength ? WeekBarKind.Perfect : WeekBarKind.Solved;
                     }
                 }
@@ -249,24 +260,58 @@ namespace Ricochet.Client.Game
             return n + suffix;
         }
 
-        // Days solved on their day in a row, ending today, or yesterday if today isn't solved yet.
-        private int CalendarStreak()
+        /// <summary>The streak from the calendar, by the same rules as the server's.</summary>
+        private StreakInfo StreakNow()
         {
-            if (!HasData)
-                return 0;
-            int count = 0;
-            DateTime date = Date;
-            if (MyMoves <= 0)
-                date = date.AddDays(-1);
-            while (true)
+            var solved = new HashSet<int>();
+            if (HasData && _calendar?.Days != null)
+                foreach (DailyDay day in _calendar.Days)
+                    if (day.BestMoves > 0)
+                        solved.Add(day.Number);
+            if (MyMoves > 0)
+                solved.Add(Number);
+            return HasData ? StreakRules.Count(solved, Number, Date) : new StreakInfo();
+        }
+
+        /// <summary>After the streak: "1 freeze ready", or when the next one comes; empty without a streak.</summary>
+        public string FreezeLine
+        {
+            get
             {
-                DailyDay day = date == Date ? Today : FindOn(date);
-                int best = date == Date ? MyMoves : day?.BestMoves ?? 0;
-                if (best <= 0)
-                    return count;
-                count++;
-                date = date.AddDays(-1);
+                StreakInfo streak = StreakNow();
+                return streak.Current == 0 || Date < StreakRules.FreezeStart ? "" : streak.FreezeReady ? "1 freeze ready" : "next freeze Monday";
             }
+        }
+
+        /// <summary>Yesterday was missed and a freeze covered it: the player hears about it until they solve today's.</summary>
+        public bool JustSaved
+        {
+            get
+            {
+                List<int> frozen = StreakNow().Frozen;
+                return !Solved && frozen.Count > 0 && frozen[frozen.Count - 1] == Number - 1;
+            }
+        }
+
+        public string SavedLine => $"Your freeze covered {Date.AddDays(-1).DayOfWeek}. " +
+            (Date.DayOfWeek == DayOfWeek.Monday ? "This week's is ready too." : "You get a new one on Monday.");
+
+        /// <summary>The last seven days, today last.</summary>
+        public StreakDay[] LastDays()
+        {
+            var days = new StreakDay[7];
+            StreakInfo streak = StreakNow();
+            for (int i = 0; i < 7; i++)
+            {
+                int number = Number - 6 + i;
+                days[i] = new StreakDay
+                {
+                    Letters = Date.AddDays(i - 6).DayOfWeek.ToString().Substring(0, 2),
+                    Solved = number == Number ? Solved : (Find(number)?.BestMoves ?? 0) > 0,
+                    Frozen = streak.Frozen.Contains(number),
+                };
+            }
+            return days;
         }
 
         private DailyDay Find(int number)

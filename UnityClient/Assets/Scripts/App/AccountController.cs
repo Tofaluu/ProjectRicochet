@@ -58,6 +58,8 @@ namespace Ricochet.Client.App
         /// <summary>A sign-in failed: <see cref="Message"/> says why (the profile closes while Google's dialog is up).</summary>
         public event Action SignInFailed;
 
+        public event Action SignedInNow;
+
         /// <summary>The player asked to delete the account and hasn't confirmed or cancelled yet.</summary>
         public bool ConfirmingDelete { get; set; }
 
@@ -173,6 +175,7 @@ namespace Ricochet.Client.App
             _checked = true;
             if (account.GuestId != GuestIdentity.Id)
                 _daily.ChangePlayer(account.GuestId);
+            SignedInNow?.Invoke();
             Message = account.Merged ? "Signed in. This device's results were added to your account." : "Signed in.";
         }
 
@@ -217,6 +220,7 @@ namespace Ricochet.Client.App
             _checked = false;
             _hasPassword = false;
             ConfirmingDelete = false;
+            ReminderPush.Unsubscribe(); // the reminder is the account's, not this browser's next player's
             _daily.ChangePlayer(GuestIdentity.NewId());
         }
     }

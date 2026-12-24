@@ -1,0 +1,813 @@
+using System;
+using System.Collections.Generic;
+using Ricochet.Client.Board;
+using Ricochet.Client.Game;
+using Ricochet.Client.Network;
+using Ricochet.Client.Theme;
+using SharedLogic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ricochet.Client.App
+{
+    // The rating (Home, the daily result), the Puzzles screen, the rated board's screen, and the daily reminder and streak freeze.
+    public partial class AppUI
+    {
+        /// <summary>A rank's badge: the board's robot on walnut, with stars, then a crown. The first rank's is unpainted.</summary>
+        private sealed class RankBadge : VisualElement
+        {
+            private static readonly Color Gold = new Color32(0xff, 0xcf, 0x5c, 255), Silver = new Color32(0xe4, 0xe8, 0xee, 255),
+                Walnut = new Color32(0x5a, 0x38, 0x20, 255), Edge = new Color32(0xec, 0xde, 0xc1, 255), Ink = new Color32(0x2b, 0x1a, 0x0e, 255),
+                Unpainted = new Color32(0xcf, 0xa5, 0x6e, 255);
+            private static readonly RobotColor[] Robots = { RobotColor.Green, RobotColor.Blue, RobotColor.Red, RobotColor.Yellow };
+
+            private readonly float _size;
+            private readonly GameTheme _theme;
+            private readonly VisualElement _over = new VisualElement { pickingMode = PickingMode.Ignore };
+            private VisualElement _pawn;
+            private int _level = -1;
+
+            public static Color RobotColorOf(GameTheme theme, int level) => level == 0 ? Unpainted : theme.RobotColor(Robots[level - 1]);
+
+            public RankBadge(GameTheme theme, float size, int level = 0)
+            {
+                _theme = theme;
+                _size = size;
+                style.width = style.height = size;
+                style.flexShrink = 0;
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += DrawTile;
+                _over.style.position = Position.Absolute;
+                _over.style.left = _over.style.top = _over.style.right = _over.style.bottom = 0f;
+                _over.generateVisualContent += DrawMarks;
+                Level = level;
+            }
+
+            private bool Crowned => _level >= 3;
+
+            public int Level
+            {
+                set
+                {
+                    if (_level == value)
+                        return;
+                    _level = value;
+                    float across = _size * (_level == 0 ? 0.72f : 0.62f), middle = _size * (Crowned ? 0.575f : _level > 0 ? 0.42f : 0.49f);
+                    Clear();
+                    _pawn = Pawn("rank-pawn", across);
+                    _pawn.style.position = Position.Absolute;
+                    _pawn.style.left = (_size - across) / 2f;
+                    _pawn.style.top = middle - across / 2f;
+                    PaintPawn(_pawn, RobotColorOf(_theme, _level));
+                    Add(_pawn);
+                    Add(_over);
+                    MarkDirtyRepaint();
+                    _over.MarkDirtyRepaint();
+                }
+            }
+
+            private void DrawTile(MeshGenerationContext context)
+            {
+                float k = _size / 40f;
+                Painter2D painter = context.painter2D;
+                const float a = 1.5f, b = 38.5f, r = 8f;
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(a + r, a) * k);
+                painter.ArcTo(new Vector2(b, a) * k, new Vector2(b, b) * k, r * k);
+                painter.ArcTo(new Vector2(b, b) * k, new Vector2(a, b) * k, r * k);
+                painter.ArcTo(new Vector2(a, b) * k, new Vector2(a, a) * k, r * k);
+                painter.ArcTo(new Vector2(a, a) * k, new Vector2(b, a) * k, r * k);
+                painter.ClosePath();
+                painter.fillColor = Walnut;
+                painter.Fill();
+                painter.strokeColor = _level == RatingRules.LevelCount - 1 ? Gold : Edge;
+                painter.lineWidth = 2.5f * k;
+                painter.Stroke();
+            }
+
+            private void DrawMarks(MeshGenerationContext context)
+            {
+                float k = _size / 40f;
+                Painter2D painter = context.painter2D;
+                painter.lineJoin = LineJoin.Round;
+                if (Crowned)
+                {
+                    painter.fillColor = _level == RatingRules.LevelCount - 1 ? Gold : Silver;
+                    Shape(new Vector2(12.5f, 14.5f), new Vector2(11f, 5.5f), new Vector2(16f, 9.5f), new Vector2(20f, 4.5f),
+                        new Vector2(24f, 9.5f), new Vector2(29f, 5.5f), new Vector2(27.5f, 14.5f));
+                    return;
+                }
+                painter.fillColor = Gold;
+                for (int i = 0; i < _level; i++)
+                {
+                    float x = 20f + (i - (_level - 1) / 2f) * 10.5f;
+                    var star = new Vector2[10];
+                    for (int p = 0; p < 10; p++)
+                    {
+                        float turn = Mathf.PI * p / 5f, reach = p % 2 == 0 ? 4.8f : 2.2f;
+                        star[p] = new Vector2(x + Mathf.Sin(turn) * reach, 32.5f - Mathf.Cos(turn) * reach);
+                    }
+                    Shape(star);
+                }
+
+                void Shape(params Vector2[] points)
+                {
+                    painter.BeginPath();
+                    painter.MoveTo(points[0] * k);
+                    for (int p = 1; p < points.Length; p++)
+                        painter.LineTo(points[p] * k);
+                    painter.ClosePath();
+                    // A dark rim, so it stands out from the robot it overlaps.
+                    painter.strokeColor = Ink;
+                    painter.lineWidth = 2f * k;
+                    painter.Stroke();
+                    painter.Fill();
+                }
+            }
+        }
+
+        /// <summary>The rating over the last days, as a line with a dot on today.</summary>
+        private sealed class RatingLine : VisualElement
+        {
+            private int[] _values = new int[0];
+
+            public RatingLine()
+            {
+                AddToClassList("rating-line");
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += Draw;
+            }
+
+            public int[] Values
+            {
+                set
+                {
+                    if (ReferenceEquals(_values, value))
+                        return;
+                    _values = value ?? new int[0];
+                    MarkDirtyRepaint();
+                }
+            }
+
+            private void Draw(MeshGenerationContext context)
+            {
+                if (_values.Length < 2)
+                    return;
+                const float pad = 5f;
+                float w = layout.width - 2 * pad, h = layout.height - 2 * pad;
+                int low = Mathf.Min(_values), high = Mathf.Max(_values);
+                // A quiet month stays quiet: the line never magnifies a few points into a mountain.
+                float range = Mathf.Max(60f, high - low), middle = (low + high) / 2f;
+                Vector2 At(int i) => new Vector2(pad + w * i / (_values.Length - 1), pad + h * (0.5f - (_values[i] - middle) / range));
+                Painter2D painter = context.painter2D;
+                painter.strokeColor = new Color32(0xc0, 0x8a, 0x4c, 255);
+                painter.lineWidth = 3f;
+                painter.lineJoin = LineJoin.Round;
+                painter.lineCap = LineCap.Round;
+                painter.BeginPath();
+                painter.MoveTo(At(0));
+                for (int i = 1; i < _values.Length; i++)
+                    painter.LineTo(At(i));
+                painter.Stroke();
+                painter.fillColor = new Color32(0xff, 0xd4, 0x66, 255);
+                painter.BeginPath();
+                painter.Arc(At(_values.Length - 1), 4.5f, 0f, 360f);
+                painter.Fill();
+            }
+        }
+
+        /// <summary>Tile, rating, level and how far to the next one. Home shows the last days' line instead of the bar.</summary>
+        private sealed class RatingView
+        {
+            private readonly GameTheme _theme;
+            private readonly RankBadge _tile;
+            private readonly Label _number = new Label(), _change = new Label(), _level = new Label(), _recent = new Label();
+            private readonly VisualElement _fill = new VisualElement(), _gain = new VisualElement();
+            private readonly RatingLine _line;
+
+            public RatingView(GameTheme theme, VisualElement slot, bool line = false, float size = 44f)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("rating-row");
+                _theme = theme;
+                _tile = new RankBadge(theme, size);
+                row.Add(_tile);
+                var text = new VisualElement();
+                text.AddToClassList("rating-text");
+                var top = new VisualElement();
+                top.AddToClassList("rating-top");
+                _number.AddToClassList("rating-number");
+                _change.AddToClassList("rating-change");
+                _level.AddToClassList("rating-level");
+                top.Add(_number);
+                top.Add(_change);
+                text.Add(top);
+                text.Add(_level);
+                row.Add(text);
+                slot.Add(row);
+                if (line)
+                {
+                    var side = new VisualElement();
+                    side.AddToClassList("rating-side");
+                    _line = new RatingLine();
+                    _recent.AddToClassList("rating-recent");
+                    side.Add(_line);
+                    side.Add(_recent);
+                    row.Add(side);
+                    return;
+                }
+                var bar = new VisualElement();
+                bar.AddToClassList("rating-bar");
+                _fill.AddToClassList("rating-fill");
+                _gain.AddToClassList("rating-gain");
+                bar.Add(_fill);
+                bar.Add(_gain);
+                slot.Add(bar);
+            }
+
+            public void Show(RatingStatus status, int? change = null)
+            {
+                int level = RatingRules.LevelOf(status.Best).Index;
+                _tile.Level = level;
+                _number.text = RatedState.Number(status.Rating);
+                _level.text = RatedState.LevelLine(status);
+                _change.style.display = change.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+                if (change is int by)
+                {
+                    _change.text = RatedState.Signed(by);
+                    _change.EnableInClassList("is-loss", by < 0);
+                }
+                if (_line != null)
+                {
+                    int recent = RatedState.RecentChange(status);
+                    _line.Values = status.History;
+                    _line.style.visibility = status.History != null && status.History.Length > 1 ? Visibility.Visible : Visibility.Hidden;
+                    _recent.text = recent == 0 ? "" : $"{RatedState.Signed(recent)} this month";
+                    _recent.EnableInClassList("is-loss", recent < 0);
+                    return;
+                }
+                float now = RatedState.Progress(status.Rating, status.Best);
+                float before = Math.Min(now, RatedState.Progress(status.Rating - Math.Max(0, change ?? 0), status.Best));
+                _fill.style.width = Length.Percent(before * 100f);
+                _fill.style.backgroundColor = RankBadge.RobotColorOf(_theme, level);
+                _gain.style.width = Length.Percent((now - before) * 100f);
+            }
+        }
+
+        private RatedController _rated;
+        private ReminderController _reminder;
+        private RatingView _homeRating, _puzzlesRating, _dailyRating, _ratedNow, _ratedAfter;
+        private Button _homeRated, _puzzlesPlay, _ratedGiveUp, _ratedNext, _ratedWatch, _ratedRetry, _ratedShare, _ratedNextLevel;
+        private VisualElement _ratedNowCard, _ratedBoardCard, _ratedResultCard, _ratedLevelCard, _ratedSquares, _dailyRatedSlot;
+        private Label _speedGone, _ratedHeadline, _ratedDetail, _ratedFacts, _ratedNotice, _ratedLevelTitle, _ratedLevelNumber, _ratedLevelChange;
+        private VisualElement _speedFill, _sheetSpeed, _sheetSpeedFill, _puzzlesRows;
+        private RatingLine _puzzlesLine;
+        private Label _puzzlesRecent, _puzzlesBoardNote;
+        private readonly List<VisualElement> _ranks = new List<VisualElement>();
+        private RatingLeaderboard _shownRatingBoard;
+        private readonly List<VisualElement> _levelPawns = new List<VisualElement>(), _levelSteps = new List<VisualElement>();
+        private RankBadge _ratedLevelTile, _profileTile;
+        private string _shownRatedSquares;
+        private float _giveUpAskedUntil;
+        private long _ratedBoardSeen, _ratedResultSeen, _ratedLevelSeen;
+        private float _ratedSheetAt = -1f;
+
+        private Label _homeDailyFreeze;
+        private VisualElement _homeSaved, _homeSavedDays;
+        private Label _homeSavedTitle, _homeSavedText;
+        private string _shownSavedDays;
+
+        private VisualElement _dailyReminder, _reminderButtons;
+        private Label _dailyReminderTitle, _dailyReminderText;
+        private Button _reminderYes, _reminderEmail, _reminderNo;
+        private bool _reminderShowHow, _launchedDaily;
+        private VisualElement _reminderRow, _reminderTimeRow, _reminderEmailRow;
+        private Label _reminderTime, _reminderMessage;
+
+        private void BindRated()
+        {
+            _screens[Screen.Rated] = _root.Q("screen-rated");
+            _homeRating = new RatingView(Theme, _root.Q("home-rating-slot"), line: true);
+            _dailyRatedSlot = _root.Q("daily-rating-slot");
+            _dailyRating = new RatingView(Theme, _dailyRatedSlot);
+            _ratedNow = new RatingView(Theme, _root.Q("rated-now-slot"));
+            _ratedAfter = new RatingView(Theme, _root.Q("rated-after-slot"));
+            _homeRated = Click("home-rated", OpenRated);
+            Click("daily-one-more", OpenRated);
+
+            _ratedNowCard = _root.Q("rated-now");
+            _ratedBoardCard = _root.Q("rated-board");
+            _ratedResultCard = _root.Q("rated-result");
+            _ratedLevelCard = _root.Q("rated-level");
+            _speedFill = _root.Q("rated-speed-fill");
+            _speedGone = _root.Q<Label>("rated-speed-gone");
+            _sheetSpeed = _root.Q("sheet-speed");
+            _sheetSpeedFill = _root.Q("sheet-speed-fill");
+            _ratedGiveUp = Click("rated-give-up", GiveUpRated);
+            _ratedHeadline = _root.Q<Label>("rated-headline");
+            _ratedDetail = _root.Q<Label>("rated-detail");
+            _ratedFacts = _root.Q<Label>("rated-facts");
+            _ratedSquares = _root.Q("rated-squares");
+            _ratedNext = Click("rated-next", _rated.Next);
+            _ratedWatch = Click("rated-watch", () =>
+            {
+                _rated.WatchShortest();
+                _ratedSheetAt = -1f;
+                _sheetTarget = 0f;
+            });
+            Click("rated-done", () => Choose(Screen.Puzzles));
+            Click("rated-level-done", () => Choose(Screen.Puzzles));
+            _ratedNotice = _root.Q<Label>("rated-notice");
+            _ratedRetry = Click("rated-retry", _rated.Retry);
+
+            _ratedLevelTile = new RankBadge(Theme, 104f);
+            _root.Q("rated-level-tile").Add(_ratedLevelTile);
+            _ratedLevelTitle = _root.Q<Label>("rated-level-title");
+            _ratedLevelNumber = _root.Q<Label>("rated-level-number");
+            _ratedLevelChange = _root.Q<Label>("rated-level-change");
+            VisualElement crew = _root.Q("rated-level-crew"), steps = _root.Q("rated-level-steps");
+            for (int i = 0; i < 4; i++)
+            {
+                VisualElement pawn = Pawn("tutorial-pawn", 40f);
+                pawn.style.transitionDelay = new List<TimeValue> { new TimeValue(0.25f + 0.09f * i), new TimeValue(0.25f + 0.09f * i) };
+                crew.Add(pawn);
+                _levelPawns.Add(pawn);
+            }
+            for (int i = 0; i < RatingRules.LevelCount; i++)
+            {
+                RatingLevel level = RatingRules.Level(i);
+                var step = new VisualElement();
+                step.AddToClassList("level-step");
+                step.Add(new RankBadge(Theme, 34f, i));
+                step.Add(new Label(RatedState.Number(level.From)));
+                steps.Add(step);
+                _levelSteps.Add(step);
+            }
+            _ratedNextLevel = Click("rated-level-next", _rated.Next);
+            _ratedShare = Click("rated-level-share", _rated.ShareLevel);
+
+            _profileTile = new RankBadge(Theme, 26f);
+            _profileTile.AddToClassList("profile-tile");
+            _profileName.parent.Add(_profileTile);
+
+            BindPuzzles();
+            BindReminder();
+            _daily.PlayerChanging += _rated.ChangePlayer;
+            _daily.PlayerChanged += _reminder.Forget;
+            _account.SignedInNow += _reminder.Reload;
+        }
+
+        // The Puzzles tab: the rating and the leaderboard. No board yet, so no clock.
+        private void BindPuzzles()
+        {
+            _screens[Screen.Puzzles] = _root.Q("screen-puzzles");
+            _puzzlesRating = new RatingView(Theme, _root.Q("puzzles-rating-slot"), size: 76f);
+            _puzzlesLine = new RatingLine();
+            _root.Q("puzzles-line-slot").Add(_puzzlesLine);
+            _puzzlesRecent = _root.Q<Label>("puzzles-recent");
+            _puzzlesPlay = Click("puzzles-play", OpenRated);
+            _puzzlesRows = _root.Q("puzzles-rows");
+            _puzzlesBoardNote = _root.Q<Label>("puzzles-board-note");
+            VisualElement ranks = _root.Q("puzzles-ranks");
+            for (int i = RatingRules.LevelCount - 1; i >= 0; i--)
+            {
+                RatingLevel level = RatingRules.Level(i);
+                var row = new VisualElement();
+                row.AddToClassList("rank-row");
+                row.Add(new RankBadge(Theme, 32f, i));
+                var name = new Label(level.Name);
+                name.AddToClassList("lb-name");
+                row.Add(name);
+                var from = new Label(RatedState.Number(level.From));
+                from.AddToClassList("lb-streak");
+                row.Add(from);
+                ranks.Add(row);
+                _ranks.Insert(0, row);
+            }
+        }
+
+        private void ShowPuzzles()
+        {
+            _rated.RefreshLeaderboard();
+            RatingStatus status = _rated.State.Status;
+            _puzzlesRating.Show(status);
+            bool line = status.History != null && status.History.Length > 1;
+            Display(_puzzlesLine.parent.parent, line);
+            _puzzlesLine.Values = status.History;
+            int recent = RatedState.RecentChange(status);
+            _puzzlesRecent.text = recent == 0 ? "Last 30 days" : $"{RatedState.Signed(recent)} this month";
+            _puzzlesPlay.text = PuzzleWaiting ? "Back to your puzzle" : "Play";
+            int rank = RatingRules.LevelOf(status.Best).Index;
+            for (int i = 0; i < _ranks.Count; i++)
+                _ranks[i].EnableInClassList("is-me", i == rank);
+
+            RatingLeaderboard board = _rated.Leaderboard;
+            if (board == null)
+            {
+                _puzzlesRows.Clear();
+                _shownRatingBoard = null;
+                _puzzlesBoardNote.text = "Loading...";
+            }
+            else if (board != _shownRatingBoard)
+            {
+                _shownRatingBoard = board;
+                _puzzlesRows.Clear();
+                foreach (RatingEntry entry in board.Top)
+                    _puzzlesRows.Add(RatingRow(entry.Rank, entry.IsMe ? "You" : entry.Name, entry.Rating, entry.Best, entry.IsMe));
+                if (board.MyRank > 0 && !Array.Exists(board.Top, e => e.IsMe))
+                    _puzzlesRows.Add(RatingRow(board.MyRank, "You", status.Rating, status.Best, true));
+                _puzzlesBoardNote.text = board.Needed > 0 ? $"Finish {board.Needed} {(status.Played > 0 ? "more " : "")}{(board.Needed == 1 ? "puzzle" : "puzzles")} to get on it." : "";
+            }
+            Display(_puzzlesBoardNote, _puzzlesBoardNote.text.Length > 0);
+        }
+
+        private VisualElement RatingRow(int place, string name, int rating, int best, bool me)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("lb-row");
+            row.EnableInClassList("is-me", me);
+            var rank = new Label(place.ToString());
+            rank.AddToClassList("lb-rank");
+            if (place <= 3)
+                rank.AddToClassList($"lb-rank--{place}");
+            var badge = new RankBadge(Theme, 26f, RatingRules.LevelOf(best).Index);
+            badge.AddToClassList("lb-badge");
+            var who = new Label(name);
+            who.AddToClassList("lb-name");
+            var number = new Label(RatedState.Number(rating));
+            number.AddToClassList("lb-streak");
+            row.Add(rank);
+            row.Add(badge);
+            row.Add(who);
+            row.Add(number);
+            return row;
+        }
+
+        private bool PuzzleWaiting => _rated.State.Status.Waiting || _rated.State.Stage == RatedStage.Playing;
+
+        private void OpenRated()
+        {
+            if (_game.Match.InLobby)
+            {
+                AskToLeave(OpenRated);
+                return;
+            }
+            if (_daily.State.IsActive || _daily.Archive.IsOpen)
+                _daily.Close(backToPractice: true);
+            _chosen = Screen.Puzzles;
+            _rated.Open();
+        }
+
+        // It costs rating, so the first click only asks.
+        private void GiveUpRated()
+        {
+            if (Time.time >= _giveUpAskedUntil)
+            {
+                _giveUpAskedUntil = Time.time + 4f;
+                return;
+            }
+            _giveUpAskedUntil = 0f;
+            _sheetTarget = 0f; // the shortest plays on the board
+            _rated.GiveUp();
+        }
+
+        private static void Display(VisualElement element, bool shown) => element.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+
+        // The rating wherever it's shown outside the rated screen.
+        private void ShowRating(Screen screen)
+        {
+            RatingStatus status = _rated.State.Status;
+            if ((screen == Screen.Home && !_tutorial.IsActive) || screen == Screen.Puzzles || screen == Screen.Daily)
+                _rated.RefreshStatus();
+            _profileTile.Level = RatingRules.LevelOf(status.Best).Index;
+            Display(_profileTile, status.Played > 0);
+            Display(_sheetSpeed, screen == Screen.Rated && _rated.State.Stage == RatedStage.Playing);
+            if (screen == Screen.Home)
+            {
+                _homeRating.Show(status);
+                _homeRated.text = PuzzleWaiting ? "Back to your puzzle" : "Play a puzzle";
+            }
+            else if (screen == Screen.Puzzles)
+                ShowPuzzles();
+            else if (screen == Screen.Daily)
+                _dailyRating.Show(status);
+        }
+
+        private void ShowRated()
+        {
+            RatedState rated = _rated.State;
+            bool result = rated.Result != null, sending = rated.Stage == RatedStage.Sending, loading = rated.Stage == RatedStage.Loading;
+            bool level = result && rated.NewLevel != null;
+            bool board = rated.Stage == RatedStage.Playing || sending;
+            Display(_ratedNowCard, !result && !(Compact && board));
+            Display(_ratedBoardCard, board);
+            Display(_ratedResultCard, result && !level);
+            Display(_ratedLevelCard, level);
+            Display(_ratedGiveUp, rated.Stage == RatedStage.Playing);
+            Display(_ratedRetry, rated.Stage == RatedStage.Error);
+            string notice = rated.Stage == RatedStage.Error ? rated.Error : sending ? "Checking..." : loading && !result ? "Finding your puzzle..." : "";
+            _ratedNotice.text = notice;
+            Display(_ratedNotice, notice.Length > 0);
+
+            _ratedNow.Show(rated.Status);
+            if (board)
+            {
+                float left = rated.SpeedLeft(Time.time);
+                _speedFill.style.width = _sheetSpeedFill.style.width = Length.Percent(left * 100f);
+                _speedGone.text = left > 0f ? "" : "Gone";
+                _ratedGiveUp.text = Time.time < _giveUpAskedUntil
+                    ? $"Sure? {(Touch ? "Tap" : "Click")} again to give up" : "Give up and see the shortest";
+            }
+            foreach (Button next in new[] { _ratedNext, _ratedNextLevel })
+            {
+                next.text = loading ? "Finding a puzzle..." : "Next puzzle";
+                next.SetEnabled(!loading);
+            }
+            if (result)
+                ShowRatedResult(rated, level);
+
+            // Compact: the board while playing and for the shortest, then the result.
+            if (rated.Stage == RatedStage.Playing && _ratedBoardSeen != rated.BoardId)
+            {
+                _ratedBoardSeen = rated.BoardId;
+                _giveUpAskedUntil = 0f;
+                _ratedSheetAt = -1f;
+                _sheetTarget = 0f;
+            }
+            if (rated.Stage == RatedStage.Done && _ratedResultSeen != rated.BoardId && (rated.Result.Moves > 0 || Session.ReplayFinished))
+            {
+                _ratedResultSeen = rated.BoardId;
+                _ratedSheetAt = Time.time + 1f;
+            }
+            if (_ratedSheetAt > 0f && Time.time >= _ratedSheetAt)
+            {
+                _ratedSheetAt = -1f;
+                _sheetTarget = 1f;
+            }
+        }
+
+        private void ShowRatedResult(RatedState rated, bool level)
+        {
+            RatedResult result = rated.Result;
+            if (level)
+            {
+                _ratedLevelTile.Level = rated.NewLevel.Index;
+                _ratedLevelTitle.text = $"You made {rated.NewLevel.Name}";
+                _ratedLevelNumber.text = RatedState.Number(result.Status.Rating);
+                _ratedLevelChange.text = RatedState.Signed(result.Change);
+                _ratedShare.text = _rated.Copied ? "Copied!" : "Share";
+                for (int i = 0; i < _levelSteps.Count; i++)
+                    _levelSteps[i].EnableInClassList("is-current", i == rated.NewLevel.Index);
+                if (_ratedLevelSeen == result.Id)
+                    return;
+                _ratedLevelSeen = result.Id;
+                for (int i = 0; i < _levelPawns.Count; i++)
+                {
+                    VisualElement pawn = _levelPawns[i];
+                    PaintPawn(pawn, Theme.RobotColor((RobotColor)i));
+                    if (_still)
+                        continue;
+                    pawn.AddToClassList("is-hidden");
+                    pawn.schedule.Execute(() => pawn.RemoveFromClassList("is-hidden")).ExecuteLater(60);
+                }
+                return;
+            }
+            _ratedHeadline.text = rated.Headline;
+            _ratedDetail.text = rated.Detail;
+            Display(_ratedDetail, rated.Detail.Length > 0);
+            _ratedFacts.text = rated.Facts;
+            _ratedAfter.Show(result.Status, result.Change);
+            Display(_ratedWatch, result.Moves != rated.Shortest.Length);
+            FillSquares(_ratedSquares, rated.Moves ?? new Move[0], ref _shownRatedSquares);
+        }
+
+        // A square per move in the robot's colour, with the way it went; rebuilt only when the moves change.
+        private void FillSquares(VisualElement squares, Move[] moves, ref string shown)
+        {
+            string key = string.Join(",", moves);
+            // Loading the next board clears the moves while the result is still up.
+            if (key == shown || (moves.Length == 0 && _rated.State.Stage == RatedStage.Loading && squares == _ratedSquares))
+                return;
+            shown = key;
+            squares.Clear();
+            Display(squares, moves.Length > 0);
+            foreach (Move move in moves)
+            {
+                var square = new VisualElement();
+                square.AddToClassList("square");
+                square.style.backgroundColor = Theme.RobotColor(move.Robot);
+                // Direction runs clockwise from Up, a quarter turn each.
+                var arrow = new VisualElement();
+                arrow.AddToClassList("square-arrow");
+                arrow.style.backgroundImage = new StyleBackground(ShapeSprites.Arrow);
+                arrow.style.unityBackgroundImageTintColor = move.Robot == RobotColor.Yellow
+                    ? new Color(0.11f, 0.11f, 0.16f, 0.85f) : new Color(1f, 1f, 1f, 0.95f);
+                arrow.style.rotate = new Rotate(90f * (int)move.Direction);
+                square.Add(arrow);
+                squares.Add(square);
+            }
+        }
+
+        // ---- The streak freeze ----
+
+        // The day after a missed one: the streak is still going, and why.
+        private void ShowSavedStreak(HomeDaily home)
+        {
+            bool saved = home.HasData && home.JustSaved;
+            Display(_homeSaved, saved);
+            if (!saved)
+                return;
+            _homeSavedTitle.text = $"Still {Days(home.Streak)}";
+            _homeSavedText.text = home.SavedLine;
+            string key = home.Number + "/" + home.Streak;
+            if (key == _shownSavedDays)
+                return;
+            _shownSavedDays = key;
+            _homeSavedDays.Clear();
+            foreach (StreakDay day in home.LastDays())
+            {
+                var column = new VisualElement();
+                column.AddToClassList("saved-day");
+                var tile = new VisualElement();
+                tile.AddToClassList("saved-tile");
+                tile.EnableInClassList("is-solved", day.Solved);
+                tile.EnableInClassList("is-frozen", day.Frozen);
+                bool solved = day.Solved, frozen = day.Frozen;
+                tile.generateVisualContent += context => DrawDayMark(context, solved, frozen);
+                column.Add(tile);
+                column.Add(new Label(day.Letters));
+                _homeSavedDays.Add(column);
+            }
+        }
+
+        private static void DrawDayMark(MeshGenerationContext context, bool solved, bool frozen)
+        {
+            if (!solved && !frozen)
+                return;
+            var center = new Vector2(context.visualElement.layout.width, context.visualElement.layout.height) / 2f;
+            Painter2D painter = context.painter2D;
+            painter.lineCap = LineCap.Round;
+            painter.lineJoin = LineJoin.Round;
+            painter.strokeColor = solved ? Color.white : new Color32(0xcf, 0xe5, 0xff, 255);
+            painter.lineWidth = solved ? 3f : 2.4f;
+            painter.BeginPath();
+            if (solved)
+            {
+                painter.MoveTo(center + new Vector2(-6f, 0.5f));
+                painter.LineTo(center + new Vector2(-1.8f, 5f));
+                painter.LineTo(center + new Vector2(6.5f, -4.5f));
+            }
+            else
+                for (int i = 0; i < 3; i++)
+                {
+                    float turn = Mathf.PI * (0.5f + i / 3f);
+                    var arm = new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)) * 8f;
+                    painter.MoveTo(center - arm);
+                    painter.LineTo(center + arm);
+                }
+            painter.Stroke();
+        }
+
+        // ---- The daily reminder: the offer after the daily, and Settings ----
+
+        private void BindReminder()
+        {
+            _homeDailyFreeze = _root.Q<Label>("home-daily-freeze");
+            _homeSaved = _root.Q("home-saved");
+            _homeSavedDays = _root.Q("home-saved-days");
+            _homeSavedTitle = _root.Q<Label>("home-saved-title");
+            _homeSavedText = _root.Q<Label>("home-saved-text");
+
+            _dailyReminder = _root.Q("daily-reminder");
+            _reminderButtons = _root.Q("reminder-buttons");
+            _dailyReminderTitle = _root.Q<Label>("reminder-title");
+            _dailyReminderText = _root.Q<Label>("reminder-text");
+            _reminderYes = Click("reminder-yes", () =>
+            {
+                if (_reminder.Way == ReminderWay.HomeScreen)
+                    _reminderShowHow = true;
+                else
+                    _reminder.TurnOn(byEmail: false, fromOffer: true);
+            });
+            _reminderEmail = Click("reminder-email", () => RemindByEmail(fromOffer: true));
+            _reminderNo = Click("reminder-no", _reminder.Decline);
+
+            VisualElement list = _root.Q("settings-reminder");
+            _reminderRow = AddRow(list);
+            AddSwitch(_reminderRow, "Daily reminder", () => _reminder.Info != null && _reminder.Info.On, ToggleReminder);
+            _reminderTimeRow = AddRow(list);
+            _reminderTimeRow.Add(SettingLabel("Time"));
+            var stepper = new VisualElement();
+            stepper.AddToClassList("mini-stepper");
+            _reminderTime = new Label();
+            _reminderTime.AddToClassList("mini-stepper-value");
+            stepper.Add(HourButton("−", -1));
+            stepper.Add(_reminderTime);
+            stepper.Add(HourButton("+", 1));
+            _reminderTimeRow.Add(stepper);
+            _reminderEmailRow = AddRow(list);
+            AddSwitch(_reminderEmailRow, "Send it by email", () => _reminder.Info != null && _reminder.Info.ByEmail,
+                () => _reminder.TurnOn(!_reminder.Info.ByEmail));
+            _reminderMessage = new Label();
+            _reminderMessage.AddToClassList("setting-hint");
+            _reminderMessage.AddToClassList("reminder-message");
+            list.Add(_reminderMessage);
+
+            ReminderPush.Clicked += () =>
+            {
+                UsageTracker.Track("reminder_open");
+                OpenDaily();
+            };
+            ReminderPush.ListenForClicks();
+        }
+
+        private Button HourButton(string text, int step)
+        {
+            var button = new Button { text = text };
+            button.AddToClassList("btn");
+            AddShadow(button);
+            button.clicked += () =>
+            {
+                if (_reminder.Info != null)
+                    _reminder.SetHour(_reminder.Info.Hour + step);
+                button.Blur();
+            };
+            return button;
+        }
+
+        // Email goes to the account's address, so a guest signs in first.
+        private void RemindByEmail(bool fromOffer = false)
+        {
+            if (!string.IsNullOrEmpty(_reminder.Info?.Email))
+                _reminder.TurnOn(byEmail: true, fromOffer);
+            else if (!_profilePopover.ClassListContains("is-open"))
+                TogglePopover(_profilePopover);
+        }
+
+        private void ToggleReminder()
+        {
+            if (_reminder.Info == null)
+                return;
+            if (_reminder.Info.On)
+                _reminder.TurnOff();
+            else if (_reminder.Way == ReminderWay.Push)
+                _reminder.TurnOn(byEmail: false);
+            else
+                RemindByEmail();
+        }
+
+        private void ShowReminder(Screen screen)
+        {
+            _reminder.Tick();
+            if (_game.LaunchedIntoDaily && !_launchedDaily)
+            {
+                _launchedDaily = true;
+                OpenDaily();
+            }
+            bool settings = _settings.ClassListContains("is-open");
+            bool solved = screen == Screen.Daily && _daily.State.Stage == DailyStage.Playing && _daily.State.HasSolved;
+            if (settings || solved)
+                _reminder.Load();
+            ReminderInfo info = _reminder.Info;
+            ReminderWay way = settings || solved ? _reminder.Way : ReminderWay.None;
+
+            bool offer = solved && info != null && (_reminder.JustTurnedOn || (!info.On && way != ReminderWay.None && !_reminder.Declined));
+            Display(_dailyReminder, offer);
+            if (offer)
+            {
+                bool on = info.On, guest = string.IsNullOrEmpty(info.Email);
+                _dailyReminderTitle.text = on ? "Reminder on" : "Remind you tomorrow?";
+                string phone = guest
+                    ? "Sign in first to bring your streak. Then in Safari tap Share, Add to Home Screen, and open Ricochet from there."
+                    : "In Safari tap Share, then Add to Home Screen, and open Ricochet from there.";
+                _dailyReminderText.text = on ? $"See you at {ReminderOffer.Hour(info.Hour)}. Change it in Settings."
+                    : _reminder.Message ?? (way != ReminderWay.HomeScreen ? "One a day, and only if you haven't solved it."
+                    : _reminderShowHow ? phone
+                    : info.CanEmail ? "Add Ricochet to your Home Screen for notifications, or get an email."
+                    : "Add Ricochet to your Home Screen for notifications.");
+                Display(_reminderButtons, !on);
+                Display(_reminderYes, way == ReminderWay.Push || (way == ReminderWay.HomeScreen && !_reminderShowHow));
+                _reminderYes.text = _reminder.Busy ? "Turning on..." : way == ReminderWay.HomeScreen ? "Show me how" : $"Yes, at {ReminderOffer.Hour(info.Hour)}";
+                Display(_reminderEmail, way == ReminderWay.Email || (way == ReminderWay.HomeScreen && info.CanEmail));
+                _reminderEmail.text = guest ? "Sign in for emails" : "Email me";
+                Display(_reminderNo, way != ReminderWay.HomeScreen || !info.CanEmail || _reminderShowHow);
+                _reminderYes.SetEnabled(!_reminder.Busy);
+                _reminderEmail.SetEnabled(!_reminder.Busy);
+            }
+
+            if (!settings)
+                return;
+            bool available = info != null && (info.On || way != ReminderWay.None);
+            bool canEmail = info != null && info.On && info.CanEmail && !string.IsNullOrEmpty(info.Email) && (way == ReminderWay.Push || !info.ByEmail);
+            Display(_reminderRow, available);
+            Display(_reminderTimeRow, available && info.On);
+            Display(_reminderEmailRow, available && canEmail);
+            if (available)
+                _reminderTime.text = ReminderOffer.Hour(info.Hour);
+            string message = _reminder.Message ?? (available && !info.On && way != ReminderWay.Push && string.IsNullOrEmpty(info.Email)
+                ? "Sign in to get it by email." : "");
+            _reminderMessage.text = message;
+            Display(_reminderMessage, message.Length > 0);
+        }
+    }
+}

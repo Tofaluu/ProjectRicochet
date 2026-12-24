@@ -58,17 +58,20 @@ namespace BackendServer.Services
         private readonly IAccountStore _accounts;
         private readonly IDailyStore _daily;
         private readonly IUsageStore _usage;
+        private readonly IReadOnlyList<IGuestStore> _others;
         private readonly IGoogleTokenValidator _google;
         private readonly TimeProvider _time;
         private readonly ILogger<AccountService> _log;
         private readonly SemaphoreSlim _gate = new(1, 1); // one sign-in at a time: no duplicate accounts from a double tap
 
         public AccountService(IAccountStore accounts, IDailyStore daily, IUsageStore usage, IGoogleTokenValidator google,
-            TimeProvider time, ILogger<AccountService> log, IPasswordBreachCheck passwordBreachCheck, IAccountMail? mail = null)
+            TimeProvider time, ILogger<AccountService> log, IPasswordBreachCheck passwordBreachCheck, IAccountMail? mail = null,
+            IEnumerable<IGuestStore>? others = null)
         {
             _accounts = accounts;
             _daily = daily;
             _usage = usage;
+            _others = others?.ToList() ?? new List<IGuestStore>();
             _google = google;
             _time = time;
             _log = log;
@@ -124,7 +127,11 @@ namespace BackendServer.Services
             else
             {
                 if (account.HomeGuestId != guestId && !deviceIsAnAccount)
+                {
                     merged = await _daily.MergeGuestAsync(guestId, account.HomeGuestId) > 0;
+                    foreach (IGuestStore store in _others)
+                        merged |= await store.MergeGuestAsync(guestId, account.HomeGuestId) > 0;
+                }
                 await _accounts.TouchAsync(account.Id, identity.Email, now);
                 await RecordAsync(UsageService.SignIn, account.HomeGuestId, guestId, now);
             }
@@ -144,7 +151,7 @@ namespace BackendServer.Services
 
         /// <summary>
         /// Deletes the account whose home this guest id is and everything stored under it: daily results, past plays, the
-        /// name, usage events. Other devices still holding the id become fresh guests.
+        /// name, rating, reminder, usage events. Other devices still holding the id become fresh guests.
         /// </summary>
         public async Task DeleteAccountAsync(string guestId)
         {
@@ -155,6 +162,8 @@ namespace BackendServer.Services
                 AccountRecord account = await _accounts.FindByHomeAsync(guestId)
                     ?? throw new HubException("There's no account to delete. Sign in first.");
                 await _daily.DeleteGuestAsync(account.HomeGuestId);
+                foreach (IGuestStore store in _others)
+                    await store.DeleteGuestAsync(account.HomeGuestId);
                 await _usage.DeleteGuestAsync(account.HomeGuestId);
                 await _accounts.DeleteAsync(account.Id);
                 _log.LogInformation("Deleted account {Id}", account.Id);

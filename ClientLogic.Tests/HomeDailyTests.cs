@@ -183,5 +183,38 @@ namespace ClientLogic.Tests
             Assert.Equal((5, 5), DailyRules.Lengths(DayOfWeek.Monday));
             Assert.Equal((15, 16), DailyRules.Lengths(DayOfWeek.Sunday));
         }
+
+        [Fact]
+        public void AFreeze_KeepsTheStreak_AndSaysSoTheNextDay()
+        {
+            // Friday 2027-01-08 is No. 84; Thursday was missed.
+            var home = new HomeDaily();
+            DailyDay[] days = { Day(80, "2027-01-04", 5, 5), Day(81, "2027-01-05", 6, 7), Day(82, "2027-01-06", 8, 8), Day(83, "2027-01-07", 10, 0), Day(84, "2027-01-08", 12, 0) };
+            home.OnCalendar(new DailyCalendar { Today = 84, Days = days });
+            Assert.Equal(3, home.Streak);
+            Assert.True(home.JustSaved);
+            Assert.Equal("next freeze Monday", home.FreezeLine);
+            Assert.Equal("Your freeze covered Thursday. You get a new one on Monday.", home.SavedLine);
+            Assert.Equal(WeekBarKind.Frozen, home.Week()[3].Kind);
+            StreakDay[] last = home.LastDays();
+            Assert.Equal("Th", last[5].Letters);
+            Assert.True(last[5].Frozen && !last[5].Solved && last[4].Solved && !last[6].Solved && !last[6].Frozen);
+
+            days[4].BestMoves = 13;
+            home.OnCalendar(new DailyCalendar { Today = 84, Days = days });
+            Assert.False(home.JustSaved);
+            Assert.Equal(4, home.Streak);
+        }
+
+        [Fact]
+        public void AFreezeWaits_WhileNothingWasMissed()
+        {
+            var home = new HomeDaily();
+            home.OnCalendar(new DailyCalendar { Today = 81, Days = new[] { Day(80, "2027-01-04", 5, 5), Day(81, "2027-01-05", 6, 0) } });
+            Assert.Equal("1 freeze ready", home.FreezeLine);
+            Assert.False(home.JustSaved);
+            home.OnCalendar(new DailyCalendar { Today = 81, Days = new[] { Day(81, "2027-01-05", 6, 0) } });
+            Assert.Equal("", home.FreezeLine);
+        }
     }
 }

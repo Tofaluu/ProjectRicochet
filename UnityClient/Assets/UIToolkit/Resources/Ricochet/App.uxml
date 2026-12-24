@@ -28,6 +28,7 @@
             </ui:VisualElement>
             <ui:Button name="nav-home" text="Home" class="nav-item" />
             <ui:Button name="nav-daily" text="Daily puzzle" class="nav-item" />
+            <ui:Button name="nav-puzzles" text="Puzzles" class="nav-item" />
             <ui:Button name="nav-play" text="Play with friends" class="nav-item" />
             <ui:Button name="nav-practice" text="Practice" class="nav-item" />
             <ui:VisualElement class="spacer" />
@@ -106,22 +107,33 @@
                             <ui:Button name="home-daily-again" text="Keep going" class="btn btn--daily" />
                             <ui:Button name="home-daily-share" text="Share" class="btn" />
                         </ui:VisualElement>
-                        <ui:Label name="home-daily-streak" text="" class="home-daily-streak" />
+                        <ui:VisualElement class="home-daily-foot">
+                            <ui:Label name="home-daily-streak" text="" class="home-daily-streak" />
+                            <ui:Label name="home-daily-freeze" text="" class="home-daily-freeze" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
 
-                    <ui:Button name="home-play" class="home-link">
-                        <ui:VisualElement name="home-crew" class="home-crew" picking-mode="Ignore" />
-                        <ui:VisualElement class="home-link-text" picking-mode="Ignore">
-                            <ui:Label text="Play with friends" class="home-link-title" picking-mode="Ignore" />
-                        </ui:VisualElement>
-                        <ui:Label text="›" class="home-link-arrow" picking-mode="Ignore" />
-                    </ui:Button>
+                    <!-- The day after a streak freeze covered a missed one. -->
+                    <ui:VisualElement name="home-saved" class="card card--gold home-saved">
+                        <ui:Label name="home-saved-title" text="" class="h2" />
+                        <ui:Label name="home-saved-text" text="" class="muted body gap-m" />
+                        <ui:VisualElement name="home-saved-days" class="saved-days" />
+                    </ui:VisualElement>
 
-                    <ui:VisualElement class="card home-practice">
-                        <ui:Label text="Practice" class="home-link-title gap-s" />
-                        <ui:VisualElement name="home-puzzle-row" class="setting-row gap-s" />
-                        <ui:VisualElement name="home-stepper-slot" />
-                        <ui:Button name="home-practice-open" text="Start practicing" class="btn compact-only home-practice-open" />
+                    <ui:VisualElement class="card home-rating">
+                        <ui:VisualElement name="home-rating-slot" />
+                        <ui:Button name="home-rated" text="Play a puzzle" class="btn rating-play" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="home-links">
+                        <ui:Button name="home-play" class="home-link">
+                            <ui:VisualElement name="home-crew" class="home-crew" picking-mode="Ignore" />
+                            <ui:Label name="home-play-title" text="Play with friends" class="home-link-title" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="home-practice" class="home-link home-link--last">
+                            <ui:VisualElement name="home-practice-pawn" class="home-crew" picking-mode="Ignore" />
+                            <ui:Label text="Practice" class="home-link-title" picking-mode="Ignore" />
+                        </ui:Button>
                     </ui:VisualElement>
                     <ui:Button name="home-tutorial" text="Play the tutorial" class="btn btn--ghost btn--small tutorial-replay" />
                 </ui:VisualElement>
@@ -129,7 +141,7 @@
                 <ui:VisualElement name="screen-practice" class="screen">
                     <ui:Label text="Practice" class="h1 gap-s" />
                     <ui:VisualElement class="card">
-                        <ui:Label text="PUZZLE MODE" class="h3 gap-s" />
+                        <ui:Label text="BOARDS" class="h3 gap-s" />
                         <ui:VisualElement name="practice-puzzle-row" class="setting-row gap-s" />
                         <ui:VisualElement name="practice-stepper-slot" />
                     </ui:VisualElement>
@@ -176,10 +188,23 @@
                         </ui:VisualElement>
                         <ui:Label name="daily-detail" text="" class="muted body gap-m" />
                         <ui:VisualElement name="daily-squares" class="squares gap-m" />
-                        <ui:Button name="daily-copy" text="Share" class="btn btn--daily" />
+                        <ui:VisualElement name="daily-rating-slot" class="daily-rating" />
+                        <ui:VisualElement class="row daily-actions">
+                            <ui:Button name="daily-one-more" text="One more" class="btn btn--daily daily-one-more" />
+                            <ui:Button name="daily-copy" text="Share" class="btn daily-share" />
+                        </ui:VisualElement>
                         <ui:Button name="daily-share-image" text="Share image" class="link-quiet" />
                         <ui:Button name="daily-retry" text="Try again" class="btn btn--primary" />
                         <ui:Label name="daily-notice" text="" class="notice" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="daily-reminder" class="card">
+                        <ui:Label name="reminder-title" text="" class="reminder-title" />
+                        <ui:Label name="reminder-text" text="" class="muted small" />
+                        <ui:VisualElement name="reminder-buttons" class="reminder-buttons">
+                            <ui:Button name="reminder-yes" text="" class="btn btn--small" />
+                            <ui:Button name="reminder-email" text="Email me" class="btn btn--small" />
+                            <ui:Button name="reminder-no" text="No thanks" class="link-quiet reminder-no" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement name="daily-board" class="card">
                         <ui:VisualElement class="row row--spread gap-s">
@@ -191,6 +216,7 @@
                         </ui:VisualElement>
                         <ui:Label name="daily-rank" text="" class="muted small gap-s" />
                         <ui:VisualElement name="daily-rows" />
+                        <ui:Button name="daily-all" text="" class="link-quiet lb-all" />
                         <ui:Label name="daily-board-empty" text="" class="muted small" />
                     </ui:VisualElement>
                     <ui:VisualElement name="daily-past" class="card">
@@ -202,6 +228,79 @@
                     </ui:VisualElement>
                     <ui:Label name="daily-next" text="" class="muted small gap-m" style="-unity-text-align: middle-center;" />
                     <ui:Button name="daily-back" text="Back to practice" class="btn" />
+                </ui:VisualElement>
+
+                <!-- The Puzzles tab: the rating, the ranks and the leaderboard. -->
+                <ui:VisualElement name="screen-puzzles" class="screen">
+                    <ui:Label text="Puzzles" class="h1 gap-m" />
+                    <ui:VisualElement class="puzzle-columns">
+                        <ui:VisualElement name="puzzles-left" class="puzzle-column">
+                            <ui:VisualElement class="card">
+                                <ui:VisualElement name="puzzles-rating-slot" class="puzzles-rating" />
+                                <ui:VisualElement class="row row--spread puzzles-trend">
+                                    <ui:Label name="puzzles-recent" text="" class="muted small" />
+                                    <ui:VisualElement name="puzzles-line-slot" />
+                                </ui:VisualElement>
+                                <ui:Button name="puzzles-play" text="Play" class="btn btn--daily puzzles-play" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="puzzles-ranks-card" class="card">
+                                <ui:Label text="RANKS" class="h3 gap-s" />
+                                <ui:VisualElement name="puzzles-ranks" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement name="puzzles-right" class="puzzle-column puzzle-column--last">
+                            <ui:VisualElement class="card">
+                                <ui:Label text="LEADERBOARD" class="h3 gap-s" />
+                                <ui:VisualElement name="puzzles-rows" />
+                                <ui:Label name="puzzles-board-note" text="" class="muted small puzzles-note" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="screen-rated" class="screen">
+                    <ui:Label text="Puzzle" class="h1 gap-s rated-title" />
+                    <ui:VisualElement name="rated-now" class="card">
+                        <ui:VisualElement name="rated-now-slot" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="rated-board" class="card">
+                        <ui:VisualElement class="row row--spread gap-m">
+                            <ui:Label text="Speed bonus" class="rated-board-label" />
+                            <ui:Label name="rated-speed-gone" text="" class="muted small" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="speed-bar gap-m">
+                            <ui:VisualElement name="rated-speed-fill" class="speed-fill" />
+                        </ui:VisualElement>
+                        <ui:Label text="Your first solution counts. Only the shortest gets the bonus." class="muted small rated-note" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="rated-result" class="card">
+                        <ui:Label name="rated-headline" text="" class="h2" />
+                        <ui:Label name="rated-detail" text="" class="muted body" />
+                        <ui:VisualElement name="rated-squares" class="squares rated-squares" />
+                        <ui:Label name="rated-facts" text="" class="muted small rated-facts" />
+                        <ui:VisualElement name="rated-after-slot" class="rated-after" />
+                        <ui:Button name="rated-next" text="Next puzzle" class="btn btn--daily rated-next" />
+                        <ui:Button name="rated-watch" text="Watch the shortest" class="btn rated-watch" />
+                        <ui:Button name="rated-done" text="Done for today" class="link-quiet rated-done" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="rated-level" class="card card--daily rated-level">
+                        <ui:VisualElement name="rated-level-tile" />
+                        <ui:Label name="rated-level-title" text="" class="rated-level-title" />
+                        <ui:VisualElement class="row">
+                            <ui:Label name="rated-level-number" text="" class="rated-level-number" />
+                            <ui:Label name="rated-level-change" text="" class="rated-level-number rated-level-change" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="rated-level-crew" class="rated-level-crew" />
+                        <ui:VisualElement name="rated-level-steps" class="level-steps" />
+                        <ui:Button name="rated-level-next" text="Next puzzle" class="btn btn--daily rated-next rated-wide" />
+                        <ui:VisualElement class="row">
+                            <ui:Button name="rated-level-share" text="Share" class="link-quiet" />
+                            <ui:Button name="rated-level-done" text="Done for today" class="link-quiet" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label name="rated-notice" text="" class="notice gap-m" />
+                    <ui:Button name="rated-retry" text="Try again" class="btn btn--primary gap-m" />
+                    <ui:Button name="rated-give-up" text="Give up and see the shortest" class="link-quiet" />
                 </ui:VisualElement>
 
                 <!-- Past daily puzzles: a calendar, and the picked day (its board is on the stage, to play again). -->
@@ -234,6 +333,7 @@
                     <ui:VisualElement name="archive-board" class="card">
                         <ui:Label text="That day's leaderboard" class="h2 gap-s" />
                         <ui:VisualElement name="archive-rows" />
+                        <ui:Button name="archive-all" text="" class="link-quiet lb-all" />
                         <ui:Label name="archive-board-empty" text="Nobody solved it on the day." class="muted small" />
                     </ui:VisualElement>
                     <ui:Button name="archive-today" text="Back to today's puzzle" class="link-quiet" />
@@ -249,12 +349,10 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="lobby-code-card" class="card">
                         <ui:Label text="LOBBY CODE" class="h3 gap-s" />
-                        <ui:VisualElement class="row row--spread">
-                            <ui:Label name="lobby-code" text="ABCD" class="code-big" />
-                            <ui:VisualElement class="code-actions">
-                                <ui:Button name="lobby-copy" text="Copy invite link" class="btn btn--small" />
-                                <ui:Button name="lobby-copy-code" text="Copy code" class="btn btn--small" />
-                            </ui:VisualElement>
+                        <ui:Label name="lobby-code" text="ABCD" class="code-big" />
+                        <ui:VisualElement class="code-actions">
+                            <ui:Button name="lobby-copy" text="Copy invite link" class="btn btn--small" />
+                            <ui:Button name="lobby-copy-code" text="Copy code" class="btn btn--small" />
                         </ui:VisualElement>
                         <ui:Label name="lobby-copied" text="" class="notice" />
                     </ui:VisualElement>
@@ -324,6 +422,7 @@
                 <ui:VisualElement class="sheet-handle" picking-mode="Ignore" />
                 <ui:VisualElement class="sheet-row" picking-mode="Ignore">
                     <ui:Label name="sheet-summary" text="" class="sheet-summary" picking-mode="Ignore" />
+                    <ui:VisualElement name="sheet-speed" class="sheet-speed"><ui:VisualElement name="sheet-speed-fill" class="speed-fill" /></ui:VisualElement>
                     <ui:Label name="sheet-toggle" text="More" class="sheet-toggle" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -332,6 +431,7 @@
         <ui:VisualElement name="settings" class="popover">
             <ui:Label text="SETTINGS" class="h3 gap-s" />
             <ui:VisualElement name="settings-list" />
+            <ui:VisualElement name="settings-reminder" />
             <ui:Label name="palette-label" class="setting-label palette-label" />
             <ui:VisualElement name="palette-list" class="swatches" />
             <ui:Label name="board-style-label" class="setting-label palette-label" />
@@ -354,7 +454,7 @@
                 <ui:Button name="account-sign-in" text="Sign in with Google" class="btn btn--small account-provider" />
                 <ui:Button name="account-add-password" text="Add a password" class="btn btn--small account-provider" />
                 <ui:VisualElement name="account-confirm" class="account-confirm">
-                    <ui:Label text="Delete your account? Your streak, daily results and past plays are removed for good." class="small popover-note" />
+                    <ui:Label text="Delete your account? Your streak, rating, daily results and past plays are removed for good." class="small popover-note" />
                     <ui:VisualElement class="row account-actions">
                         <ui:Button name="account-delete-cancel" text="Keep it" class="btn btn--small grow account-gap" />
                         <ui:Button name="account-delete-confirm" text="Delete" class="btn btn--small grow account-delete-confirm" />

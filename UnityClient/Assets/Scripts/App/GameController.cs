@@ -40,6 +40,8 @@ namespace Ricochet.Client.App
 
         /// <summary>Started from a lobby link (?lobby= / -lobby): straight into a match, so no first-time tutorial.</summary>
         public bool LaunchedIntoLobby { get; private set; }
+        /// <summary>Opened from a reminder (?daily=1): straight to today's puzzle.</summary>
+        public bool LaunchedIntoDaily { get; private set; }
         /// <summary>?tutorial=0 / -notutorial: never start the first-time tutorial (automated tests use fresh profiles).</summary>
         public bool SkipTutorial { get; private set; }
 
@@ -131,6 +133,7 @@ namespace Ricochet.Client.App
             string name = QueryValue(Application.absoluteURL, "name");
             string server = QueryValue(Application.absoluteURL, "server");
             string lobby = QueryValue(Application.absoluteURL, "lobby");
+            LaunchedIntoDaily = QueryValue(Application.absoluteURL, "daily") == "1";
             string internalFlag = QueryValue(Application.absoluteURL, "internal");
             string tutorialFlag = QueryValue(Application.absoluteURL, "tutorial");
 #else
@@ -147,6 +150,8 @@ namespace Ricochet.Client.App
             if (internalFlag == "1" || internalFlag == "0")
                 UsageTracker.SetInternal(internalFlag == "1");
             UsageTracker.Track("visit");
+            if (LaunchedIntoDaily)
+                UsageTracker.Track("reminder_open");
             LaunchedIntoLobby = lobby != null;
             SkipTutorial = tutorialFlag == "0";
             if (lobby != null)

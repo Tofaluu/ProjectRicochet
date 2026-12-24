@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 19;
+        public const int ProtocolVersion = 20;
 
         // Client -> server
 
@@ -122,6 +122,41 @@ namespace SharedLogic
 
         /// <summary>(string guestId) returns <see cref="StreakLeaderboard"/>: the longest streaks ever, marking those still going.</summary>
         public const string GetStreakLeaderboard = "GetStreakLeaderboard";
+
+        // Rated boards (protocol 20): the player and the board each have a rating; every board is dealt once per player.
+
+        /// <summary>(string guestId, int protocolVersion) returns <see cref="RatingStatus"/>.</summary>
+        public const string GetRating = "GetRating";
+
+        /// <summary>
+        /// (string guestId, string name, bool nameChanged, int protocolVersion) returns <see cref="RatedBoard"/>: the board
+        /// the player hasn't finished yet, else a new one around their rating. Starts its clock. The name works as in
+        /// <see cref="GetDaily"/>.
+        /// </summary>
+        public const string GetRatedBoard = "GetRatedBoard";
+
+        /// <summary>
+        /// (string guestId, long boardId, byte[] moves) returns <see cref="RatedResult"/>: the player's first solution, or no
+        /// moves to give up. Sending it again returns the same result.
+        /// </summary>
+        public const string FinishRatedBoard = "FinishRatedBoard";
+
+        /// <summary>(string guestId, long boardId) returns the seconds played (double): the board went out of sight.</summary>
+        public const string PauseRated = "PauseRated";
+
+        /// <summary>(string guestId, long boardId) returns the seconds played (double): the board is back in sight.</summary>
+        public const string ResumeRated = "ResumeRated";
+
+        /// <summary>(string guestId) returns <see cref="RatingLeaderboard"/>.</summary>
+        public const string GetRatingLeaderboard = "GetRatingLeaderboard";
+
+        // The daily reminder (protocol 20): one message a day, only if the day's puzzle isn't solved yet.
+
+        /// <summary>(string guestId) returns <see cref="ReminderInfo"/>.</summary>
+        public const string GetReminder = "GetReminder";
+
+        /// <summary>(string guestId, ReminderChange change) returns <see cref="ReminderInfo"/>.</summary>
+        public const string SetReminder = "SetReminder";
 
         // Accounts (protocol 17, optional): an account is a "home" guest id that every signed-in device plays as. Signing in
         // hands the device that id (the device's own progress is merged into it, or becomes it on a first sign-in); signing
@@ -403,6 +438,134 @@ namespace SharedLogic
         public string Name { get; set; }
     }
 
+    /// <summary>A player's rating (<see cref="HubMethods.GetRating"/>).</summary>
+    public class RatingStatus
+    {
+        public int Rating { get; set; }
+
+        /// <summary>The highest so far: it sets the player's level, which is never lost.</summary>
+        public int Best { get; set; }
+
+        /// <summary>Rated boards finished.</summary>
+        public int Played { get; set; }
+
+        /// <summary>The rating at the end of each of the last 30 days, today last (empty before the first board).</summary>
+        public int[] History { get; set; }
+
+        /// <summary>A board is waiting to be finished.</summary>
+        public bool Waiting { get; set; }
+    }
+
+    /// <summary>
+    /// A rated board to solve (<see cref="HubMethods.GetRatedBoard"/>). Its rating is only told with the result, like the
+    /// shortest: it would give the length away.
+    /// </summary>
+    public class RatedBoard
+    {
+        public long Id { get; set; }
+
+        /// <summary><see cref="BoardCodec"/> bytes.</summary>
+        public byte[] Board { get; set; }
+
+        /// <summary>Time already spent on it.</summary>
+        public double SecondsPlayed { get; set; }
+
+        /// <summary>The player's stored name.</summary>
+        public string Name { get; set; }
+
+        public RatingStatus Status { get; set; }
+    }
+
+    /// <summary>The highest puzzle ratings (<see cref="HubMethods.GetRatingLeaderboard"/>).</summary>
+    public class RatingLeaderboard
+    {
+        public RatingEntry[] Top { get; set; }
+
+        /// <summary>The asking player's place; 0 = not on it yet.</summary>
+        public int MyRank { get; set; }
+
+        /// <summary>Boards the asking player still has to finish to get on it.</summary>
+        public int Needed { get; set; }
+
+        public int Players { get; set; }
+    }
+
+    public class RatingEntry
+    {
+        public int Rank { get; set; }
+        public string Name { get; set; }
+        public int Rating { get; set; }
+
+        /// <summary>The highest so far: it sets the level.</summary>
+        public int Best { get; set; }
+        public bool IsMe { get; set; }
+    }
+
+    /// <summary>How a rated board went (<see cref="HubMethods.FinishRatedBoard"/>).</summary>
+    public class RatedResult
+    {
+        public long Id { get; set; }
+
+        /// <summary>0 = gave up.</summary>
+        public int Moves { get; set; }
+
+        /// <summary><see cref="MoveCodec"/> bytes of a shortest solution.</summary>
+        public byte[] Shortest { get; set; }
+
+        public int Change { get; set; }
+
+        /// <summary>The part of <see cref="Change"/> earned by speed.</summary>
+        public int SpeedPoints { get; set; }
+
+        public double Seconds { get; set; }
+
+        /// <summary>The board's rating when it was played.</summary>
+        public int BoardRating { get; set; }
+
+        /// <summary>The highest rating before this board (to tell a new level).</summary>
+        public int BestBefore { get; set; }
+
+        public RatingStatus Status { get; set; }
+    }
+
+    /// <summary>The player's daily reminder (<see cref="HubMethods.GetReminder"/>).</summary>
+    public class ReminderInfo
+    {
+        public bool On { get; set; }
+
+        /// <summary>The hour it's sent, 0-23, where the player lives.</summary>
+        public int Hour { get; set; }
+
+        /// <summary>Sent as an email instead of notifications.</summary>
+        public bool ByEmail { get; set; }
+
+        /// <summary>The server's public key browsers need to subscribe to notifications; empty = notifications are off.</summary>
+        public string PushKey { get; set; }
+
+        /// <summary>The server can email reminders.</summary>
+        public bool CanEmail { get; set; }
+
+        /// <summary>The signed-in account's address reminders would go to; empty for guests.</summary>
+        public string Email { get; set; }
+    }
+
+    /// <summary>A change to the reminder (<see cref="HubMethods.SetReminder"/>).</summary>
+    public class ReminderChange
+    {
+        public bool On { get; set; }
+        public int Hour { get; set; }
+
+        /// <summary>The device's time zone (IANA id).</summary>
+        public string TimeZone { get; set; }
+
+        public bool ByEmail { get; set; }
+
+        /// <summary>This device's notification subscription (empty = unchanged).</summary>
+        public string Endpoint { get; set; }
+        public string P256dh { get; set; }
+        public string Auth { get; set; }
+    }
+
     /// <summary>Today's daily puzzle and how the asking player stands on it (<see cref="HubMethods.GetDaily"/>).</summary>
     public class DailyPuzzleInfo
     {
@@ -436,6 +599,12 @@ namespace SharedLogic
 
         /// <summary>Days in a row solved, counting today if solved, else up to yesterday.</summary>
         public int Streak { get; set; }
+
+        /// <summary>This week's streak freeze is unused (<see cref="StreakRules"/>).</summary>
+        public bool FreezeReady { get; set; }
+
+        /// <summary>The days of the current streak a freeze covered.</summary>
+        public int[] Frozen { get; set; }
     }
 
     /// <summary>The answer to <see cref="HubMethods.SubmitDaily"/>.</summary>

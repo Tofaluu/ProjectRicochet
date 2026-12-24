@@ -126,6 +126,60 @@ namespace SharedLogic
             return Robot.Count;
         }
 
+        /// <summary>
+        /// How many different move sequences solve <paramref name="round"/> in <paramref name="length"/> moves (its shortest
+        /// solution's length), counting up to <paramref name="most"/>. 0 = too many positions to tell.
+        /// </summary>
+        public static int CountShortest(RoundSetup round, int length, int most = 1000, int maxPositions = 3_000_000)
+        {
+            if (round == null) throw new ArgumentNullException(nameof(round));
+            var solver = new Solver(round.Grid);
+            solver.Prepare(round.Robots, round.Target, AllRobots);
+            solver._counted = new Dictionary<ulong, int>();
+            solver._maxNodes = maxPositions;
+            int count = solver.Count(length, most);
+            return solver._aborted ? 0 : count;
+        }
+
+        private Dictionary<ulong, int> _counted;
+
+        // The ways to finish in exactly that many more moves.
+        private int Count(int left, int most)
+        {
+            ulong key = ((ulong)left << 32) | Key();
+            if (_counted.TryGetValue(key, out int known))
+                return known;
+            if (++_nodes > _maxNodes)
+            {
+                _aborted = true;
+                return 0;
+            }
+            int count = 0;
+            for (int i = 0; i < (left == 1 ? _finishers : _movable) && count < most && !_aborted; i++)
+            {
+                int r = _robotOrder[i], from = _pos[r];
+                for (int d = 0; d < 4 && count < most; d++)
+                {
+                    int to = Slide(r, d);
+                    if (to == from)
+                        continue;
+                    if (left == 1)
+                    {
+                        if (to == _targetCell)
+                            count++;
+                        continue;
+                    }
+                    _pos[r] = to;
+                    if (Math.Max(1, Heuristic()) <= left - 1)
+                        count += Count(left - 1, most);
+                    _pos[r] = from;
+                }
+            }
+            count = Math.Min(count, most);
+            _counted[key] = count;
+            return count;
+        }
+
         private static int BitCount(int bits)
         {
             int count = 0;
@@ -160,33 +214,10 @@ namespace SharedLogic
         {
             _clock = Stopwatch.StartNew();
             _deadlineTicks = timeLimit.HasValue ? (long)(timeLimit.Value.TotalSeconds * Stopwatch.Frequency) : long.MaxValue;
-            for (int r = 0; r < Robot.Count; r++)
-                _pos[r] = Index(start[(RobotColor)r]);
-            _targetCell = Index(target.Position);
-            _targetRobot = target.Robot.HasValue ? (int)target.Robot.Value : -1;
-
-            // The robot(s) that can finish go first: they're tried first, and they're the only ones
-            // worth trying for the last move of a branch. Then the other robots that may move, then those standing still.
-            _restricted = movableRobots != AllRobots;
-            int n = 0;
-            for (int pass = 0; pass < 3; pass++)
-            {
-                for (int r = 0; r < Robot.Count; r++)
-                {
-                    bool movable = (movableRobots & (1 << r)) != 0;
-                    bool finishes = _targetRobot < 0 || _targetRobot == r;
-                    if (pass == 0 ? movable && finishes : pass == 1 ? movable && !finishes : !movable)
-                        _robotOrder[n++] = r;
-                }
-                if (pass == 0)
-                    _finishers = n;
-                else if (pass == 1)
-                    _movable = n;
-            }
+            Prepare(start, target, movableRobots);
             if (_finishers == 0)
                 return new SolverResult(null, false, 0, _clock.Elapsed); // no robot that may move can finish
 
-            _lowerBound = ComputeLowerBounds(_targetCell);
             _maxNodes = maxNodes;
             _path = new Move[Math.Max(maxMoves, 1)];
             _seen = new PositionTable(DefaultMaxTableEntries);
@@ -210,6 +241,35 @@ namespace SharedLogic
                     break;
             }
             return Result(null, true);
+        }
+
+        // Where the robots stand, who may move and finish, and how far each cell is from the target at least.
+        private void Prepare(RobotPositions start, Target target, int movableRobots)
+        {
+            for (int r = 0; r < Robot.Count; r++)
+                _pos[r] = Index(start[(RobotColor)r]);
+            _targetCell = Index(target.Position);
+            _targetRobot = target.Robot.HasValue ? (int)target.Robot.Value : -1;
+
+            // The robot(s) that can finish go first: they're tried first, and they're the only ones
+            // worth trying for the last move of a branch. Then the other robots that may move, then those standing still.
+            _restricted = movableRobots != AllRobots;
+            int n = 0;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                for (int r = 0; r < Robot.Count; r++)
+                {
+                    bool movable = (movableRobots & (1 << r)) != 0;
+                    bool finishes = _targetRobot < 0 || _targetRobot == r;
+                    if (pass == 0 ? movable && finishes : pass == 1 ? movable && !finishes : !movable)
+                        _robotOrder[n++] = r;
+                }
+                if (pass == 0)
+                    _finishers = n;
+                else if (pass == 1)
+                    _movable = n;
+            }
+            _lowerBound = ComputeLowerBounds(_targetCell);
         }
 
         private SolverResult Result(Move[] moves, bool hitLimit) =>

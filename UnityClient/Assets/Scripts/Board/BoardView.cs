@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Ricochet.Client.App;
 using Ricochet.Client.Game;
 using Ricochet.Client.Theme;
 using SharedLogic;
@@ -328,18 +329,27 @@ namespace Ricochet.Client.Board
             }
         }
 
-        /// <summary>A new board: its robots pop in one after another (the board itself just appears). Moves work meanwhile.</summary>
         private const float HopSeconds = 0.32f, HopHeight = 0.28f;
 
-        /// <summary>Every robot still on the board hops, one after another, after a delay.</summary>
-        public void Hop(float delay)
+        // The player's own solve: the other robots turn to the winner, then hop one after another.
+        private const float HopDelay = 0.3f, HopStagger = 0.11f;
+
+        private void Cheer(RobotVisual winner, Vector3 at)
         {
             int hopped = 0;
             foreach (RobotColor color in AllRobots)
-                if (_robots.TryGetValue(color, out RobotVisual robot) && robot.Root.gameObject.activeSelf && !robot.Exploded)
-                    robot.HopAt = Time.time + delay + 0.08f * hopped++;
+            {
+                if (!_robots.TryGetValue(color, out RobotVisual robot) || robot == winner || robot.Exploded || !robot.Root.gameObject.activeSelf)
+                    continue;
+                _recording?.Watched.Add((robot, robot.Look));
+                Vector3 towards = (at - robot.Destination).normalized;
+                robot.Look = new Vector2(towards.x, towards.y);
+                if (!Viewport.ReducedMotion)
+                    robot.HopAt = Time.time + HopDelay + HopStagger * hopped++;
+            }
         }
 
+        /// <summary>A new board: its robots pop in one after another (the board itself just appears). Moves work meanwhile.</summary>
         public void DealIn()
         {
             int popped = 0;
@@ -818,6 +828,8 @@ namespace Ricochet.Client.Board
             }
             _celebrated = true;
             bool ownSolve = _mode == BoardMode.Practice || _mode == BoardMode.Round;
+            if (ownSolve)
+                Cheer(robot, at);
             if (PlayerSettings.BigBurst)
             {
                 // Replays too (with the boom); the success chime is only for the player's own solve.
@@ -919,6 +931,8 @@ namespace Ricochet.Client.Board
             public List<(ParticleSpec Spec, float At)> Trail;
             public float SlideSeconds;
             public Vector2 LookBefore;
+            // The robots that turned to watch the win, and where they looked before it.
+            public readonly List<(RobotVisual Robot, Vector2 Look)> Watched = new List<(RobotVisual, Vector2)>();
             // The sounds it played (thud, success, boom), played reversed when it's rewound.
             public readonly List<(AudioClip Clip, float Volume)> Sounds = new List<(AudioClip, float)>();
         }
@@ -1039,6 +1053,11 @@ namespace Ricochet.Client.Board
             robot.RewindEnd = time + hold;
             robot.Moving = false; // until RewindEnd (AnimateRobot)
             robot.LookAfterRewind = landing.LookBefore;
+            foreach ((RobotVisual watcher, Vector2 look) in landing.Watched)
+            {
+                watcher.Look = look;
+                watcher.HopAt = -10f;
+            }
             if (!landing.Exploded)
                 robot.SquashRewindEnd = time + squash;
             else

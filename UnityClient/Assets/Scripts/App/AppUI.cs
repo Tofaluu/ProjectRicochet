@@ -22,7 +22,7 @@ namespace Ricochet.Client.App
     /// </summary>
     public partial class AppUI : MonoBehaviour
     {
-        private enum Screen { Home, Play, Practice, Lobby, Match, Daily, Archive }
+        private enum Screen { Home, Play, Practice, Lobby, Match, Daily, Archive, Puzzles, Rated }
 
         // Avatar colours, one per player in join order.
         private static readonly RobotColor[] AvatarColors = { RobotColor.Blue, RobotColor.Red, RobotColor.Green, RobotColor.Yellow };
@@ -60,13 +60,14 @@ namespace Ricochet.Client.App
         private const string TutorialDoneKey = "Ricochet.TutorialDone";
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
-        private Button _navHome, _navDaily, _navPlay, _navPractice, _navSettings;
+        private Button _navHome, _navDaily, _navPuzzles, _navPlay, _navPractice, _navSettings;
         private Button _undo, _reset, _newBoard, _shortest, _replayPause, _replayBack, _replayForward;
         private readonly Dictionary<Screen, VisualElement> _screens = new Dictionary<Screen, VisualElement>();
         private VisualElement _dailySquares, _dailyRows, _dailyStats, _dailyBoard;
         private Label _dailyHeader, _dailyHeadline, _dailyMoves, _dailyMovesLabel, _dailyTime, _dailyStreak, _dailyDetail, _dailyNotice, _dailyRank, _dailyNext;
         private Button _dailyCopy, _dailyShareImage, _dailyRetry, _dailyTabToday, _dailyTabStreaks;
         private string _shownSquares, _shownRows;
+        private int _pastRowsFor;
         private VisualElement _dailyPast, _dailyStrip, _archiveGrid, _archiveDay, _archiveStats;
         private Label _dailyBoardEmpty, _archiveSub, _archiveMonth, _archiveDayTitle, _archiveDayHeadline, _archiveDayDetail;
         private Label _archiveDayMoves, _archiveLaterMoves, _archiveShortest, _archiveNotice;
@@ -74,6 +75,9 @@ namespace Ricochet.Client.App
         private string _shownStrip, _shownCalendar, _shownPastRows;
         private VisualElement _archiveBoard, _archiveRows;
         private Label _archiveBoardEmpty;
+        private const int LeaderboardRows = 10;
+        private bool _allRows, _allPastRows; // a leaderboard opened up past those
+        private Button _dailyAll, _archiveAll;
         private bool _streaksTab; // the daily leaderboard shows streaks instead of today's results
         private Screen? _scrolledFor; // the screen the side panel's scroll belongs to
         private Label _homeDailyStreak, _playStatus, _profileAvatar, _profileName;
@@ -81,6 +85,7 @@ namespace Ricochet.Client.App
         private VisualElement _homeDaily, _homeWeek;
         private Label _homeDailyKicker, _homeDailyCorner, _homeDailyNumber, _homeDailyHeadline, _homeDailySubline;
         private Button _homeDailyPlay, _homeDailyShare;
+        private Label _homePlayTitle;
         private readonly VisualElement[] _homeBars = new VisualElement[7], _homePawns = new VisualElement[7];
         private readonly Label[] _homeLetters = new Label[7];
         // What the card last showed while on Home: to raise the bars once per visit, hop the pawn when today gets solved,
@@ -137,14 +142,18 @@ namespace Ricochet.Client.App
             app.AddComponent<UsageTracker>().Init(() => NetworkManager.NormalizeServerUrl(game.ServerUrl));
             var daily = app.AddComponent<DailyController>();
             daily.Init(game);
-            app.AddComponent<AppUI>().Init(game, daily);
+            var rated = app.AddComponent<RatedController>();
+            rated.Init(game);
+            app.AddComponent<AppUI>().Init(game, daily, rated);
         }
 
-        public void Init(GameController game, DailyController daily)
+        public void Init(GameController game, DailyController daily, RatedController rated)
         {
             _game = game;
             _daily = daily;
+            _rated = rated;
             _account = new AccountController(game, daily);
+            _reminder = new ReminderController(game);
 
             var settings = ScriptableObject.CreateInstance<PanelSettings>();
             settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("Ricochet/RicochetTheme");
@@ -182,7 +191,7 @@ namespace Ricochet.Client.App
                 Scratchpad.View?.Restyle();
             };
             Scratchpad.BoardArea = BoardAreaOnScreen;
-            ScratchpadController.TypingInOtherUI = IsTyping;
+            ScratchpadController.TypingInOtherUI = () => IsTyping() || Current == Screen.Puzzles; // the practice board is still there, unseen
             ScratchpadController.PointerBlocked = PointerBlocked;
         }
 
@@ -255,6 +264,7 @@ namespace Ricochet.Client.App
 
             _navHome = Click("nav-home", () => Choose(Screen.Home));
             _navDaily = Click("nav-daily", OpenDaily);
+            _navPuzzles = Click("nav-puzzles", () => Choose(Screen.Puzzles));
             _navPlay = Click("nav-play", () => Choose(Screen.Play));
             _navPractice = Click("nav-practice", () => Choose(Screen.Practice));
             _navSettings = Click("nav-settings", () => TogglePopover(_settings));
@@ -315,10 +325,16 @@ namespace Ricochet.Client.App
             _dailyRetry = Click("daily-retry", _daily.Open);
             Click("daily-back", () => Choose(Screen.Practice));
             _dailyBoardEmpty = _root.Q<Label>("daily-board-empty");
-            _dailyTabToday = Click("daily-tab-today", () => _streaksTab = false);
+            _dailyTabToday = Click("daily-tab-today", () =>
+            {
+                _streaksTab = false;
+                _allRows = false;
+            });
+            _dailyAll = Click("daily-all", () => _allRows = !_allRows);
             _dailyTabStreaks = Click("daily-tab-streaks", () =>
             {
                 _streaksTab = true;
+                _allRows = false;
                 _daily.RefreshStreaks();
             });
             _dailyPast = _root.Q("daily-past");
@@ -336,7 +352,9 @@ namespace Ricochet.Client.App
             _homeDailyShare = Click("home-daily-share", ShareFromHome);
             Click("home-daily-again", OpenDaily);
             Click("home-play", () => Choose(Screen.Play));
-            Click("home-practice-open", () => Choose(Screen.Practice));
+            Click("home-practice", () => Choose(Screen.Practice));
+            _homePlayTitle = _root.Q<Label>("home-play-title");
+            BindRated();
             Click("play-create", () => _game.CreateLobby(_nameField.value));
             Click("play-join", () => _game.Join(_codeField.value, _nameField.value));
 
@@ -373,12 +391,9 @@ namespace Ricochet.Client.App
                     _game.Join(_codeField.value, _nameField.value);
             });
 
-            foreach (string slot in new[] { "home", "practice" })
-            {
-                AddSwitch(_root.Q($"{slot}-puzzle-row"), "Puzzle mode", () => PlayerSettings.PracticeExact,
-                    () => Scratchpad.SetPracticeExact(!PlayerSettings.PracticeExact));
-                AddStepper(_root.Q($"{slot}-stepper-slot"));
-            }
+            AddSwitch(_root.Q("practice-puzzle-row"), "Pick the length", () => PlayerSettings.PracticeExact,
+                () => Scratchpad.SetPracticeExact(!PlayerSettings.PracticeExact));
+            AddStepper(_root.Q("practice-stepper-slot"));
 
             VisualElement settingsList = _root.Q("settings-list");
             AddSwitch(AddRow(settingsList), "Sound  (M)", () => !PlayerSettings.Muted, () => PlayerSettings.Muted = !PlayerSettings.Muted);
@@ -813,6 +828,7 @@ namespace Ricochet.Client.App
             _chosen = screen;
             if (_daily.State.IsActive || _daily.Archive.IsOpen)
                 _daily.Close(backToPractice: true);
+            _rated.Close(backToPractice: true);
         }
 
         private void OpenDaily()
@@ -822,6 +838,7 @@ namespace Ricochet.Client.App
                 AskToLeave(OpenDaily);
                 return;
             }
+            _rated.Close(backToPractice: true);
             _daily.Open();
         }
 
@@ -856,7 +873,8 @@ namespace Ricochet.Client.App
         }
 
         private Screen Current => _game.Match.InLobby ? (_game.Match.Stage == MatchStage.BetweenMatches ? Screen.Lobby : Screen.Match)
-            : _daily.State.IsActive ? Screen.Daily : _daily.Archive.IsOpen ? Screen.Archive : _chosen;
+            : _daily.State.IsActive ? Screen.Daily : _daily.Archive.IsOpen ? Screen.Archive
+            : _rated.State.IsActive ? Screen.Rated : _chosen;
 
         // ---- Each frame: show the state ----
 
@@ -889,23 +907,29 @@ namespace Ricochet.Client.App
                 _side.scrollOffset = new Vector2(_side.scrollOffset.x, 0f);
             }
             ShowBoardVisibility();
-            // Puzzle mode is the Practice side's: Play with friends and the lobby get plain random boards.
+            // Picking a length is the Practice side's: Play with friends and the lobby get plain random boards.
             Scratchpad.PlainPractice = screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match;
             _main.EnableInClassList("main--home", screen == Screen.Home);
+            _main.EnableInClassList("main--puzzles", screen == Screen.Puzzles);
             foreach (KeyValuePair<Screen, VisualElement> pair in _screens)
                 pair.Value.EnableInClassList("is-visible", pair.Key == screen);
             _navHome.EnableInClassList("is-active", screen == Screen.Home);
             _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive);
             _navPlay.EnableInClassList("is-active", screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match);
             _navPractice.EnableInClassList("is-active", screen == Screen.Practice);
+            _navPuzzles.EnableInClassList("is-active", screen == Screen.Puzzles || screen == Screen.Rated);
             _navSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
             _topbarSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
             _profileButton.EnableInClassList("is-active", _profilePopover.ClassListContains("is-open"));
 
             ShowProfile();
             ShowHome();
+            ShowRating(screen);
+            ShowReminder(screen);
             if (screen == Screen.Daily)
                 ShowDaily();
+            else if (screen == Screen.Rated)
+                ShowRated();
             else if (screen == Screen.Archive)
                 ShowArchive();
             else if (screen == Screen.Lobby)
@@ -1468,12 +1492,18 @@ namespace Ricochet.Client.App
                 {
                     if (solved && daily.BestMoves != _momentBest)
                     {
-                        _momentAt = now;
-                        Pop(_dailyMoves, "is-pop", (long)((CountDelay + CountStep * daily.BestMoves) * 1000), 320);
-                        Scratchpad.Hop(CountDelay + CountStep * daily.BestMoves + 0.3f);
+                        // Compact: the result slides up over the board once the burst is done.
+                        _momentAt = now + (Compact ? 1f : 0f);
+                        if (Compact)
+                            _side.schedule.Execute(() =>
+                            {
+                                if (Current == Screen.Daily)
+                                    _sheetTarget = 1f;
+                            }).ExecuteLater(900);
+                        Pop(_dailyMoves, "is-pop", (long)((_momentAt - now + CountDelay + CountStep * daily.BestMoves) * 1000), 320);
                     }
                     if (daily.Streak > _momentStreak)
-                        Pop(_dailyStreak, "is-pop", (long)((CountDelay + CountStep * daily.BestMoves + 0.3f) * 1000), 320);
+                        Pop(_dailyStreak, "is-pop", (long)((_momentAt - now + CountDelay + CountStep * daily.BestMoves + 0.3f) * 1000), 320);
                 }
                 _momentNumber = daily.Number;
                 _momentBest = solved ? daily.BestMoves : 0;
@@ -1496,7 +1526,8 @@ namespace Ricochet.Client.App
                 : solved && !daily.IsPerfect ? $"{daily.BestMoves} moves in {DailyState.Clock(daily.BestSeconds)}. Beat it before midnight."
                 : "";
             _dailyDetail.style.display = _dailyDetail.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            _dailyCopy.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
+            Display(_dailyRatedSlot, solved);
+            Display(_dailyCopy.parent, solved);
             _dailyShareImage.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyRetry.style.display = error ? DisplayStyle.Flex : DisplayStyle.None;
             string notice = _daily.Notice ?? (daily.Submitting ? "Sending..." : null);
@@ -1504,49 +1535,31 @@ namespace Ricochet.Client.App
             _dailyNotice.style.display = notice != null ? DisplayStyle.Flex : DisplayStyle.None;
 
             // The squares and rows only change when the result does: rebuild them then, not every frame.
-            string squares = solved ? string.Join(",", daily.BestSolution) : "";
-            _dailySquares.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
-            if (squares != _shownSquares)
-            {
-                _shownSquares = squares;
-                _dailySquares.Clear();
-                foreach (Move move in solved ? daily.BestSolution : new Move[0])
-                {
-                    var square = new VisualElement();
-                    square.AddToClassList("square");
-                    square.style.backgroundColor = Theme.RobotColor(move.Robot);
-                    // Which way the robot went: Direction runs clockwise from Up, a quarter turn each.
-                    var arrow = new VisualElement();
-                    arrow.AddToClassList("square-arrow");
-                    arrow.style.backgroundImage = new StyleBackground(ShapeSprites.Arrow);
-                    arrow.style.unityBackgroundImageTintColor = move.Robot == RobotColor.Yellow
-                        ? new Color(0.11f, 0.11f, 0.16f, 0.85f) : new Color(1f, 1f, 1f, 0.95f);
-                    arrow.style.rotate = new Rotate(90f * (int)move.Direction);
-                    square.Add(arrow);
-                    _dailySquares.Add(square);
-                }
-            }
+            FillSquares(_dailySquares, solved ? daily.BestSolution : new Move[0], ref _shownSquares);
 
             _dailyBoard.style.display = loading || error ? DisplayStyle.None : DisplayStyle.Flex;
             _dailyTabToday.EnableInClassList("is-on", !_streaksTab);
             _dailyTabStreaks.EnableInClassList("is-on", _streaksTab);
             string rows;
+            int listed;
             if (_streaksTab)
             {
                 StreakLeaderboard streaks = _daily.Archive.Streaks;
                 bool any = streaks?.Top != null && streaks.Top.Length > 0;
                 _dailyRank.text = "";
                 _dailyBoardEmpty.text = streaks == null ? "Loading..." : any ? "" : "No streaks yet.";
-                rows = "s" + (any ? string.Join("|", Array.ConvertAll(streaks.Top, e => $"{e.Name}/{e.Days}/{e.Current}/{e.Rank}/{e.IsMe}")) + streaks.MyRank + "/" + streaks.MyCurrent : "");
+                listed = any ? streaks.Top.Length : 0;
+                rows = "s" + _allRows + (any ? string.Join("|", Array.ConvertAll(streaks.Top, e => $"{e.Name}/{e.Days}/{e.Current}/{e.Rank}/{e.IsMe}")) + streaks.MyRank + "/" + streaks.MyCurrent : "");
                 if (rows != _shownRows)
                 {
                     _shownRows = rows;
                     _dailyRows.Clear();
                     if (any)
                     {
-                        for (int i = 0; i < streaks.Top.Length && i < 5; i++)
+                        int shown = _allRows ? listed : Math.Min(listed, LeaderboardRows);
+                        for (int i = 0; i < shown; i++)
                             _dailyRows.Add(StreakRow(streaks.Top[i].Rank, streaks.Top[i].IsMe ? "You" : streaks.Top[i].Name, streaks.Top[i].Days, streaks.Top[i].Current, streaks.Top[i].IsMe));
-                        if (streaks.MyRank > 0 && Array.FindIndex(streaks.Top, e => e.IsMe) is int mine && (mine < 0 || mine >= 5))
+                        if (streaks.MyRank > 0 && Array.FindIndex(streaks.Top, e => e.IsMe) is int mine && (mine < 0 || mine >= shown))
                             _dailyRows.Add(StreakRow(streaks.MyRank, "You", streaks.MyBest, streaks.MyCurrent, true));
                     }
                 }
@@ -1557,24 +1570,33 @@ namespace Ricochet.Client.App
                 bool hasBoard = solved && board != null && board.Top != null && board.Top.Length > 0;
                 _dailyRank.text = "";
                 _dailyBoardEmpty.text = solved ? (hasBoard ? "" : "Loading...") : "Solve it to see the board.";
-                rows = hasBoard ? string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "";
+                listed = hasBoard ? board.Top.Length : 0;
+                rows = hasBoard ? _allRows + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "";
                 if (rows != _shownRows)
                 {
                     _shownRows = rows;
                     _dailyRows.Clear();
                     if (hasBoard)
                     {
-                        for (int i = 0; i < board.Top.Length && i < 5; i++)
+                        int shown = _allRows ? listed : Math.Min(listed, LeaderboardRows);
+                        for (int i = 0; i < shown; i++)
                             _dailyRows.Add(LeaderboardRow(i + 1, board.Top[i].IsMe ? "You" : board.Top[i].Name, board.Top[i].Moves, board.Top[i].Seconds, board.Top[i].IsMe));
-                        if (board.MyRank > 5)
+                        if (board.MyRank > 0 && Array.FindIndex(board.Top, e => e.IsMe) is int mine && (mine < 0 || mine >= shown))
                             _dailyRows.Add(LeaderboardRow(board.MyRank, "You", daily.BestMoves, daily.BestSeconds, true));
                     }
                 }
             }
+            ShowAllButton(_dailyAll, listed, _allRows);
             _dailyRank.style.display = _dailyRank.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyBoardEmpty.style.display = _dailyBoardEmpty.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             ShowStrip(loading || error);
             _dailyNext.text = daily.Stage == DailyStage.Playing ? $"Next puzzle in {DailyState.Countdown(daily.UntilNext(now))}" : "";
+        }
+
+        private static void ShowAllButton(Button button, int listed, bool all)
+        {
+            Display(button, listed > LeaderboardRows);
+            button.text = all ? $"Show top {LeaderboardRows}" : $"Show all {listed}";
         }
 
         private static string Days(int days) => days == 1 ? "1 day" : $"{days} days";
@@ -1625,6 +1647,7 @@ namespace Ricochet.Client.App
             _archiveNotice = _root.Q<Label>("archive-notice");
             _archiveBoard = _root.Q("archive-board");
             _archiveRows = _root.Q("archive-rows");
+            _archiveAll = Click("archive-all", () => _allPastRows = !_allPastRows);
             _archiveBoardEmpty = _root.Q<Label>("archive-board-empty");
             _archivePrev = Click("archive-prev", () => _daily.Archive.ShowMonth(-1));
             _archiveNext = Click("archive-next", () => _daily.Archive.ShowMonth(1));
@@ -1767,23 +1790,31 @@ namespace Ricochet.Client.App
             _archiveNotice.style.display = notice != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        // The picked day's own leaderboard: its top 5, and the player's row if they solved it on the day but aren't in them.
+        // The picked day's own leaderboard: its top 10, and the player's row if they solved it on the day but aren't in them.
         private void ShowPastLeaderboard(PastPuzzle past)
         {
             DailyLeaderboard board = past?.Leaderboard;
             _archiveBoard.style.display = board != null ? DisplayStyle.Flex : DisplayStyle.None;
             bool any = board?.Top != null && board.Top.Length > 0;
             _archiveBoardEmpty.style.display = board != null && !any ? DisplayStyle.Flex : DisplayStyle.None;
-            string rows = any ? board.Number + ":" + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "";
+            if (board != null && board.Number != _pastRowsFor)
+            {
+                _pastRowsFor = board.Number;
+                _allPastRows = false;
+            }
+            int listed = any ? board.Top.Length : 0;
+            ShowAllButton(_archiveAll, listed, _allPastRows);
+            string rows = any ? board.Number + ":" + _allPastRows + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "";
             if (rows == _shownPastRows)
                 return;
             _shownPastRows = rows;
             _archiveRows.Clear();
             if (!any)
                 return;
-            for (int i = 0; i < board.Top.Length && i < 5; i++)
+            int shown = _allPastRows ? listed : Math.Min(listed, LeaderboardRows);
+            for (int i = 0; i < shown; i++)
                 _archiveRows.Add(LeaderboardRow(i + 1, board.Top[i].IsMe ? "You" : board.Top[i].Name, board.Top[i].Moves, board.Top[i].Seconds, board.Top[i].IsMe));
-            if (board.MyRank > 5)
+            if (board.MyRank > 0 && Array.FindIndex(board.Top, e => e.IsMe) is int mine && (mine < 0 || mine >= shown))
                 _archiveRows.Add(LeaderboardRow(board.MyRank, "You", past.DayMoves, past.DaySeconds, true));
         }
 
@@ -1963,10 +1994,14 @@ namespace Ricochet.Client.App
             // Play with friends: three of the robots, overlapping.
             VisualElement crew = _root.Q("home-crew");
             RobotColor[] colors = { RobotColor.Red, RobotColor.Blue, RobotColor.Yellow };
+            VisualElement solo = Pawn("home-crew-pawn", 26f, new Vector2(1f, 0f), pad: 2f);
+            solo.AddToClassList("is-first");
+            PaintPawn(solo, Theme.RobotColor(RobotColor.Green));
+            _root.Q("home-practice-pawn").Add(solo);
             for (int i = 0; i < colors.Length; i++)
             {
                 // Looking right, towards the title.
-                VisualElement pawn = Pawn("home-crew-pawn", 32f, new Vector2(1f, 0f), pad: 3f);
+                VisualElement pawn = Pawn("home-crew-pawn", 26f, new Vector2(1f, 0f), pad: 2f);
                 pawn.EnableInClassList("is-first", i == 0);
                 PaintPawn(pawn, Theme.RobotColor(colors[i]));
                 crew.Add(pawn);
@@ -2049,7 +2084,7 @@ namespace Ricochet.Client.App
         }
 
         private static readonly string[] BarKinds =
-            { "none", "missed", "solved", "perfect", "today", "today-solved", "today-perfect", "future" };
+            { "none", "missed", "solved", "perfect", "today", "today-solved", "today-perfect", "future", "frozen" };
 
         private void ShowHome()
         {
@@ -2085,7 +2120,10 @@ namespace Ricochet.Client.App
             int streak = data ? home.Streak : _daily.KnownStreak;
             bool showStreak = streak > 0 && !(data && home.Solved);
             _homeDailyStreak.text = $"{streak}-day streak";
-            _homeDailyStreak.style.display = showStreak ? DisplayStyle.Flex : DisplayStyle.None;
+            Display(_homeDailyStreak.parent, showStreak);
+            string freeze = data ? home.FreezeLine : "";
+            _homeDailyFreeze.text = freeze.Length > 0 ? "·  " + freeze : "";
+            ShowSavedStreak(home);
             if (onHome && data)
             {
                 if (_homeStreakSeen >= 0 && streak > _homeStreakSeen && !_still)
@@ -2165,7 +2203,7 @@ namespace Ricochet.Client.App
             // sentence doesn't fit beside the banner (a narrow stage, a replay's longer banner), else an ellipsis.
             string full = $"Get <b><color=#{color}>{robot}</color></b> to its target" + (best > 0 ? $" in {best} move{(best == 1 ? "" : "s")}" : "");
             string brief = $"<b><color=#{color}>{(target.Robot.HasValue ? $"{target.Robot.Value} robot" : "Any robot")}</color></b> to its target" + (best > 0 ? $" in {best}" : "");
-            _goalLabel.text = Compact || !GoalFits(full) ? brief : full;
+            _goalLabel.text = Compact || Current == Screen.Home || !GoalFits(full) ? brief : full;
 
             Color frame = theme.FrameColor(Session.Mode, target);
             _banner.text = BannerText(Session);
@@ -2432,7 +2470,7 @@ namespace Ricochet.Client.App
                 case BoardMode.RoundOver:
                     return session.Title ?? "Round over";
                 default:
-                    string board = session.Title ?? (session.Mode == BoardMode.Practice ? "Practice board" : "Your board");
+                    string board = session.Title ?? (session.Mode == BoardMode.Practice ? Current == Screen.Home ? "Warm-up" : "Practice board" : "Your board");
                     if (!session.IsSolved)
                         return $"{board}  ·  {moves} {(moves == 1 ? "move" : "moves")}";
                     // A practice board of a known length says how the solve compares.

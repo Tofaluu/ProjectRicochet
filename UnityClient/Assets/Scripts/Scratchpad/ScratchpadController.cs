@@ -100,9 +100,6 @@ namespace Ricochet.Client.Scratchpad
         public void SelectRobot(RobotColor robot) => Select(robot);
 
         /// <summary>The tutorial's suggested move (null = none): its stop dot pulses and a dotted trail leads there.</summary>
-        /// <summary>The robots on the board hop one after another, after a delay (a celebration).</summary>
-        public void Hop(float delay) => _boardView.Hop(delay);
-
         public void ShowHint(Move? hint)
         {
             GridPos? stop = null;
