@@ -696,7 +696,9 @@
 .sheet-summary { flex-grow: 1; flex-shrink: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .sheet-toggle { flex-shrink: 0; margin-left: 10px; font-size: 14px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 /* The panel under the sheet's head: opaque, since it slides up over the board. */
-.app--compact .side { position: absolute; background-color: var(--bg); padding-top: 12px; }
+.app--compact .side { position: absolute; background-color: var(--bg); }
+/* The gap under the head scrolls away with the content (on the panel itself it stayed as a dark strip). */
+.app--compact .side-content { padding-top: 12px; }
 .rotate-hint { display: none; }
 /* Only in the compact layout (e.g. the home practice card's button: on desktop the board is right there). */
 .compact-only { display: none; }

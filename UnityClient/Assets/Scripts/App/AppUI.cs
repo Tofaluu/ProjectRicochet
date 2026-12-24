@@ -259,6 +259,7 @@ namespace Ricochet.Client.App
             // The side panel scrolls smoothly: wheel and trackpad events move a target the panel glides to (the
             // ScrollView's own wheel handling jumps a fixed step per event, which stutters on a trackpad).
             _side = _root.Q<ScrollView>("side");
+            _side.contentContainer.AddToClassList("side-content");
             _side.RegisterCallback<WheelEvent>(OnSideWheel, TrickleDown.TrickleDown);
             Viewport.ListenForWheel();
 
