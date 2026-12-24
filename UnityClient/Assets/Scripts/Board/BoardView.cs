@@ -309,7 +309,7 @@ namespace Ricochet.Client.Board
                     robot.Moving = false;
                     robot.Root.localPosition = destination;
                     if (instant)
-                        robot.HopAt = -10f;
+                        robot.HopAt = robot.WinceAt = -10f;
                     if (instant && delta != Vector3.zero)
                     {
                         robot.Landings.Clear(); // a jump (reset, a new replay) leaves no landings to rewind
@@ -319,6 +319,7 @@ namespace Ricochet.Client.Board
                     continue;
                 }
                 robot.Moving = true;
+                robot.WinceAt = -10f;
                 robot.Quiet = quiet;
                 robot.Heading = delta.normalized;
                 robot.GhostDistance = 0f;
@@ -577,6 +578,10 @@ namespace Ricochet.Client.Board
             public float ExplodedAt = -10f;
             public float PoppedInAt = -10f;
             public float HopAt = -10f, HopSpeed = 1f;
+            // Bumped by another robot: when, which way it was pushed, and whether that's playing backwards.
+            public float WinceAt = -10f;
+            public Vector3 WinceAlong;
+            public bool WinceBack;
             // Its landings so far, newest on top, for rewinding them one by one.
             public readonly Stack<Landing> Landings = new Stack<Landing>();
             // A landing playing backwards before the slide back (the celebration, or just the squash), until RewindEnd
@@ -766,7 +771,9 @@ namespace Ricochet.Client.Board
                 : new Vector3(acrossScale, alongScale, 1f);
             // A hop: the body lifts off its shadow and lands.
             float hop = (time - robot.HopAt) * robot.HopSpeed / HopSeconds;
-            robot.Body.localPosition = hop > 0f && hop < 1f ? new Vector3(0f, HopHeight * Mathf.Sin(hop * Mathf.PI), 0f) : Vector3.zero;
+            float wince = Wince(robot, time);
+            robot.Body.localPosition = (hop > 0f && hop < 1f ? new Vector3(0f, HopHeight * Mathf.Sin(hop * Mathf.PI), 0f) : Vector3.zero)
+                + (Viewport.ReducedMotion ? Vector3.zero : robot.WinceAlong * (WinceNudge * wince));
 
             if (robot.Halo != null)
             {
@@ -779,11 +786,12 @@ namespace Ricochet.Client.Board
             bool blinking = time > robot.NextBlink;
             if (time > robot.NextBlink + 0.12f)
                 robot.NextBlink = time + Random.Range(2.5f, 6f);
-            float eyeHeight = blinking ? robot.EyeSize.y * 0.12f : robot.EyeSize.y;
+            float shut = blinking ? 1f : Mathf.Clamp01(wince * 2f);
+            float eyeHeight = robot.EyeSize.y * Mathf.Lerp(1f, 0.12f, shut);
             for (int i = 0; i < 2; i++)
             {
                 robot.Eyes[i].localScale = new Vector3(robot.EyeSize.x, eyeHeight, 1f);
-                robot.Pupils[i].localScale = new Vector3(robot.PupilSize.x, blinking ? robot.PupilSize.y * 0.08f : robot.PupilSize.y, 1f);
+                robot.Pupils[i].localScale = new Vector3(robot.PupilSize.x, robot.PupilSize.y * Mathf.Lerp(1f, 0.08f, shut), 1f);
                 robot.Pupils[i].localPosition = robot.EyeAt[i] + new Vector3(robot.Look.x * robot.LookShift.x, robot.Look.y * robot.LookShift.y);
                 if (robot.EyeRims != null)
                     robot.EyeRims[i].localScale = new Vector3(robot.EyeSize.x + EyeRimGrow, eyeHeight + EyeRimGrow, 1f);
@@ -820,9 +828,41 @@ namespace Ricochet.Client.Board
                 Spawn(ShapeSprites.SoftCircle, Colors.Dust, contact + side * spread * 0.08f, velocity, 0.3f, 0.6f, 0.4f, EffectOrder);
             }
             Play(BoardSounds.Thud, 0.8f);
+            Bump(robot);
 
             if (WorldToCell(robot.Destination) == _target.Position && _target.AcceptsRobot(color))
                 Celebrate(robot, _target.Robot.HasValue ? Colors.TargetColor(_target) : robot.Color); // any-robot: the robot's own colour
+        }
+
+        private const float WinceSeconds = 0.28f, WinceNudge = 0.09f;
+
+        // The robot that stopped this one squeezes its eyes shut and gives a little.
+        private void Bump(RobotVisual robot)
+        {
+            Vector3 heading = robot.Heading;
+            Walls side = heading.x > 0.5f ? Walls.East : heading.x < -0.5f ? Walls.West : heading.y > 0.5f ? Walls.North : Walls.South;
+            if (_round == null || (_round.Grid.GetWalls(WorldToCell(robot.Destination)) & side) != 0)
+                return; // a wall stopped it
+            GridPos next = WorldToCell(robot.Destination + heading);
+            foreach (RobotVisual other in _robots.Values)
+            {
+                if (other == robot || other.Exploded || !other.Root.gameObject.activeSelf || WorldToCell(other.Destination) != next)
+                    continue;
+                other.WinceAt = Time.time;
+                other.WinceAlong = heading;
+                other.WinceBack = false;
+                if (_recording != null)
+                    _recording.Bumped = other;
+            }
+        }
+
+        // How hard it's wincing, 0 to 1: at once, then easing off (rewound: the other way round).
+        private static float Wince(RobotVisual robot, float time)
+        {
+            float t = (time - robot.WinceAt) * (robot.WinceBack ? RewindSpeed : 1f) / WinceSeconds;
+            if (t <= 0f || t >= 1f)
+                return 0f;
+            return Mathf.Sin(Mathf.PI * Mathf.Sqrt(robot.WinceBack ? 1f - t : t));
         }
 
         private void Celebrate(RobotVisual robot, Color color)
@@ -941,6 +981,8 @@ namespace Ricochet.Client.Board
             public Vector2 LookBefore;
             // The robots that turned to watch the win, where they looked before it, and when they hopped after it.
             public readonly List<(RobotVisual Robot, Vector2 Look, float HopDelay)> Watched = new List<(RobotVisual, Vector2, float)>();
+            // The robot it bumped into (null = none).
+            public RobotVisual Bumped;
             // The sounds it played (thud, success, boom), played reversed when it's rewound.
             public readonly List<(AudioClip Clip, float Volume)> Sounds = new List<(AudioClip, float)>();
         }
@@ -1074,6 +1116,11 @@ namespace Ricochet.Client.Board
                     watcher.HopAt = time + hold - (hopDelay + HopSeconds) / RewindSpeed;
                 else
                     watcher.HopAt = hop > 0f ? time - (1f - hop) * HopSeconds / RewindSpeed : -10f;
+            }
+            if (landing.Bumped != null)
+            {
+                landing.Bumped.WinceAt = time + hold - WinceSeconds / RewindSpeed;
+                landing.Bumped.WinceBack = true;
             }
             if (!landing.Exploded)
                 robot.SquashRewindEnd = time + squash;
