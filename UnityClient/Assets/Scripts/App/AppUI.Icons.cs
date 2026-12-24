@@ -44,6 +44,8 @@ namespace Ricochet.Client.App
                 _run = schedule.Execute(Step).Every(0).Until(() => _pose == null);
             }
 
+            protected bool Playing => _pose != null;
+
             protected void Stop()
             {
                 _run?.Pause();
@@ -329,10 +331,14 @@ namespace Ricochet.Client.App
                 Inner = { new Color32(0x75, 0x61, 0x4c, 255), new Color32(0xff, 0xc0, 0x4a, 255), new Color32(0xbf, 0xe6, 0xff, 255) };
             private static readonly Color Asleep = new Color32(0xa0, 0x8a, 0x6c, 255);
             private static readonly float[] Tall = { 0f, 0.5f, 0.25f, 1.16f, 0.42f, 0.95f, 0.56f, 1.03f, 0.7f, 1f },
-                Wide = { 0f, 0.7f, 0.25f, 1.04f, 0.42f, 1f }, Hop = { 0.12f, 0f, 0.32f, -5f, 0.5f, 0f };
+                Wide = { 0f, 0.7f, 0.25f, 1.04f, 0.42f, 1f }, Hop = { 0.12f, 0f, 0.32f, -5f, 0.5f, 0f },
+                Sway = { 0f, 0f, 0.14f, -6f, 0.3f, 5f, 0.43f, -2f, 0.55f, 0f }, Lick = { 0f, 1f, 0.14f, 1.12f, 0.3f, 0.95f, 0.43f, 1.04f, 0.55f, 1f },
+                Wink = { 0.2f, 1f, 0.28f, 0.1f, 0.38f, 1f };
+            private const float FlickerLength = 0.62f;
 
             private readonly GameTheme _theme;
             private readonly VisualElement _outer, _inner, _robot, _lids;
+            private readonly List<VisualElement> _eyes;
             private FlameState? _wanted;
             private FlameState _state;
 
@@ -348,6 +354,7 @@ namespace Ricochet.Client.App
                 _inner = Part(this, draw: InnerFlame);
                 _outer.style.transformOrigin = _inner.style.transformOrigin = new TransformOrigin(24f * K, 46f * K);
                 _robot = Robot(this, 24f, 35f, 8.3f, Asleep);
+                _eyes = _robot.Query(className: "pawn-eye").ToList();
                 _lids = Part(this, draw: p =>
                 {
                     p.fillColor = Color.Lerp(Asleep, Color.black, 0.2f);
@@ -361,12 +368,12 @@ namespace Ricochet.Client.App
                 });
             }
 
-            /// <summary>Lighting up plays the flare, <paramref name="delayMs"/> from now; the first state shown never does.</summary>
+            /// <summary>Lighting up plays the flare, <paramref name="delayMs"/> from now; a flame first seen lit only flickers.</summary>
             public void Show(FlameState state, bool still, long delayMs = 0)
             {
                 if (_wanted == state)
                     return;
-                bool flares = _wanted != null && state == FlameState.Lit && !still;
+                bool first = _wanted == null, flares = !first && state == FlameState.Lit && !still;
                 _wanted = state;
                 if (flares)
                     schedule.Execute(() =>
@@ -377,12 +384,34 @@ namespace Ricochet.Client.App
                         Play(Flare, 0.8f);
                     }).ExecuteLater(delayMs);
                 else
+                {
                     Set(state);
+                    if (first && !still)
+                        Flicker();
+                }
+            }
+
+            /// <summary>A lit flame sways once, as its screen opens.</summary>
+            public void Flicker() => schedule.Execute(() =>
+            {
+                if (_wanted == FlameState.Lit && _state == FlameState.Lit && !Playing)
+                    Play(Swaying, FlickerLength);
+            }).ExecuteLater(250);
+
+            private void Swaying(float t)
+            {
+                Size(_outer, 1f, Key(t, Lick));
+                Size(_inner, 1f, Key(t - 0.06f, Lick));
+                _outer.style.rotate = new Rotate(Angle.Degrees(Key(t, Sway)));
+                _inner.style.rotate = new Rotate(Angle.Degrees(Key(t - 0.06f, Sway)));
+                foreach (VisualElement eye in _eyes)
+                    Size(eye, 1f, Key(t, Wink));
             }
 
             private void Set(FlameState state)
             {
                 Stop();
+                Swaying(FlickerLength);
                 Flare(0.8f);
                 _state = state;
                 PaintPawn(_robot, state == FlameState.Waiting ? Asleep : _theme.RobotColor(state == FlameState.Lit ? RobotColor.Yellow : RobotColor.Blue));

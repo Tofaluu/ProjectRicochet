@@ -907,6 +907,8 @@ namespace Ricochet.Client.App
                     entering.schedule.Execute(() => entering.RemoveFromClassList("is-entering")).ExecuteLater(40);
                 }
                 _side.scrollOffset = new Vector2(_side.scrollOffset.x, 0f);
+                if (!_still)
+                    (screen == Screen.Home ? _homeFlame : screen == Screen.Daily ? _dailyFlame : null)?.Flicker();
             }
             ShowBoardVisibility();
             // Picking a length is the Practice side's: Play with friends and the lobby get plain random boards.
