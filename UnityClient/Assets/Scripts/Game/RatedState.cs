@@ -185,7 +185,7 @@ namespace Ricochet.Client.Game
         /// <summary>"+12", "−8" (a real minus sign), "0".</summary>
         public static string Signed(int change) => change > 0 ? "+" + change : change < 0 ? "\u2212" + -change : "0";
 
-        /// <summary>"Skilled 2 · 60 to Skilled 3"; the top level is just its name.</summary>
+        /// <summary>"Skilled 2 · 60 to go", "Skilled 3 · 60 to Expert"; the top level is just its name.</summary>
         public static string LevelLine(RatingStatus status)
         {
             RatingLevel level = RatingRules.LevelOf(status.Best);
@@ -193,7 +193,8 @@ namespace Ricochet.Client.Game
             if (division == 0)
                 return level.Name;
             int next = RatingRules.DivisionFrom(level, division + 1);
-            return $"{RatingRules.RankName(status.Best)} · {next - status.Rating} to {RatingRules.RankName(next)}";
+            string goal = division < RatingRules.Divisions ? "go" : RatingRules.LevelOf(next).Name;
+            return $"{RatingRules.RankName(status.Best)} · {next - status.Rating} to {goal}";
         }
 
         /// <summary>How far a rating is through its player's division, 0-1 (the top level is always full).</summary>

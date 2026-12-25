@@ -104,8 +104,8 @@ namespace ClientLogic.Tests
             state.OnResult(Result(Best.Length, 1261, 1261, 1252));
             Assert.Equal("Board rated 1,180 · 0:42 · +4 for speed", state.Facts);
 
-            Assert.Equal("Skilled 3 · 148 to Expert 1", RatedState.LevelLine(Status(1252, 1252)));
-            Assert.Equal("Skilled 2 · 170 to Skilled 3", RatedState.LevelLine(Status(1080, 1120))); // the rank stays
+            Assert.Equal("Skilled 3 · 148 to Expert", RatedState.LevelLine(Status(1252, 1252)));
+            Assert.Equal("Skilled 2 · 170 to go", RatedState.LevelLine(Status(1080, 1120))); // the rank stays
             Assert.Equal("Grandmaster", RatedState.LevelLine(Status(2210, 2210)));
             Assert.Equal(0.5f, RatedState.Progress(1325, 1325), 2);
             Assert.Equal(0f, RatedState.Progress(1080, 1120));
