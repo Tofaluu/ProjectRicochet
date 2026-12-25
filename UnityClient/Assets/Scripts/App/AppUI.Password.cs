@@ -18,7 +18,7 @@ namespace Ricochet.Client.App
         private TextField _passwordEmail, _passwordCode, _passwordValue;
         private Label _passwordTitle, _passwordNote, _passwordStatus;
         private string _passwordMode, _passwordAddress, _passwordGoogleToken, _passwordFeedback;
-        private bool _passwordCodeSent, _passwordBusy;
+        private bool _passwordCodeSent, _passwordBusy, _offerPassword;
 
         private void BindPasswordForm()
         {

@@ -15,10 +15,11 @@ namespace Ricochet.Client.App
     public class AccountController
     {
         private const string EmailPrefKey = "Ricochet.AccountEmail";
+        private const string PasswordPrefKey = "Ricochet.AccountHasPassword";
 
         private readonly GameController _game;
         private readonly DailyController _daily;
-        private bool _checked, _checking;
+        private bool _checked, _checking, _deletedElsewhere;
         private float _checkRetryAt;
 
         public AccountController(GameController game, DailyController daily)
@@ -46,9 +47,24 @@ namespace Ricochet.Client.App
         }
 
         public bool SignedIn => Email != null;
-        public bool CanAddPassword => SignedIn && _checked && !_hasPassword && GoogleSignIn.Supported;
+        public bool CanAddPassword => SignedIn && HasPassword == false && GoogleSignIn.Supported;
         public bool Busy { get; private set; }
-        private bool _hasPassword;
+
+        // Remembered, so the profile opens at its full height before the server answers; null = not known yet.
+        private static bool? HasPassword
+        {
+            get => PlayerPrefs.HasKey(PasswordPrefKey) ? PlayerPrefs.GetInt(PasswordPrefKey) == 1 : (bool?)null;
+            set
+            {
+                if (value == HasPassword)
+                    return;
+                if (value == null)
+                    PlayerPrefs.DeleteKey(PasswordPrefKey);
+                else
+                    PlayerPrefs.SetInt(PasswordPrefKey, value.Value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
 
         /// <summary>The outcome of the last action ("Signed in", an error), or null.</summary>
         public string Message { get; private set; }
@@ -65,9 +81,17 @@ namespace Ricochet.Client.App
 
         private NetworkManager Network => _game.Network;
 
-        /// <summary>Once a visit (when the profile opens): still signed in? The account may have been deleted elsewhere.</summary>
-        public async void Check()
+        /// <summary>
+        /// Once a visit: still signed in? The account may have been deleted elsewhere; the player hears that when the
+        /// profile is <paramref name="open"/>.
+        /// </summary>
+        public async void Check(bool open)
         {
+            if (_deletedElsewhere && open && !Busy)
+            {
+                BecomeGuest();
+                Message = "Your account was deleted, so you're playing as a guest.";
+            }
             if (_checked || _checking || !SignedIn || Busy || Time.unscaledTime < _checkRetryAt)
                 return;
             _checking = true;
@@ -81,13 +105,10 @@ namespace Ricochet.Client.App
                 _checkRetryAt = 0;
                 _checked = true;
                 if (account == null)
-                {
-                    BecomeGuest();
-                    Message = "Your account was deleted, so you're playing as a guest.";
-                }
+                    _deletedElsewhere = true;
                 else
                 {
-                    _hasPassword = account.HasPassword;
+                    HasPassword = account.HasPassword;
                     if (!string.IsNullOrEmpty(account.Email))
                         Email = account.Email;
                 }
@@ -160,7 +181,7 @@ namespace Ricochet.Client.App
                 _game.NameChanged);
             if (mode == "link")
             {
-                _hasPassword = account.HasPassword;
+                HasPassword = account.HasPassword;
                 Message = "Password added.";
             }
             else if (mode != "reset")
@@ -171,8 +192,9 @@ namespace Ricochet.Client.App
         {
             _game.AdoptName(sentName, account.Name, claimed: false); // before ChangePlayer reloads the daily with it
             Email = string.IsNullOrEmpty(account.Email) ? "your Google account" : account.Email;
-            _hasPassword = account.HasPassword;
+            HasPassword = account.HasPassword;
             _checked = true;
+            _deletedElsewhere = false;
             if (account.GuestId != GuestIdentity.Id)
                 _daily.ChangePlayer(account.GuestId);
             SignedInNow?.Invoke();
@@ -218,7 +240,8 @@ namespace Ricochet.Client.App
         {
             Email = null;
             _checked = false;
-            _hasPassword = false;
+            _deletedElsewhere = false;
+            HasPassword = null;
             ConfirmingDelete = false;
             ReminderPush.Unsubscribe(); // the reminder is the account's, not this browser's next player's
             _daily.ChangePlayer(GuestIdentity.NewId());

@@ -1483,14 +1483,19 @@ namespace Ricochet.Client.App
         // Guests can sign in. Signed-in players can manage their account.
         private void ShowAccount()
         {
-            bool signedIn = _account.SignedIn, open = _profilePopover.ClassListContains("is-open");
-            if (open)
-                _account.Check();
-            else if (!_account.Busy)
+            bool open = _profilePopover.ClassListContains("is-open");
+            if (open || (Current == Screen.Home && !_tutorial.IsActive))
+                _account.Check(open);
+            if (!open)
             {
-                _account.ConfirmingDelete = false;
-                _account.ClearMessage();
+                _offerPassword = _account.CanAddPassword; // settled before it opens: the profile never grows in view
+                if (!_account.Busy)
+                {
+                    _account.ConfirmingDelete = false;
+                    _account.ClearMessage();
+                }
             }
+            bool signedIn = _account.SignedIn;
             _profileSub.text = signedIn ? "Signed in" : "Sign in to save your streak";
             _accountTitle.text = signedIn ? "Signed in as" : "Playing as a guest";
             _accountEmail.text = signedIn ? _account.Email : "";
@@ -1501,7 +1506,7 @@ namespace Ricochet.Client.App
             _signIn.SetEnabled(!_account.Busy && !_passwordBusy);
             _emailSignIn.style.display = signedIn ? DisplayStyle.None : DisplayStyle.Flex;
             _emailSignIn.SetEnabled(!_account.Busy && !_passwordBusy);
-            _addPassword.style.display = _account.CanAddPassword && !_account.ConfirmingDelete ? DisplayStyle.Flex : DisplayStyle.None;
+            _addPassword.style.display = _offerPassword && _account.CanAddPassword && !_account.ConfirmingDelete ? DisplayStyle.Flex : DisplayStyle.None;
             _addPassword.SetEnabled(!_account.Busy && !_passwordBusy);
             _signOut.style.display = signedIn ? DisplayStyle.Flex : DisplayStyle.None;
             _deleteAccount.style.display = signedIn ? DisplayStyle.Flex : DisplayStyle.None;
