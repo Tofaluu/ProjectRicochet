@@ -492,14 +492,10 @@ namespace Ricochet.Client.Board
         {
             if (picked && _hasSelection && robot != _selected && !Viewport.ReducedMotion && _robots.TryGetValue(robot, out RobotVisual visual))
                 visual.PickedAt = Time.time;
-            // The blip is for the player's own picks; replays switch robots silently.
-            if (_hasSelection && robot != _selected && (_mode == BoardMode.Practice || _mode == BoardMode.Round))
-            {
-                if (PlayerSettings.MusicalBoard && _robots.TryGetValue(robot, out RobotVisual chosen))
-                    PlayTile(WorldToCell(chosen.Destination), robot, 0.45f, 0.5f);
-                else
-                    Play(BoardSounds.Select, 0.6f);
-            }
+            // The note of the tile it stands on, for the player's own picks; replays switch robots silently.
+            if (_hasSelection && robot != _selected && (_mode == BoardMode.Practice || _mode == BoardMode.Round)
+                && _robots.TryGetValue(robot, out RobotVisual chosen))
+                PlayTile(WorldToCell(chosen.Destination), robot, 0.45f, PlayerSettings.MusicalBoard ? 0.5f : 0f);
             _selected = robot;
             _hasSelection = true;
         }
@@ -1455,9 +1451,11 @@ namespace Ricochet.Client.Board
         private void AddChord(float at, Landing solve)
         {
             RobotColor robot = solve != null ? solve.Robot : _selected;
-            _tune.Add((at, _target.Position, 3, robot, solve));
-            _tune.Add((at + 0.08f, _target.Position, 5, robot, solve));
-            _tune.Add((at + 0.16f, _target.Position, 7, robot, solve));
+            // A home note near the top has no room above it: the same chord an octave down.
+            int down = BoardScale.Note(_target.Position, _target.Position) + 7 > BoardScale.Highest ? -5 : 0;
+            _tune.Add((at, _target.Position, 3 + down, robot, solve));
+            _tune.Add((at + 0.08f, _target.Position, 5 + down, robot, solve));
+            _tune.Add((at + 0.16f, _target.Position, 7 + down, robot, solve));
         }
 
         private void PlayMusic(float time)

@@ -11,7 +11,6 @@ namespace Ricochet.Client.Board
         private const int Rate = 44100;
 
         private static AudioClip _thud;
-        private static AudioClip _select;
         private static AudioClip _success;
         private static AudioClip _opponent;
         private static AudioClip _skip;
@@ -32,10 +31,6 @@ namespace Ricochet.Client.Board
             float click = (Random.value * 2f - 1f) * Mathf.Exp(-t * 400f) * 0.25f;
             return (body + click) * 0.9f;
         }));
-
-        /// <summary>Picking a robot: a tiny high blip.</summary>
-        public static AudioClip Select => _select != null ? _select : (_select = Create("Select", 0.06f, t =>
-            Mathf.Sin(2f * Mathf.PI * 1250f * t) * Mathf.Exp(-t * 70f) * 0.5f));
 
         /// <summary>A new rank: a soft, short three-note rise.</summary>
         public static AudioClip Success => _success != null ? _success : (_success = Create("Success", 1.1f, t =>
