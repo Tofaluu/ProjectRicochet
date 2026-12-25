@@ -591,7 +591,7 @@ namespace Ricochet.Client.Scratchpad
         private void Select(RobotColor robot)
         {
             Session.Select(robot); // a robot off the board (a lesson that doesn't use it) stays unselected
-            _boardView.ShowSelection(Session.Selected);
+            _boardView.ShowSelection(Session.Selected, picked: true);
         }
 
         private void TryMove(Direction direction)
@@ -776,7 +776,7 @@ namespace Ricochet.Client.Scratchpad
             if (back || next)
             {
                 Session.SelectNext(back ? -1 : 1);
-                _boardView.ShowSelection(Session.Selected);
+                _boardView.ShowSelection(Session.Selected, picked: true);
             }
 
             if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) TryMove(Direction.Up);

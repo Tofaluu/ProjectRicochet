@@ -402,8 +402,11 @@ namespace Ricochet.Client.Board
                     robot.PoppedInAt = Time.time + PopInStagger * popped++;
         }
 
-        public void ShowSelection(RobotColor robot)
+        /// <param name="picked">The player picked it (not an undo or a replay): it gives a little bounce.</param>
+        public void ShowSelection(RobotColor robot, bool picked = false)
         {
+            if (picked && _hasSelection && robot != _selected && !Viewport.ReducedMotion && _robots.TryGetValue(robot, out RobotVisual visual))
+                visual.PickedAt = Time.time;
             // The blip is for the player's own picks; replays switch robots silently.
             if (_hasSelection && robot != _selected && (_mode == BoardMode.Practice || _mode == BoardMode.Round))
                 Play(BoardSounds.Select, 0.6f);
@@ -740,6 +743,7 @@ namespace Ricochet.Client.Board
             public bool Exploded;
             public float ExplodedAt = -10f;
             public float PoppedInAt = -10f;
+            public float PickedAt = -10f;
             public float HopAt = -10f, HopSpeed = 1f, HopSeconds = BoardView.HopSeconds;
             // Eyes closed and smiling, over the usual eyes, from one time until the other.
             public GameObject SmileFace;
@@ -878,6 +882,8 @@ namespace Ricochet.Client.Board
             return robot;
         }
 
+        private const float PickSeconds = 0.18f;
+
         private void AnimateRobot(RobotColor color, RobotVisual robot, float time)
         {
             Vector3 along = robot.Heading;
@@ -940,7 +946,10 @@ namespace Ricochet.Client.Board
                     stretch = -0.3f * Mathf.Sin(t * Mathf.PI * 1.5f) * (1f - t);
             }
             float burst = BurstScale(robot, time);
-            robot.Root.localScale = new Vector3(burst, burst, 1f);
+            // Picked: pressed down, then up past its height, like a soft button. A move cuts it short.
+            float picked = (time - robot.PickedAt) / PickSeconds;
+            float press = picked > 0f && picked < 1f && !robot.Moving ? 0.2f * Mathf.Sin(picked * 2f * Mathf.PI) * (1f - 0.5f * picked) : 0f;
+            robot.Root.localScale = new Vector3(burst * (1f + 0.6f * press), burst * (1f - press), 1f);
             float alongScale = 1f + stretch, acrossScale = 1f - stretch * 0.7f;
             robot.Body.localScale = Mathf.Abs(along.x) > 0.5f
                 ? new Vector3(alongScale, acrossScale, 1f)
