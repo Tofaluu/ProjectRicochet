@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Ricochet.Client.Game;
+using SharedLogic;
 using UnityEngine;
 
 namespace Ricochet.Client.Board
@@ -78,6 +80,45 @@ namespace Ricochet.Client.Board
             reversed = Create(clip.name + " Reversed", recipe.Seconds / speed, t => recipe.Sample(t * speed), reversed: true);
             ReversedClips[key] = reversed;
             return reversed;
+        }
+
+        // Wooden bars, by RobotColor: how fast they fade, a higher partial and its strength, the knock of the mallet.
+        private static (float Decay, float Partial, float Strength, float Knock) Wood(RobotColor robot)
+        {
+            switch (robot)
+            {
+                case RobotColor.Red: return (9f, 3f, 0.45f, 0.22f);
+                case RobotColor.Blue: return (4f, 2f, 0.4f, 0.1f);
+                case RobotColor.Green: return (13f, 5.4f, 0.3f, 0.3f);
+                default: return (5f, 4f, 0.3f, 0.16f);
+            }
+        }
+
+        private static readonly AudioClip[] NoteClips = new AudioClip[4 * (BoardScale.Highest - BoardScale.Lowest + 1)];
+        private static int _warmed;
+
+        /// <summary>One of the board's notes (<see cref="BoardScale"/>), in <paramref name="robot"/>'s own wooden sound.</summary>
+        public static AudioClip Note(int note, RobotColor robot)
+        {
+            int index = (note - BoardScale.Lowest) * 4 + (int)robot;
+            if (NoteClips[index] != null)
+                return NoteClips[index];
+            float frequency = (float)BoardScale.Frequency(note);
+            (float decay, float partial, float strength, float knock) = Wood(robot);
+            return NoteClips[index] = Create("Note " + note + " " + robot, 0.7f, t => 0.42f * (
+                Mathf.Sin(2f * Mathf.PI * frequency * t) * Mathf.Exp(-t * decay * (0.8f + frequency / 900f))
+                + strength * Mathf.Sin(2f * Mathf.PI * frequency * partial * t) * Mathf.Exp(-t * 32f)
+                + knock * (Random.value * 2f - 1f) * Mathf.Exp(-t * 260f)
+                + 0.35f * Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 45f)));
+        }
+
+        /// <summary>Makes one note a frame ahead of time: a long slide needs several at once, which would stutter.</summary>
+        public static void WarmNotes()
+        {
+            if (_warmed >= NoteClips.Length)
+                return;
+            Note(BoardScale.Lowest + _warmed / 4, (RobotColor)(_warmed % 4));
+            _warmed++;
         }
 
         private static float BoomSample(float t)

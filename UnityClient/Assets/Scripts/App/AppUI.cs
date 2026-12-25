@@ -401,6 +401,7 @@ namespace Ricochet.Client.App
 
             VisualElement settingsList = _root.Q("settings-list");
             AddSwitch(AddRow(settingsList), "Sound  (M)", () => !PlayerSettings.Muted, () => PlayerSettings.Muted = !PlayerSettings.Muted);
+            AddSwitch(AddRow(settingsList), "Musical board", () => PlayerSettings.MusicalBoard, () => PlayerSettings.MusicalBoard = !PlayerSettings.MusicalBoard);
             AddSwitch(AddRow(settingsList), "Move dots", () => PlayerSettings.MovePreview, () => PlayerSettings.MovePreview = !PlayerSettings.MovePreview);
             AddSwitch(AddRow(settingsList), "Big burst", () => PlayerSettings.BigBurst, () => PlayerSettings.BigBurst = !PlayerSettings.BigBurst);
             AddSwitch(AddRow(settingsList), "Dashed selection ring", () => PlayerSettings.DashedSelection,

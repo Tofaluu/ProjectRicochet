@@ -173,6 +173,8 @@ namespace Ricochet.Client.Board
             _robots.Clear();
             _particles.Clear();
             _pendingSounds.Clear();
+            _tune.Clear();
+            _lit.Clear();
             _hasSelection = false;
             _anySpin = null;
             _counter = _counterShadow = null;
@@ -351,6 +353,8 @@ namespace Ricochet.Client.Board
                         robot.HopAt = robot.WinceAt = robot.SmileUntil = -10f;
                         _shortest = false;
                     }
+                    if (popIn)
+                        robot.Landings.Clear(); // back at the start: a robot that went in a circle has nothing to rewind either
                     if (instant && delta != Vector3.zero)
                     {
                         robot.Landings.Clear(); // a jump (reset, a new replay) leaves no landings to rewind
@@ -367,6 +371,7 @@ namespace Ricochet.Client.Board
                 // A forward slide is recorded for its landing (trail, look before); a step back plays one in reverse.
                 robot.Trail = quiet ? null : new List<(ParticleSpec, float)>();
                 robot.SlideStartedAt = Time.time;
+                robot.Crossed = WorldToCell(robot.Root.localPosition);
                 robot.LookAtSlideStart = robot.Look;
                 if (rewind != null)
                     StartRewind(robot, rewind);
@@ -489,7 +494,12 @@ namespace Ricochet.Client.Board
                 visual.PickedAt = Time.time;
             // The blip is for the player's own picks; replays switch robots silently.
             if (_hasSelection && robot != _selected && (_mode == BoardMode.Practice || _mode == BoardMode.Round))
-                Play(BoardSounds.Select, 0.6f);
+            {
+                if (PlayerSettings.MusicalBoard && _robots.TryGetValue(robot, out RobotVisual chosen))
+                    PlayTile(WorldToCell(chosen.Destination), robot, 0.45f, 0.5f);
+                else
+                    Play(BoardSounds.Select, 0.6f);
+            }
             _selected = robot;
             _hasSelection = true;
         }
@@ -804,6 +814,7 @@ namespace Ricochet.Client.Board
                 _counter.transform.localScale = _counterShadow.transform.localScale = new Vector3(counterSize, counterSize, 1f);
             }
             ShowRankWave(time);
+            PlayMusic(time);
             UpdateParticles(time);
             for (int i = _pendingSounds.Count - 1; i >= 0; i--)
             {
@@ -873,6 +884,7 @@ namespace Ricochet.Client.Board
             // The forward slide being recorded for its landing: trail ghosts (spawn time from the slide's start), the look before.
             public List<(ParticleSpec Spec, float At)> Trail;
             public float SlideStartedAt;
+            public GridPos Crossed; // the last tile a slide has played
             public Vector2 LookAtSlideStart;
         }
 
@@ -1010,6 +1022,7 @@ namespace Ricochet.Client.Board
                 Vector3 to = Vector3.MoveTowards(from, robot.Destination, speed * Time.deltaTime);
                 SpawnGhosts(robot, from, to);
                 robot.Root.localPosition = to;
+                CrossTiles(color, robot, to);
                 // Rewound, the robot keeps looking the way it went (a true rewind is a moonwalk) until it is back.
                 if (robot.LastRewind == null)
                     robot.Look = new Vector2(along.x, along.y);
@@ -1021,7 +1034,7 @@ namespace Ricochet.Client.Board
                     {
                         robot.ImpactTime = time;
                         // Record what the landing sets off, so it can be rewound.
-                        var landing = new Landing { At = robot.Destination };
+                        var landing = new Landing { At = robot.Destination, Robot = color, LandedAt = time };
                         _recording = landing;
                         _celebrated = false;
                         Impact(color, robot);
@@ -1128,7 +1141,13 @@ namespace Ricochet.Client.Board
                 Vector3 velocity = side * spread - robot.Heading * Random.Range(0.3f, 0.8f);
                 Spawn(ShapeSprites.SoftCircle, Colors.Dust, contact + side * spread * 0.08f, velocity, 0.3f, 0.6f, 0.4f, EffectOrder);
             }
-            Play(BoardSounds.Thud, 0.8f);
+            if (PlayerSettings.MusicalBoard)
+            {
+                PlayTile(WorldToCell(robot.Destination), color, 0.8f, 0.85f);
+                Play(BoardSounds.Thud, 0.25f);
+            }
+            else
+                Play(BoardSounds.Thud, 0.8f);
             Bump(robot);
 
             if (WorldToCell(robot.Destination) == _target.Position && _target.AcceptsRobot(color))
@@ -1145,8 +1164,9 @@ namespace Ricochet.Client.Board
             if (_round == null || (_round.Grid.GetWalls(WorldToCell(robot.Destination)) & side) != 0)
                 return; // a wall stopped it
             GridPos next = WorldToCell(robot.Destination + heading);
-            foreach (RobotVisual other in _robots.Values)
+            foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
             {
+                RobotVisual other = pair.Value;
                 if (other == robot || other.Exploded || !other.Root.gameObject.activeSelf || WorldToCell(other.Destination) != next)
                     continue;
                 other.WinceAt = Time.time;
@@ -1154,6 +1174,8 @@ namespace Ricochet.Client.Board
                 other.WinceBack = false;
                 if (_recording != null)
                     _recording.Bumped = other;
+                if (PlayerSettings.MusicalBoard)
+                    PlayTile(next, pair.Key, 0.4f, 0.5f); // it answers with its own note
             }
         }
 
@@ -1269,6 +1291,8 @@ namespace Ricochet.Client.Board
                 winner.Smile(Time.time);
                 Cheer(winner, winner.Destination, true, elapsed);
                 _recording = null;
+                if (PlayerSettings.MusicalBoard)
+                    PlayTune(winner.Landings.Count > 0 ? winner.Landings.Peek() : null);
                 return;
             }
         }
@@ -1321,7 +1345,7 @@ namespace Ricochet.Client.Board
             }
             // Only for the player's own solve; replays (theirs or the shortest) just show the burst.
             if (_mode == BoardMode.Practice || _mode == BoardMode.Round)
-                Play(BoardSounds.Success, 0.7f);
+                PlayWin();
         }
 
         // Unless turned off (PlayerSettings.BigBurst), reaching the target (own solve or a replay): a flash, two
@@ -1352,8 +1376,112 @@ namespace Ricochet.Client.Board
             }
             _shakeUntil = Time.time + ShakeSeconds;
             if (ownSolve)
+                PlayWin();
+            Play(BoardSounds.Boom, PlayerSettings.MusicalBoard ? 0.35f : 0.8f);
+        }
+
+        // ---- The board as an instrument (PlayerSettings.MusicalBoard) ----
+
+        private const float LitSeconds = 0.4f;
+        // Tiles lit by the note they just played, and the notes still to come after a solve.
+        private readonly List<(SpriteRenderer Tile, float At, Color Color)> _lit = new List<(SpriteRenderer, float, Color)>();
+        private readonly List<(float At, GridPos Cell, int Above, RobotColor Robot, Landing Landing)> _tune =
+            new List<(float, GridPos, int, RobotColor, Landing)>();
+
+        // A slide plays the tiles it passes, like a stick along a xylophone; sliding back plays them the other way.
+        private void CrossTiles(RobotColor color, RobotVisual robot, Vector3 at)
+        {
+            GridPos cell = WorldToCell(at), end = WorldToCell(robot.Destination);
+            int stepX = Mathf.RoundToInt(robot.Heading.x), stepY = Mathf.RoundToInt(robot.Heading.y);
+            if (!PlayerSettings.MusicalBoard || Mathf.Abs(stepX) + Mathf.Abs(stepY) != 1)
+                return;
+            for (int tiles = _round.Grid.Width; tiles > 0 && robot.Crossed != cell; tiles--)
+            {
+                int before = BoardScale.Note(robot.Crossed, _target.Position);
+                robot.Crossed = new GridPos(robot.Crossed.X + stepX, robot.Crossed.Y + stepY);
+                if (robot.Crossed == end && !robot.Quiet)
+                    return; // the landing plays this one
+                bool newNote = BoardScale.Note(robot.Crossed, _target.Position) != before;
+                PlayTile(robot.Crossed, color, newNote ? 0.28f : 0f, 0.5f);
+            }
+        }
+
+        private void PlayTile(GridPos cell, RobotColor robot, float volume, float light, int above = 0)
+        {
+            if (volume > 0f)
+                Play(BoardSounds.Note(Mathf.Min(BoardScale.Note(cell, _target.Position) + above, BoardScale.Highest), robot), volume);
+            if (light <= 0f)
+                return;
+            Color colour = robot == RobotColor.Yellow ? WaveGold : Colors.RobotColor(robot);
+            colour.a = light;
+            _lit.Add((CreateRounded("Lit", 0.03f, colour, CellCenter(cell), new Vector2(0.96f, 0.96f), BlockShadowOrder), Time.time, colour));
+        }
+
+        // The player's own solve: the home note rings on, or for the shortest their whole tune comes back.
+        private void PlayWin()
+        {
+            if (!PlayerSettings.MusicalBoard)
                 Play(BoardSounds.Success, 0.7f);
-            Play(BoardSounds.Boom, 0.8f);
+            else if (_grand)
+                PlayTune(_recording);
+            else
+                AddChord(Time.time + 0.08f, _recording);
+        }
+
+        private const float TuneDelay = 0.35f, TuneGap = 0.17f, TuneSeconds = 1.6f;
+
+        private void PlayTune(Landing solve)
+        {
+            _tune.Clear();
+            var landings = new List<Landing>();
+            foreach (RobotVisual robot in _robots.Values)
+                landings.AddRange(robot.Landings);
+            if (solve != null && !landings.Contains(solve))
+                landings.Add(solve); // still being recorded
+            landings.Sort((a, b) => a.LandedAt.CompareTo(b.LandedAt));
+            float at = Time.time + TuneDelay, gap = Mathf.Min(TuneGap, TuneSeconds / Mathf.Max(1, landings.Count));
+            foreach (Landing landing in landings)
+            {
+                _tune.Add((at, WorldToCell(landing.At), 0, landing.Robot, solve));
+                at += gap;
+            }
+            AddChord(at, solve);
+        }
+
+        // Up from the home note: the fifth, the octave, the third above it.
+        private void AddChord(float at, Landing solve)
+        {
+            RobotColor robot = solve != null ? solve.Robot : _selected;
+            _tune.Add((at, _target.Position, 3, robot, solve));
+            _tune.Add((at + 0.08f, _target.Position, 5, robot, solve));
+            _tune.Add((at + 0.16f, _target.Position, 7, robot, solve));
+        }
+
+        private void PlayMusic(float time)
+        {
+            if (PlayerSettings.MusicalBoard)
+                BoardSounds.WarmNotes();
+            for (int i = 0; i < _tune.Count; i++)
+            {
+                if (time < _tune[i].At)
+                    continue;
+                (_, GridPos cell, int above, RobotColor robot, _) = _tune[i];
+                _tune.RemoveAt(i--);
+                PlayTile(cell, robot, 0.6f, above == 0 ? 0.95f : 0f, above);
+            }
+            for (int i = _lit.Count - 1; i >= 0; i--)
+            {
+                (SpriteRenderer tile, float at, Color colour) = _lit[i];
+                float left = 1f - (time - at) / LitSeconds;
+                if (left <= 0f)
+                {
+                    Destroy(tile.gameObject);
+                    _lit.RemoveAt(i);
+                    continue;
+                }
+                colour.a *= left;
+                tile.color = colour;
+            }
         }
 
         /// <summary>A countdown second (3, 2, 1).</summary>
@@ -1396,6 +1524,8 @@ namespace Ricochet.Client.Board
             public readonly List<ParticleSpec> Specs = new List<ParticleSpec>();
             // It reached the target with a celebration (rewound before the robot slides back), and blew the robot up.
             public bool Celebrated, Exploded, Grand;
+            public RobotColor Robot;
+            public float LandedAt;
             // The slide that led here: its trail ghosts, how long it took, and where the robot looked before it.
             public List<(ParticleSpec Spec, float At)> Trail;
             public float SlideSeconds;
@@ -1522,6 +1652,7 @@ namespace Ricochet.Client.Board
         // up, the boom sucks in, the robot reforms) - a celebration first, then the slide back; plain dust while it slides.
         private void StartRewind(RobotVisual robot, Landing landing)
         {
+            _tune.RemoveAll(note => note.Landing == landing);
             RemoveParticles(landing, reverse: false); // still flying from the landing itself: the rewind takes over
             float time = Time.time;
             float effects = 0f;

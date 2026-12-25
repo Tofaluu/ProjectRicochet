@@ -17,6 +17,7 @@ namespace Ricochet.Client.Board
         private const string PracticeMovesPrefKey = "Ricochet.PracticeMoves";
         private const string PalettePrefKey = "Ricochet.Palette";
         private const string BoardStylePrefKey = "Ricochet.BoardStyle";
+        private const string MusicalBoardPrefKey = "Ricochet.MusicalBoard";
         private const string DashedSelectionPrefKey = "Ricochet.DashedSelection";
         // A typical board's length (the median of random boards).
         public const int DefaultPracticeMoves = 6;
@@ -31,6 +32,13 @@ namespace Ricochet.Client.Board
         {
             get => Get(BigBurstPrefKey, true);
             set => Set(BigBurstPrefKey, value);
+        }
+
+        /// <summary>Tiles play notes as robots cross them, instead of the thud (<see cref="Game.BoardScale"/>).</summary>
+        public static bool MusicalBoard
+        {
+            get => Get(MusicalBoardPrefKey, false);
+            set => Set(MusicalBoardPrefKey, value);
         }
 
         /// <summary>The selected robot's ring as slowly turning dashes (the default) instead of the chasing head.</summary>
