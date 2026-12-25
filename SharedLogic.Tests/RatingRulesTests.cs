@@ -29,9 +29,9 @@ public class RatingRulesTests
     // Fast shortest, slow shortest, 1 over, 2 over, 3+, gave up.
     [Theory]
     [InlineData(700, 10, 7, 3, 1, -5, -10)]
-    [InlineData(1100, 10, 5, 1, -2, -5, -10)]
-    [InlineData(1500, 10, 3, 1, -3, -6, -10)]
-    [InlineData(2000, 10, 3, -1, -4, -7, -10)]
+    [InlineData(1100, 10, 5, 3, -2, -5, -10)]
+    [InlineData(1500, 10, 3, 2, -3, -6, -10)]
+    [InlineData(2000, 10, 3, 1, -4, -7, -10)]
     [InlineData(2500, 10, 3, -1, -4, -7, -10)]
     public void AnEvenBoard(int rating, int fast, int slow, int oneOver, int twoOver, int longer, int gaveUp)
     {
