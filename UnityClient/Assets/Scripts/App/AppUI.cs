@@ -1450,8 +1450,16 @@ namespace Ricochet.Client.App
             foreach (TextField field in new[] { _nameField, _profileNameField })
                 if (field.value != name && !HasFocus(field))
                     field.SetValueWithoutNotify(name);
-            _profileAvatar.text = name.Length > 0 ? name.Substring(0, 1).ToUpperInvariant() : "?";
-            _topbarAvatar.text = _profileAvatar.text;
+            // The first letter of the name; a robot until there is one.
+            foreach (Label avatar in new[] { _profileAvatar, _topbarAvatar })
+            {
+                avatar.text = name.Length > 0 ? name.Substring(0, 1).ToUpperInvariant() : "";
+                avatar.EnableInClassList("is-robot", name.Length == 0);
+                if (avatar.childCount == 0)
+                    avatar.Add(Pawn("avatar-pawn", avatar == _topbarAvatar ? 34f : 32f));
+                if (name.Length == 0)
+                    PaintPawn(avatar[0], Theme.RobotColor(RobotColor.Blue));
+            }
             ShowAccount();
         }
 

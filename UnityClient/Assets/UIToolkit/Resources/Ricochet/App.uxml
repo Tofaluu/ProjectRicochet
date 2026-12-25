@@ -8,7 +8,7 @@
             <ui:Label text="Ricochet" class="topbar-name" />
             <ui:VisualElement class="spacer" />
             <ui:Button name="topbar-settings" text="Settings" class="btn btn--small topbar-settings" />
-            <ui:Label name="topbar-avatar" text="?" class="avatar topbar-avatar" />
+            <ui:Label name="topbar-avatar" class="avatar topbar-avatar" />
         </ui:VisualElement>
 
         <ui:VisualElement name="nav" class="nav">
@@ -26,7 +26,7 @@
             <ui:VisualElement class="profile">
                 <ui:VisualElement name="profile-button" class="profile-button">
                     <ui:VisualElement class="profile-row">
-                        <ui:Label name="profile-avatar" text="?" class="avatar" />
+                        <ui:Label name="profile-avatar" class="avatar" />
                         <ui:Label name="profile-name" text="Guest" class="profile-name" />
                     </ui:VisualElement>
                     <ui:Label name="profile-sub" text="Sign in to save your streak" class="profile-sub" />

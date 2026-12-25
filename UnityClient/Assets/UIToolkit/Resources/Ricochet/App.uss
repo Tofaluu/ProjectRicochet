@@ -703,6 +703,9 @@
 .topbar-name { font-size: 20px; margin-left: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .topbar-settings { margin-right: 10px; }
 .topbar-avatar { width: 36px; height: 36px; border-radius: 18px; }
+.avatar.is-robot { background-color: rgba(0, 0, 0, 0); }
+.avatar-pawn { display: none; margin: 0 auto; }
+.is-robot > .avatar-pawn { display: flex; }
 
 .app--compact .nav { width: auto; flex-direction: row; flex-shrink: 0; padding: 6px 6px; border-top-width: 1px; border-color: var(--panel-2); }
 .app--compact .nav .brand, .app--compact .nav .spacer, .app--compact #nav-settings, .app--compact .nav .profile { display: none; }
