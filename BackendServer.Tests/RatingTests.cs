@@ -180,24 +180,31 @@ public class RatingTests
         Assert.InRange(names.Distinct().Count(), 90, 100);
     }
 
-    [Fact]
-    public async Task BoardsComeInMixedLengths_AtOneRating()
+    [Theory]
+    [InlineData(1000, 5, 8)]
+    [InlineData(1399, 5, 8)]
+    [InlineData(1400, 8, 12)]
+    [InlineData(1800, 12, 15)]
+    [InlineData(2200, 15, 17)]
+    [InlineData(2900, 15, 17)]
+    public async Task BoardsComeInMixedLengths_OfTheLevel(int at, int from, int to)
     {
         var store = new InMemoryRatingStore();
         var (rating, _, _, _) = await CreateAsync(store, boards: 0);
-        for (int length = 2; length <= 15; length++)
+        for (int length = 2; length <= 17; length++)
             for (int i = 0; i < 20; i++)
                 await store.AddBoardAsync(new RatedBoardRecord { Length = length, Rating = RatingRules.Estimate(length, 1 + i % 2, 1 << Math.Max(0, length - 6 + i % 5)).Value, Deviation = 120 });
         var lengths = new List<int>();
         for (int i = 0; i < 60; i++)
         {
             string guest = $"mixed-guest-id-{i:000}";
-            await store.SavePlayerAsync(new RatedPlayerRecord { GuestId = guest, Rating = 1000, Deviation = 60, Best = 1000 });
+            await store.SavePlayerAsync(new RatedPlayerRecord { GuestId = guest, Rating = at, Deviation = 60, Best = at });
             lengths.Add((await store.GetBoardAsync((await rating.GetBoardAsync(guest)).Id))!.Length);
         }
         string mix = string.Join(" ", lengths.GroupBy(l => l).OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}"));
-        Assert.True(lengths.Distinct().Count() >= 5, mix);
-        Assert.True(lengths.GroupBy(l => l).Max(g => g.Count()) < 27, mix); // no length is even half of them
+        Assert.True(lengths.All(l => l >= from && l <= to), mix);
+        Assert.True(lengths.Distinct().Count() >= 3, mix);
+        Assert.True(lengths.GroupBy(l => l).Max(g => g.Count()) < 45, mix);
     }
 
     [Fact]
@@ -219,9 +226,9 @@ public class RatingTests
     [Fact]
     public void ThePool_FillsTheEmptiestLengthFirst_ThenRests()
     {
-        var pool = new RatedBoardPool(new InMemoryRatingStore(), Options.Create(new RatingOptions { BoardsPerLength = 2, LongBoardsPerLength = 1 }),
+        var pool = new RatedBoardPool(new InMemoryRatingStore(), Options.Create(new RatingOptions { BoardsPerLength = 2, LongBoardsPerLength = 1, LongestBoards = 1 }),
             new FakeTimeProvider(Noon), NullLogger<RatedBoardPool>.Instance);
-        var counts = Enumerable.Range(2, 14).ToDictionary(l => l, l => l >= 14 ? 1 : 2);
+        var counts = Enumerable.Range(2, 16).ToDictionary(l => l, l => l >= 14 ? 1 : 2);
         Assert.Null(pool.Next(counts));
         counts[9] = 0;
         Assert.Equal(9, pool.Next(counts));

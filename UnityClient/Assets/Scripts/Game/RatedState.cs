@@ -164,6 +164,8 @@ namespace Ricochet.Client.Game
             get
             {
                 if (Result == null) return "";
+                string rank = RatingRules.RankName(Result.Status.Best);
+                if (RatingRules.RankName(Result.BestBefore) != rank) return $"You're {rank} now!";
                 int over = Result.Moves - Shortest.Length;
                 if (Result.Moves == 0) return $"The shortest was {Shortest.Length}.";
                 return over <= 0 ? "" : over == 1 ? $"The shortest was {Shortest.Length}. So close." : $"The shortest was {Shortest.Length}.";
@@ -183,23 +185,25 @@ namespace Ricochet.Client.Game
         /// <summary>"+12", "−8" (a real minus sign), "0".</summary>
         public static string Signed(int change) => change > 0 ? "+" + change : change < 0 ? "\u2212" + -change : "0";
 
-        /// <summary>"Skilled · 60 to Expert"; the top level is just its name.</summary>
+        /// <summary>"Skilled 2 · 60 to Skilled 3"; the top level is just its name.</summary>
         public static string LevelLine(RatingStatus status)
         {
             RatingLevel level = RatingRules.LevelOf(status.Best);
-            if (level.Index + 1 >= RatingRules.LevelCount)
+            int division = RatingRules.DivisionOf(status.Best);
+            if (division == 0)
                 return level.Name;
-            RatingLevel next = RatingRules.Level(level.Index + 1);
-            return $"{level.Name} · {next.From - status.Rating} to {next.Name}";
+            int next = RatingRules.DivisionFrom(level, division + 1);
+            return $"{RatingRules.RankName(status.Best)} · {next - status.Rating} to {RatingRules.RankName(next)}";
         }
 
-        /// <summary>How far a rating is through its player's level, 0-1 (the top level is always full).</summary>
+        /// <summary>How far a rating is through its player's division, 0-1 (the top level is always full).</summary>
         public static float Progress(int rating, int best)
         {
             RatingLevel level = RatingRules.LevelOf(best);
-            if (level.Index + 1 >= RatingRules.LevelCount)
+            int division = RatingRules.DivisionOf(best);
+            if (division == 0)
                 return 1f;
-            float from = level.From, to = RatingRules.Level(level.Index + 1).From;
+            float from = RatingRules.DivisionFrom(level, division), to = RatingRules.DivisionFrom(level, division + 1);
             return Math.Max(0f, Math.Min(1f, (rating - from) / (to - from)));
         }
 

@@ -14,8 +14,8 @@ namespace BackendServer.Services
         /// <summary>How many boards there are of each length.</summary>
         Task<IReadOnlyDictionary<int, int>> CountByLengthAsync();
 
-        /// <summary>The boards this player hasn't played closest to <paramref name="rating"/>, closest first (without their contents).</summary>
-        Task<IReadOnlyList<(long Id, double Rating)>> NearestAsync(string guestId, double rating, int count);
+        /// <summary>The boards of those lengths this player hasn't played closest to <paramref name="rating"/>, closest first (without their contents).</summary>
+        Task<IReadOnlyList<(long Id, double Rating)>> NearestAsync(string guestId, double rating, int count, int minMoves, int maxMoves);
 
         Task<RatedPlayRecord?> GetPlayAsync(string guestId, long boardId);
 
@@ -98,10 +98,11 @@ namespace BackendServer.Services
                 return Task.FromResult<IReadOnlyDictionary<int, int>>(_boards.Values.GroupBy(b => b.Length).ToDictionary(g => g.Key, g => g.Count()));
         }
 
-        public Task<IReadOnlyList<(long Id, double Rating)>> NearestAsync(string guestId, double rating, int count)
+        public Task<IReadOnlyList<(long Id, double Rating)>> NearestAsync(string guestId, double rating, int count, int minMoves, int maxMoves)
         {
             lock (_gate)
-                return Task.FromResult<IReadOnlyList<(long, double)>>(_boards.Values.Where(b => !_plays.ContainsKey((guestId, b.Id)))
+                return Task.FromResult<IReadOnlyList<(long, double)>>(_boards.Values
+                    .Where(b => b.Length >= minMoves && b.Length <= maxMoves && !_plays.ContainsKey((guestId, b.Id)))
                     .OrderBy(b => Math.Abs(b.Rating - rating)).ThenBy(b => b.Id).Take(count).Select(b => (b.Id, b.Rating)).ToList());
         }
 
@@ -250,10 +251,11 @@ namespace BackendServer.Services
                 .ToDictionaryAsync(g => g.Key, g => g.Count);
         }
 
-        public async Task<IReadOnlyList<(long Id, double Rating)>> NearestAsync(string guestId, double rating, int count)
+        public async Task<IReadOnlyList<(long Id, double Rating)>> NearestAsync(string guestId, double rating, int count, int minMoves, int maxMoves)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
-            var rows = await db.RatedBoards.Where(b => !db.RatedPlays.Any(p => p.GuestId == guestId && p.BoardId == b.Id))
+            var rows = await db.RatedBoards.Where(b => b.Length >= minMoves && b.Length <= maxMoves
+                    && !db.RatedPlays.Any(p => p.GuestId == guestId && p.BoardId == b.Id))
                 .OrderBy(b => Math.Abs(b.Rating - rating)).ThenBy(b => b.Id).Take(count)
                 .Select(b => new { b.Id, b.Rating }).ToListAsync();
             return rows.Select(r => (r.Id, r.Rating)).ToList();

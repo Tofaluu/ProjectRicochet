@@ -18,8 +18,7 @@ namespace Ricochet.Client.App
         {
             private static readonly Color Gold = new Color32(0xff, 0xcf, 0x5c, 255), Silver = new Color32(0xe4, 0xe8, 0xee, 255),
                 Walnut = new Color32(0x5a, 0x38, 0x20, 255), Edge = new Color32(0xec, 0xde, 0xc1, 255), Ink = new Color32(0x2b, 0x1a, 0x0e, 255),
-                Unpainted = new Color32(0xcf, 0xa5, 0x6e, 255);
-            private static readonly RobotColor[] Robots = { RobotColor.Green, RobotColor.Blue, RobotColor.Red, RobotColor.Yellow };
+                Unpainted = new Color32(0xcf, 0xa5, 0x6e, 255), Purple = new Color32(0x96, 0x64, 0xe0, 255);
 
             private readonly float _size;
             private readonly GameTheme _theme;
@@ -27,7 +26,15 @@ namespace Ricochet.Client.App
             private VisualElement _pawn;
             private int _level = -1;
 
-            public static Color RobotColorOf(GameTheme theme, int level) => level == 0 ? Unpainted : theme.RobotColor(Robots[level - 1]);
+            public static Color RobotColorOf(GameTheme theme, int level) => level switch
+            {
+                0 => Unpainted,
+                1 => theme.RobotColor(RobotColor.Green),
+                2 => theme.RobotColor(RobotColor.Blue),
+                3 => Purple,
+                4 => theme.RobotColor(RobotColor.Red),
+                _ => theme.RobotColor(RobotColor.Yellow),
+            };
 
             public RankBadge(GameTheme theme, float size, int level = 0)
             {
@@ -43,7 +50,7 @@ namespace Ricochet.Client.App
                 Level = level;
             }
 
-            private bool Crowned => _level >= 3;
+            private bool Crowned => _level >= 4;
 
             public int Level
             {

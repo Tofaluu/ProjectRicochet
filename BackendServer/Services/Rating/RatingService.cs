@@ -17,8 +17,6 @@ namespace BackendServer.Services
         private const int Choices = 6;
         // Closest boards further away than this mean the pool is running out there.
         private const double Near = 80;
-        // There are hardly any boards beyond these.
-        private const double Easiest = 250, Hardest = 1900;
         private const int LeaderboardSize = 10;
         /// <summary>Boards to finish before the leaderboard shows a player.</summary>
         public const int LeaderboardBoards = 1;
@@ -91,17 +89,23 @@ namespace BackendServer.Services
 
         private async Task<RatedBoardRecord> PickAsync(RatedPlayerRecord player)
         {
-            // Anywhere within reach, not the closest: at one rating every board would have the same length.
-            double wanted = Math.Clamp(player.Rating + RatingRules.Reach * (2 * _random.NextDouble() - 1), Easiest, Hardest);
-            IReadOnlyList<(long Id, double Rating)> near = await _store.NearestAsync(player.GuestId, wanted, Choices);
+            RatingLevel level = RatingRules.LevelOf(Shown(player.Rating));
+            double wanted = RatingRules.Deal(player.Rating, _random.NextDouble());
+            IReadOnlyList<(long Id, double Rating)> near = await _store.NearestAsync(player.GuestId, wanted, Choices, level.MinMoves, level.MaxMoves);
             if (near.Count < Choices || Math.Abs(near[^1].Rating - wanted) > Near)
                 _pool.Request(wanted);
             List<(long Id, double Rating)> close = near.Where(b => Math.Abs(b.Rating - wanted) <= Near).ToList();
-            if (close.Count == 0 && near.Count > 0 && Math.Abs(near[0].Rating - player.Rating) <= RatingRules.Reach)
-                close.Add(near[0]);
+            if (close.Count == 0)
+            {
+                // Nothing left at their level: the closest of any length, rather than a wait of minutes for a long one.
+                if (near.Count == 0)
+                    near = await _store.NearestAsync(player.GuestId, wanted, 1, RatedBoardPool.MinLength, RatedBoardPool.MaxLength);
+                if (near.Count > 0 && (Math.Abs(near[0].Rating - player.Rating) <= RatingRules.Reach || level.MinMoves > RatedBoardPool.MaxQuickLength))
+                    close.Add(near[0]);
+            }
             if (close.Count > 0 && await _store.GetBoardAsync(close[_random.Next(close.Count)].Id) is { } picked)
                 return picked;
-            return await _pool.MakeAsync(RatedBoardPool.LengthFor(wanted, quick: true)); // nothing at their level: a new server's first minutes
+            return await _pool.MakeAsync(RatedBoardPool.LengthFor(wanted, quick: true)); // a new server's first minutes
         }
 
         /// <summary>The board went out of sight; returns the seconds played. Nothing for a board that isn't the player's.</summary>

@@ -6,8 +6,11 @@ namespace BackendServer.Services
         /// <summary>The pool's size: this many boards of each length from 2 to 13 moves...</summary>
         public int BoardsPerLength { get; set; } = 40;
 
-        /// <summary>...and of the rarer 14 and 15, which can take a minute each to find.</summary>
-        public int LongBoardsPerLength { get; set; } = 15;
+        /// <summary>...of the rarer 14 to 16, which can take a minute each to find...</summary>
+        public int LongBoardsPerLength { get; set; } = 35;
+
+        /// <summary>...and of 17, the rarest.</summary>
+        public int LongestBoards { get; set; } = 15;
 
         /// <summary>Rest between boards while filling the pool: the server has other work.</summary>
         public double PauseSeconds { get; set; } = 3;

@@ -11,8 +11,8 @@ namespace BackendServer.Services
     /// </summary>
     public sealed class RatedBoardPool : BackgroundService
     {
-        public const int MinLength = 2, MaxLength = 15;
-        private const int LongLength = 14, MaxQuickLength = 11, BoardsPerRequest = 10;
+        public const int MinLength = 2, MaxLength = 17, MaxQuickLength = 11;
+        private const int LongLength = 14, LongestLength = 17, BoardsPerRequest = 10;
 
         private readonly IRatingStore _store;
         private readonly RatingOptions _options;
@@ -51,7 +51,7 @@ namespace BackendServer.Services
         {
             int? wanted = _wanted.Where(w => w.Value > 0).Select(w => (int?)w.Key).FirstOrDefault();
             double Filled(int length) => (counts.GetValueOrDefault(length) + _missed.GetValueOrDefault(length))
-                / (double)Math.Max(1, length >= LongLength ? _options.LongBoardsPerLength : _options.BoardsPerLength);
+                / (double)Math.Max(1, length >= LongestLength ? _options.LongestBoards : length >= LongLength ? _options.LongBoardsPerLength : _options.BoardsPerLength);
             // The emptiest first, so every level has something to play from the start.
             int emptiest = Enumerable.Range(MinLength, MaxLength - MinLength + 1).MinBy(Filled);
             return wanted ?? (Filled(emptiest) < 1 ? emptiest : null);
@@ -66,8 +66,13 @@ namespace BackendServer.Services
                 {
                     if (Next(await _store.CountByLengthAsync()) is int length)
                     {
+                        long started = _time.GetTimestamp();
                         if ((await MakeAsync(length, stopping)).Length != length)
                             _missed.AddOrUpdate(length, 1, (_, missed) => missed + 1);
+                        // As long a rest as the search took: the rarest lengths keep a core busy for minutes.
+                        TimeSpan took = _time.GetElapsedTime(started);
+                        if (took > pause)
+                            pause = took;
                         _wanted.AddOrUpdate(length, 0, (_, left) => Math.Max(0, left - 1));
                     }
                     else

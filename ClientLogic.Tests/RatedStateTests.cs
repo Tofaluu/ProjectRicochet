@@ -79,7 +79,7 @@ namespace ClientLogic.Tests
             RatedState state = Playing();
             state.Finish(Best, 30f);
             state.OnResult(Result(Best.Length, 1403, 1403, 1394));
-            Assert.Equal("Master", state.NewLevel.Name);
+            Assert.Equal("Expert", state.NewLevel.Name);
             state = Playing();
             state.Finish(Best, 30f);
             state.OnResult(Result(Best.Length, 1403, 1410, 1410)); // been there before
@@ -104,13 +104,19 @@ namespace ClientLogic.Tests
             state.OnResult(Result(Best.Length, 1261, 1261, 1252));
             Assert.Equal("Board rated 1,180 · 0:42 · +4 for speed", state.Facts);
 
-            Assert.Equal("Expert · 148 to Master", RatedState.LevelLine(Status(1252, 1252)));
-            Assert.Equal("Expert · 320 to Master", RatedState.LevelLine(Status(1080, 1120))); // the level stays
-            Assert.Equal("Grandmaster", RatedState.LevelLine(Status(1710, 1710)));
-            Assert.Equal(0.51f, RatedState.Progress(1252, 1252), 2);
+            Assert.Equal("Skilled 3 · 148 to Expert 1", RatedState.LevelLine(Status(1252, 1252)));
+            Assert.Equal("Skilled 2 · 170 to Skilled 3", RatedState.LevelLine(Status(1080, 1120))); // the rank stays
+            Assert.Equal("Grandmaster", RatedState.LevelLine(Status(2210, 2210)));
+            Assert.Equal(0.5f, RatedState.Progress(1325, 1325), 2);
             Assert.Equal(0f, RatedState.Progress(1080, 1120));
-            Assert.Equal(1f, RatedState.Progress(1680, 1710));
+            Assert.Equal(1f, RatedState.Progress(2180, 2210));
             Assert.Equal("1,240", RatedState.Number(1240));
+
+            state = Playing();
+            state.Finish(Best, 30f);
+            state.OnResult(Result(Best.Length + 1, 1255, 1255, 1245)); // a new division: no new level, but said
+            Assert.Null(state.NewLevel);
+            Assert.Equal("You're Skilled 3 now!", state.Detail);
             Assert.Equal(new[] { "+3", "\u22128", "0" }, new[] { 3, -8, 0 }.Select(RatedState.Signed));
             Assert.Equal(72, RatedState.RecentChange(Status(1252, 1252)));
         }
