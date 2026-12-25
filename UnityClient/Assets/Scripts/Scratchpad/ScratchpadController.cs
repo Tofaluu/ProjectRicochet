@@ -301,11 +301,12 @@ namespace Ricochet.Client.Scratchpad
             float from = _run != null ? _run.At(Time.time) : Session.ReplayStep;
             bool last = step == Session.CurrentReplay.Moves.Count;
             int to = last ? step - 1 : step;
+            float wait = from >= Session.CurrentReplay.Moves.Count ? _boardView.LeaveSolve() : 0f;
             Session.SetReplayPaused(true);
             Session.SeekReplay(to);
             _run = new ReplayRun
             {
-                Segment = Session.CurrentReplay, Path = Session.ReplayPath(), From = from, To = to, ThenLast = last, StartedAt = Time.time,
+                Segment = Session.CurrentReplay, Path = Session.ReplayPath(), From = from, To = to, ThenLast = last, StartedAt = Time.time + wait,
                 Seconds = Viewport.ReducedMotion ? 0.001f : Mathf.Min(0.5f, 0.18f + 0.045f * Mathf.Abs(to - from)),
             };
             _boardView.ShowSelection(Session.Selected);
@@ -319,7 +320,7 @@ namespace Ricochet.Client.Scratchpad
                 _run = null;
             else if (Time.time >= _run.StartedAt + _run.Seconds)
                 FinishRun();
-            else
+            else if (Time.time >= _run.StartedAt)
                 _boardView.ShowAlong(_run.Path, _run.Segment.Moves, _run.At(Time.time));
         }
 

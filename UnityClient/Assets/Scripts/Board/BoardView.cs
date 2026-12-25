@@ -423,6 +423,26 @@ namespace Ricochet.Client.Board
             LeaveTarget(instant: true);
         }
 
+        private const float QuickLeaveSeconds = 0.25f, QuickPopSeconds = 0.15f;
+
+        /// <summary>
+        /// A quick run is about to leave the solve: the wave rushes back in and the robot pops back up. Returns the seconds
+        /// until it may set off (0 = no solve on the board).
+        /// </summary>
+        public float LeaveSolve()
+        {
+            float time = Time.time;
+            if (float.IsInfinity(_reachedAt) || Viewport.ReducedMotion)
+                return 0f;
+            if (!float.IsInfinity(_leftAt))
+                return Mathf.Clamp(_leftAt + QuickLeaveSeconds - time, 0f, QuickLeaveSeconds);
+            (_leftAt, _leaveSpeed) = (time, _reachSeconds / QuickLeaveSeconds);
+            foreach (RobotVisual robot in _robots.Values)
+                if (robot.Exploded)
+                    (robot.Exploded, robot.PoppedInAt) = (false, time + QuickLeaveSeconds - QuickPopSeconds);
+            return QuickLeaveSeconds;
+        }
+
         private const float HopSeconds = 0.32f, HopHeight = 0.28f;
 
         // A solve: the other robots turn to the winner, then hop one after another. Quicker in a replay, which may be
