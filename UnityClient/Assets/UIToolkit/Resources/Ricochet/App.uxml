@@ -46,8 +46,8 @@
                 <ui:VisualElement class="tutorial-foot">
                     <ui:Button name="tutorial-showme" text="Show me" class="btn" />
                     <ui:Button name="tutorial-next" text="Next" class="btn btn--primary tutorial-next" />
-                    <ui:Button name="tutorial-home" text="Home" class="btn btn--daily tutorial-wide" />
-                    <ui:Button name="tutorial-daily" text="Daily puzzle" class="btn tutorial-wide" />
+                    <ui:Button name="tutorial-puzzle" text="Play a puzzle" class="btn btn--daily tutorial-wide" />
+                    <ui:Button name="tutorial-home" text="Home" class="btn tutorial-wide" />
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="stage" class="stage" picking-mode="Ignore">

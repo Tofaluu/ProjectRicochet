@@ -55,7 +55,7 @@ namespace Ricochet.Client.App
         private readonly List<VisualElement> _tutorialPegs = new List<VisualElement>();
         private readonly List<VisualElement> _tutorialPawns = new List<VisualElement>();
         private Label _tutorialKicker, _tutorialLine;
-        private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialDaily, _tutorialHome;
+        private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialPuzzle, _tutorialHome;
         private const string TutorialDoneKey = "Ricochet.TutorialDone";
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
@@ -235,7 +235,7 @@ namespace Ricochet.Client.App
             _tutorialSkip = Click("tutorial-skip", () => EndTutorial(finished: false));
             _tutorialShowMe = Click("tutorial-showme", ShowMeTutorial);
             _tutorialNext = Click("tutorial-next", NextTutorialLesson);
-            _tutorialDaily = Click("tutorial-daily", () => { EndTutorial(finished: true); OpenDaily(); });
+            _tutorialPuzzle = Click("tutorial-puzzle", () => { EndTutorial(finished: true); OpenRated(); });
             _tutorialHome = Click("tutorial-home", () => { EndTutorial(finished: true); Choose(Screen.Home); });
             Click("practice-tutorial", StartTutorial);
             Click("home-tutorial", StartTutorial);
@@ -2010,7 +2010,7 @@ namespace Ricochet.Client.App
             _tutorialShowMe.style.display = !done && !celebrating && _tutorial.CanShowMe ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialNext.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialNext.text = _tutorial.Lesson == TutorialState.LessonCount ? "Done" : "Next";
-            _tutorialDaily.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+            _tutorialPuzzle.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialHome.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
 
             // Enter goes on, like the green button.
