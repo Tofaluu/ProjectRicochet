@@ -148,7 +148,7 @@ namespace Ricochet.Client.Game
             if (WentAstray)
                 return "Not that way.";
             if (Overshooting)
-                return "Too far. Nothing stopped it.";
+                return touch ? "Nothing stopped it. Tap Undo." : "Nothing stopped it. Click Undo.";
             switch (Lesson)
             {
                 case 1:

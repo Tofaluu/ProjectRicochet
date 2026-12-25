@@ -143,7 +143,8 @@ namespace ClientLogic.Tests
             t.Update(After(round, M(G, Direction.Right)), 1, false);
             Assert.True(t.Overshooting);
             Assert.Null(t.Hint);
-            Assert.Equal("Too far. Nothing stopped it.", t.Line(true));
+            Assert.Equal("Nothing stopped it. Tap Undo.", t.Line(true));
+            Assert.Equal("Nothing stopped it. Click Undo.", t.Line(false));
 
             t.Update(round.Robots, 0, false); // undo
             Assert.Equal(M(R, Direction.Up), t.Hint);

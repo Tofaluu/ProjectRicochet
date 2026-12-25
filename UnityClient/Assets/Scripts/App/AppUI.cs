@@ -1908,13 +1908,22 @@ namespace Ricochet.Client.App
             }
         }
 
+        private float _undoPulseFrom;
+
         private void ShowTutorial()
         {
             bool show = _tutorial.IsActive && _layout != Layout.Rotate;
             _tutorialCard.EnableInClassList("is-visible", show);
             _app.EnableInClassList("app--tutorial-done", _tutorial.IsDone);
             _tutorialCard.EnableInClassList("is-done", _tutorial.IsDone);
-            _undo.EnableInClassList("btn--primary", show && _tutorial.Overshooting);
+            bool undoNext = show && _tutorial.Overshooting;
+            if (undoNext && !_undo.ClassListContains("btn--primary"))
+                _undoPulseFrom = Time.time;
+            _undo.EnableInClassList("btn--primary", undoNext);
+            // A slow pulse, one every 1.4 seconds.
+            float pulse = undoNext ? 0.5f - 0.5f * Mathf.Cos((Time.time - _undoPulseFrom) / 1.4f * 2f * Mathf.PI) : 0f;
+            _undo.style.opacity = undoNext ? 1f - 0.45f * pulse : new StyleFloat(StyleKeyword.Null);
+            _undo.style.scale = undoNext ? new Scale(Vector2.one * (1f + 0.04f * (1f - pulse))) : new StyleScale(StyleKeyword.Null);
             if (!show)
                 return;
 
