@@ -66,17 +66,12 @@ namespace SharedLogic
         public const double Reach = 300;
         // A settled player still moves by about 10 points a board, so progress shows.
         public const double MinPlayerDeviation = 60;
-        // From Expert up, half of that: the last ranks take mastery, not a lucky week.
-        private const double TopDeviation = 42;
         private const double NewPlayerDeviation = 130;
         private const int BoardsToSettle = 30, BoardsToTrust = 60;
 
         // The first boards keep counting for more: everyone starts at the bottom, however good they are.
-        private static double LeastDeviation(Rating player, int played)
-        {
-            double settled = MinPlayerDeviation + (TopDeviation - MinPlayerDeviation) * Strictness(player);
-            return played >= BoardsToSettle ? settled : NewPlayerDeviation + (settled - NewPlayerDeviation) * played / BoardsToSettle;
-        }
+        private static double LeastDeviation(int played) => played >= BoardsToSettle ? MinPlayerDeviation
+            : NewPlayerDeviation + (MinPlayerDeviation - NewPlayerDeviation) * played / BoardsToSettle;
         public const double BoardDeviation = 120, MinBoardDeviation = 35;
         public const double MinRating = 100, MaxRating = 3000;
         // Unsureness gained per day away: about 40 days bring a settled player back to 80.
@@ -216,7 +211,7 @@ namespace SharedLogic
         /// <summary>The player's rating after the play.</summary>
         /// <param name="played">Boards they've finished before this one.</param>
         public static Rating After(Rating player, Rating board, RatedOutcome outcome, double speed = 1, int played = BoardsToSettle) =>
-            Update(player, board, Score(player, board, outcome, speed), LeastDeviation(player, played));
+            Update(player, board, Score(player, board, outcome, speed), LeastDeviation(played));
 
         // Slower means a smaller gain, never a loss.
         private static double Score(Rating player, Rating board, RatedOutcome outcome, double speed)
