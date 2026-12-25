@@ -111,8 +111,14 @@ app.MapPost("/api/events", async (UsageEventRequest request, UsageService usage)
     await usage.RecordAsync(request) ? Results.NoContent() : Results.BadRequest());
 app.MapPost("/api/online", async (OnlinePingRequest request, UsageService usage) =>
     await usage.PingAsync(request) ? Results.NoContent() : Results.BadRequest());
-app.MapGet("/api/stats", async (string? key, UsageService usage, FeedbackService feedback) =>
-    usage.StatsKeyMatches(key) ? Results.Content(UsagePage.Render(await usage.SummaryAsync(), await feedback.LatestAsync()), "text/html") : Results.NotFound());
+app.MapGet("/api/stats", async (string? key, UsageService usage, FeedbackService feedback, DailyService daily) =>
+{
+    if (!usage.StatsKeyMatches(key))
+        return Results.NotFound();
+    UsageSummary summary = await usage.SummaryAsync();
+    IReadOnlyDictionary<string, string> names = await daily.ListedNamesAsync(summary.Visits.Select(v => v.GuestId));
+    return Results.Content(UsagePage.Render(summary, await feedback.LatestAsync(), names: names), "text/html");
+});
 app.MapPost("/api/feedback", async (FeedbackRequest request, FeedbackService feedback) => await feedback.SendAsync(request) switch
 {
     FeedbackOutcome.Saved => Results.NoContent(),

@@ -146,6 +146,13 @@ namespace BackendServer.Services
             return await NameClaims.IsTakenAsync(_store, _accounts, guestId, name, UtcNow) ? DefaultName : CleanName(name);
         }
 
+        /// <summary>These guests' names as the leaderboards show them.</summary>
+        public async Task<IReadOnlyDictionary<string, string>> ListedNamesAsync(IEnumerable<string> guestIds)
+        {
+            Dictionary<string, string> stored = (await _store.GetPlayersAsync()).ToDictionary(p => p.GuestId, p => p.Name);
+            return guestIds.Distinct().ToDictionary(id => id, id => ListedName(Player(id), stored.GetValueOrDefault(Player(id))));
+        }
+
         public async Task<string> ListedNameAsync(string guestId) => ListedName(guestId, await _store.GetNameAsync(guestId));
 
         /// <summary>

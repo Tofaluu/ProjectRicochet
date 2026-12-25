@@ -99,7 +99,16 @@ namespace BackendServer.Services
         /// <summary>Turning the daily reminder on, and opening the game from one.</summary>
         public UsageShare RemindersOn { get; init; } = new("", 0, 0);
         public UsageShare ReminderOpens { get; init; } = new("", 0, 0);
+
+        /// <summary>Who came by and what they did, newest visit first.</summary>
+        public IReadOnlyList<UsageVisit> Visits { get; init; } = Array.Empty<UsageVisit>();
     }
+
+    /// <summary>Something a player did during a visit; several in a row are one step, from the first to the last.</summary>
+    public sealed record UsageStep(DateTime AtUtc, DateTime LastUtc, string Kind, int Times);
+
+    /// <summary>One player's events with no long gap between them. <c>IsNew</c> = the first ones ever.</summary>
+    public sealed record UsageVisit(string GuestId, bool IsNew, IReadOnlyList<UsageStep> Steps);
 
     public interface IUsageStore
     {
@@ -152,6 +161,7 @@ namespace BackendServer.Services
         };
         /// <summary>Written by the server itself (<see cref="AccountService"/>), never accepted from the game.</summary>
         public const string AccountNew = "account_new", SignIn = "sign_in";
+        private static readonly TimeSpan VisitGap = TimeSpan.FromMinutes(30);
         private static readonly Regex GuestIdPattern = new("^[A-Za-z0-9_-]{16,64}$");
 
         private readonly IUsageStore _store;
@@ -319,7 +329,34 @@ namespace BackendServer.Services
                 },
                 RemindersOn = Share("Turned on", "reminder_on"),
                 ReminderOpens = Share("Opened from one", "reminder_open"),
+                Visits = Visits(events, firstSeen),
             };
+        }
+
+        private static IReadOnlyList<UsageVisit> Visits(IReadOnlyList<UsageEventRecord> events, IReadOnlyDictionary<string, DateTime> firstSeen)
+        {
+            var visits = new List<UsageVisit>();
+            foreach (IGrouping<string, UsageEventRecord> guest in events.GroupBy(e => e.GuestId))
+            {
+                var steps = new List<UsageStep>();
+                void Close()
+                {
+                    if (steps.Count > 0)
+                        visits.Add(new UsageVisit(guest.Key, steps[0].AtUtc == firstSeen[guest.Key], steps));
+                    steps = new List<UsageStep>();
+                }
+                foreach (UsageEventRecord e in guest.OrderBy(e => e.AtUtc).ThenBy(e => e.Id))
+                {
+                    if (steps.Count > 0 && e.AtUtc - steps[^1].LastUtc > VisitGap)
+                        Close();
+                    if (steps.Count > 0 && steps[^1].Kind == e.Kind)
+                        steps[^1] = steps[^1] with { LastUtc = e.AtUtc, Times = steps[^1].Times + 1 };
+                    else
+                        steps.Add(new UsageStep(e.AtUtc, e.AtUtc, e.Kind, 1));
+                }
+                Close();
+            }
+            return visits.OrderByDescending(v => v.Steps[0].AtUtc).ToList();
         }
 
         /// <summary>Events the server writes for accounts: not a sign of someone playing, so left out of player counts.</summary>

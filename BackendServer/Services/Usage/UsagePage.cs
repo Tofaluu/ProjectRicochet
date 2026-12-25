@@ -6,11 +6,13 @@ namespace BackendServer.Services
     /// <summary>The private stats page (<c>/api/stats?key=...</c>): plain HTML, no scripts or outside resources.</summary>
     public static class UsagePage
     {
-        public static string Render(UsageSummary summary, IReadOnlyList<FeedbackRecord>? feedback = null, TimeZoneInfo? zone = null)
+        public static string Render(UsageSummary summary, IReadOnlyList<FeedbackRecord>? feedback = null, TimeZoneInfo? zone = null,
+            IReadOnlyDictionary<string, string>? names = null)
         {
             IReadOnlyList<UsageDay> days = summary.Days;
             UsageDay today = days[0];
             UsageDay? yesterday = days.Count > 1 ? days[1] : null;
+            zone ??= TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
             var html = new StringBuilder();
             html.Append("""
                 <!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -44,6 +46,11 @@ namespace BackendServer.Services
                   .big small { color: var(--muted); font-size: 13px; }
                   .message { background: var(--track); border-radius: 8px; padding: 10px 14px; margin-top: 10px; } .message div { white-space: pre-wrap; overflow-wrap: anywhere; }
                   .message small { color: var(--muted); }
+                  details { margin-top: 10px; } summary { cursor: pointer; font-weight: 600; }
+                  .visit { background: var(--track); border-radius: 8px; padding: 10px 14px; margin-top: 8px; }
+                  .visit em { font-style: normal; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 6px; margin-left: 6px; color: #fff; }
+                  .visit em.back { color: #1f1914; }
+                  .visit div { display: grid; grid-template-columns: 74px 1fr; font-size: 14px; font-variant-numeric: tabular-nums; } .visit div small { color: var(--muted); font-size: 13px; }
                   table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
                   th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
                   th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
@@ -91,7 +98,8 @@ namespace BackendServer.Services
                 Bar(html, step, started, null);
             html.Append("</section></div>\n");
 
-            Feedback(html, feedback ?? Array.Empty<FeedbackRecord>(), zone ?? TimeZoneInfo.FindSystemTimeZoneById("America/Toronto"));
+            Activity(html, summary.Visits, names ?? new Dictionary<string, string>(), zone);
+            Feedback(html, feedback ?? Array.Empty<FeedbackRecord>(), zone);
 
             html.Append("""
                 <section><h2>Every day</h2>
@@ -114,6 +122,58 @@ namespace BackendServer.Services
             return html.ToString();
         }
 
+        private static DateTime Local(DateTime utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+
+        // A day at a time, today and yesterday open. Names are the players' own: always encoded.
+        private static void Activity(StringBuilder html, IReadOnlyList<UsageVisit> visits, IReadOnlyDictionary<string, string> names, TimeZoneInfo zone)
+        {
+            html.Append("<section><h2>Activity</h2><p>Who came by and what they did, in Toronto time. A new visit starts after 30 quiet minutes. ")
+                .Append("Players who never picked a name have their leaderboard nickname.</p>");
+            if (visits.Count == 0)
+                html.Append("<p>Nobody yet.</p>");
+            int day = 0;
+            foreach (IGrouping<DateTime, UsageVisit> on in visits.GroupBy(v => Local(v.Steps[0].AtUtc, zone).Date))
+            {
+                html.Append(day++ < 2 ? "<details open>" : "<details>").Append($"<summary>{on.Key:ddd MMM d} · {Count(on.Count(), "visit")}</summary>");
+                foreach (UsageVisit visit in on)
+                {
+                    html.Append("<div class=\"visit\"><b>").Append(WebUtility.HtmlEncode(names.GetValueOrDefault(visit.GuestId, "Player"))).Append("</b>")
+                        .Append(visit.IsNew ? "<em class=\"new\">new</em>" : "<em class=\"back\">returning</em>");
+                    foreach (UsageStep step in visit.Steps)
+                    {
+                        string until = $"{Local(step.LastUtc, zone):h:mm tt}", from = $"{Local(step.AtUtc, zone):h:mm tt}";
+                        html.Append("<div><small>").Append(from).Append("</small><span>").Append(Did(step.Kind, step.Times))
+                            .Append(until == from ? "" : $" <small>(last {until})</small>").Append("</span></div>");
+                    }
+                    html.Append("</div>");
+                }
+                html.Append("</details>");
+            }
+            html.Append("</section>\n");
+        }
+
+        private static string Did(string kind, int times)
+        {
+            string many = times == 1 ? "" : $" {times} times";
+            switch (kind)
+            {
+                case "visit": return "Opened the game" + many;
+                case "daily_open": return "Opened the daily" + many;
+                case "daily_solve": return "Solved the daily";
+                case "rated_board": return "Finished " + Count(times, "puzzle");
+                case "practice_solve": return "Solved " + Count(times, "practice board");
+                case "lobby_join": return "Joined a lobby" + many;
+                case "tutorial_start": return "Started the tutorial" + many;
+                case "tutorial_finish": return "Finished the tutorial";
+                case "tutorial_skip": return "Skipped the tutorial";
+                case "reminder_on": return "Turned on the daily reminder";
+                case "reminder_open": return "Came from a reminder";
+                case UsageService.AccountNew: return "Made an account";
+                case UsageService.SignIn: return "Signed in";
+                default: return kind.StartsWith("tutorial_lesson_") ? "Finished tutorial lesson " + kind["tutorial_lesson_".Length..] : kind;
+            }
+        }
+
         // Written by strangers: always encoded.
         private static void Feedback(StringBuilder html, IReadOnlyList<FeedbackRecord> feedback, TimeZoneInfo zone)
         {
@@ -122,7 +182,7 @@ namespace BackendServer.Services
                 html.Append("<p>No messages yet.</p>");
             foreach (FeedbackRecord f in feedback)
             {
-                DateTime at = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(f.AtUtc, DateTimeKind.Utc), zone);
+                DateTime at = Local(f.AtUtc, zone);
                 string from = string.Join(" · ", new[] { at.ToString("ddd MMM d, h:mm tt"), f.Device, f.Internal ? "your device" : "", f.Email ?? "" }.Where(s => s.Length > 0));
                 html.Append("<div class=\"message\"><small>").Append(WebUtility.HtmlEncode(from)).Append("</small><div>")
                     .Append(WebUtility.HtmlEncode(f.Text)).Append("</div></div>");

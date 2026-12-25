@@ -157,6 +157,38 @@ public class UsageTests
         Assert.DoesNotContain(Me, page); // no ids on the page
     }
 
+    // Noon: Alice arrives, solves three boards; an hour later she's back. Then Bob, whose name is markup.
+    [Fact]
+    public async Task Activity_ListsEachVisitWithItsTimes_NewestFirst()
+    {
+        var (usage, time) = Create();
+        await usage.RecordAsync(E(Alice, "visit"));
+        foreach (int minutes in new[] { 2, 5, 4 })
+        {
+            time.Advance(TimeSpan.FromMinutes(minutes));
+            await usage.RecordAsync(E(Alice, "rated_board"));
+        }
+        await usage.RecordAsync(E(Me, "visit", isInternal: true));
+        time.Advance(TimeSpan.FromHours(1));
+        await usage.RecordAsync(E(Alice, "daily_solve"));
+        await usage.RecordAsync(E(Bob, "tutorial_lesson_2"));
+
+        UsageSummary summary = await usage.SummaryAsync();
+        Assert.Equal(3, summary.Visits.Count);
+        Assert.Equal(1, summary.Visits.Count(v => v.GuestId == Alice && v.IsNew));
+        UsageVisit first = summary.Visits[^1];
+        Assert.True(first.IsNew);
+        Assert.Equal(new[] { ("visit", 1), ("rated_board", 3) }, first.Steps.Select(s => (s.Kind, s.Times)));
+
+        string page = UsagePage.Render(summary, names: new Dictionary<string, string> { [Alice] = "Tofalu", [Bob] = "<b>x" });
+        Assert.Contains("Mon Oct 19 · 3 visits", page);
+        Assert.Contains("<b>Tofalu</b><em class=\"back\">returning</em>", page);
+        Assert.Contains("<small>12:02 PM</small><span>Finished 3 puzzles <small>(last 12:11 PM)</small>", page);
+        Assert.Contains("Finished tutorial lesson 2", page);
+        Assert.Contains("&lt;b&gt;x", page);
+        Assert.DoesNotContain(Alice, page);
+    }
+
     // Alice, Bob and Carol are new on day 1; Alice is back the next day, Bob 5 days later, Carol never.
     [Fact]
     public async Task NewPlayersWhoComeBack_CountOnceTheTimeIsUp()
