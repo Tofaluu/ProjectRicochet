@@ -274,7 +274,7 @@
                         <ui:VisualElement class="speed-bar gap-m">
                             <ui:VisualElement name="rated-speed-fill" class="speed-fill" />
                         </ui:VisualElement>
-                        <ui:Label text="Your first solution counts. Only the shortest gets the bonus." class="muted small rated-note" />
+                        <ui:Label text="Only for the shortest, and you get one shot" class="muted small rated-note" />
                     </ui:VisualElement>
                     <ui:VisualElement name="rated-result" class="card">
                         <ui:Label name="rated-headline" text="" class="h2" />
