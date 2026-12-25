@@ -558,12 +558,15 @@ namespace Ricochet.Client.App
             bool bumped = false, low = false;
             float bar = -1f;
             int countdown = settings != null ? settings.FirstTimerSeconds : 60;
+            string firstLine = $"The first solution starts a {countdown} s countdown.";
             if (dealing)
             {
                 float left = match.CountdownLeft(now);
                 caption = "Next board";
                 headline = "Get ready";
                 clock = left > 0f ? Mathf.CeilToInt(left).ToString() : "";
+                sub = firstLine;
+                bar = settings != null && settings.RoundLimitSeconds > 0 ? 1f : 0f;
             }
             else if (stage == MatchStage.RoundOver)
             {
@@ -588,7 +591,7 @@ namespace Ricochet.Client.App
             else
             {
                 headline = "No solution yet";
-                sub = $"The first solution starts a {countdown} s countdown.";
+                sub = firstLine;
                 if (match.HasTimeLimit)
                 {
                     float left = match.TimeLimitLeft(now);
@@ -607,7 +610,7 @@ namespace Ricochet.Client.App
             _roundCaption.text = caption;
             Display(_roundCaption, caption.Length > 0);
             _roundHeadline.text = headline;
-            _timerValue.text = clock;
+            _timerValue.text = clock.Length > 0 ? clock : "\u00A0"; // keeps its line, so the card keeps its height
             _timerValue.EnableInClassList("is-bumped", bumped);
             _timerValue.EnableInClassList("is-low", low && !bumped);
             if (over)
@@ -619,15 +622,12 @@ namespace Ricochet.Client.App
             else
                 _shownWinner = null;
             _timerSub.text = sub;
-            Display(_roundProgress, bar >= 0f);
-            if (bar >= 0f)
-                _roundProgressFill.style.width = Length.Percent(100f * Mathf.Clamp01(bar));
+            _roundProgressFill.style.width = Length.Percent(100f * Mathf.Clamp01(bar));
             Display(_matchWatch, match.CanWatchBest);
             _matchWatch.SetEnabled(!Session.IsReplaying);
-            Display(_timerSub.parent, sub.Length > 0 || match.CanWatchBest);
 
             ShowRace();
-            Display(_matchDone, match.DoneAction != DoneAction.None);
+            _matchDone.style.visibility = match.DoneAction != DoneAction.None ? Visibility.Visible : Visibility.Hidden;
             _matchDone.text = DoneLabel(match);
             ShowFeedback(_matchFeedback, match.Feedback);
         }

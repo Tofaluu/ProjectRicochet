@@ -78,6 +78,9 @@ namespace Ricochet.Client.Game
 
         private DailyDay Today => Find(Number);
 
+        /// <summary>How many rows today's leaderboard has once this player is on it; 0 if it isn't known.</summary>
+        public int Listed => _leaderboard?.Top == null ? 0 : _leaderboard.Top.Length + (MyEntry == null ? 1 : 0);
+
         private DailyLeaderboardEntry MyEntry
         {
             get

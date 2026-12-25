@@ -79,6 +79,9 @@ namespace Ricochet.Client.App
         private Button _dailyAll, _archiveAll;
         private bool _streaksTab; // the daily leaderboard shows streaks instead of today's results
         private Screen? _scrolledFor; // the screen the side panel's scroll belongs to
+        private const float EnterWait = 1f;
+        private VisualElement _entering;
+        private float _enteringSince;
         private Label _homeDailyStreak, _playStatus, _profileAvatar, _profileName;
         // Home's daily card (Home v2): the week's columns are built in code, one per day, Monday first.
         private VisualElement _homeDaily, _homeWeek;
@@ -834,6 +837,29 @@ namespace Ricochet.Client.App
             : _daily.State.IsActive ? Screen.Daily : _daily.Archive.IsOpen ? Screen.Archive
             : _rated.State.IsActive ? Screen.Rated : _chosen;
 
+        // Everything that sets the height of the screen's cards has arrived.
+        private bool IsWhole(Screen screen)
+        {
+            switch (screen)
+            {
+                case Screen.Daily:
+                    DailyState daily = _daily.State;
+                    return daily.Stage == DailyStage.Error || (daily.Stage == DailyStage.Playing && _daily.Archive.HasCalendar
+                        && (!daily.HasSolved || (daily.Leaderboard != null && _reminder.Info != null)));
+                case Screen.Archive:
+                    DailyArchive archive = _daily.Archive;
+                    return archive.Error != null || (archive.HasCalendar && (archive.Past != null || archive.Today <= 1));
+                case Screen.Puzzles:
+                    return _rated.Leaderboard != null;
+                case Screen.Rated:
+                    return _rated.State.Stage != RatedStage.Loading || _rated.State.Result != null;
+                case Screen.Lobby:
+                    return _game.Match.Standings.Any(p => p.Name == _game.Match.MyName); // the lobby arrives before the player's name in it
+                default:
+                    return true;
+            }
+        }
+
         // ---- Each frame: show the state ----
 
         private void Update()
@@ -857,15 +883,20 @@ namespace Ricochet.Client.App
                 // A new screen starts at its top (the panel's scroll would otherwise carry over from the last one).
                 _scrolledFor = screen;
                 _scrollGliding = false;
-                // The new screen fades up into place.
-                if (!_still && _screens.TryGetValue(screen, out VisualElement entering))
-                {
-                    entering.AddToClassList("is-entering");
-                    entering.schedule.Execute(() => entering.RemoveFromClassList("is-entering")).ExecuteLater(40);
-                }
+                _entering?.RemoveFromClassList("is-entering");
+                if (_screens.TryGetValue(screen, out _entering))
+                    _entering.AddToClassList("is-entering");
+                _enteringSince = Time.unscaledTime;
                 _side.scrollOffset = new Vector2(_side.scrollOffset.x, 0f);
                 if (!_still)
                     (screen == Screen.Home ? _homeFlame : screen == Screen.Daily ? _dailyFlame : null)?.Flicker();
+            }
+            // The new screen fades up into place, whole: it waits a moment for the server rather than growing in view.
+            float waited = Time.unscaledTime - _enteringSince;
+            if (_entering != null && waited > 0.04f && (waited > EnterWait || IsWhole(screen)))
+            {
+                _entering.RemoveFromClassList("is-entering");
+                _entering = null;
             }
             ShowBoardVisibility();
             // Picking a length is the Practice side's: Play with friends and the lobby get plain random boards.
@@ -1016,7 +1047,7 @@ namespace Ricochet.Client.App
             _dailyHeadline.EnableInClassList("is-miss", miss != null);
             _dailyHeadline.text = miss != null ? miss : daily.Submitting && _daily.SendingSlowly ? "Sending..." : loading ? "Loading today's puzzle..." : error ? "Couldn't load the puzzle"
                 : daily.IsPerfect ? "Perfect solve!" : solved ? $"Solved in {daily.BestMoves} moves" : "Today's puzzle";
-            _dailyStats.style.display = loading || error ? DisplayStyle.None : DisplayStyle.Flex;
+            _dailyStats.style.display = error ? DisplayStyle.None : DisplayStyle.Flex;
             // A new best (seen by this screen): the result moment - moves count up one per move, then the shortest
             // lands beside them, the streak pops if it grew, and the robots on the board hop.
             // Compact: all of it waits for the board's burst, then slides up over it.
@@ -1057,7 +1088,7 @@ namespace Ricochet.Client.App
             // stops on a perfect solve; the best so far is in the line below.
             _dailyTime.text = DailyState.Clock(daily.IsPerfect ? daily.BestSeconds : daily.Elapsed(now));
             _dailyTime.EnableInClassList("stat-value--long", _dailyTime.text.Length > 5); // "12h 30m" doesn't fit at full size
-            _dailyStreak.text = daily.Streak.ToString();
+            _dailyStreak.text = _daily.KnownStreak.ToString();
             _dailyDetail.text = error ? daily.Error
                 : loading ? ""
                 : solved && !daily.IsPerfect ? $"{daily.BestMoves} moves in {DailyState.Clock(daily.BestSeconds)}. Beat it before midnight."
@@ -1076,7 +1107,7 @@ namespace Ricochet.Client.App
             // The squares and rows only change when the result does: rebuild them then, not every frame.
             FillSquares(_dailySquares, solved ? daily.BestSolution : new Move[0], ref _shownSquares);
 
-            _dailyBoard.style.display = loading || error ? DisplayStyle.None : DisplayStyle.Flex;
+            _dailyBoard.style.display = error ? DisplayStyle.None : DisplayStyle.Flex;
             _dailyTabToday.EnableInClassList("is-on", !_streaksTab);
             _dailyTabStreaks.EnableInClassList("is-on", _streaksTab);
             string rows;
@@ -1108,13 +1139,22 @@ namespace Ricochet.Client.App
                 DailyLeaderboard board = daily.Leaderboard;
                 bool hasBoard = solved && board != null && board.Top != null && board.Top.Length > 0;
                 _dailyRank.text = "";
-                _dailyBoardEmpty.text = solved ? (hasBoard ? "" : "Loading...") : "Solve it to see the board.";
-                listed = hasBoard ? board.Top.Length : 0;
-                rows = hasBoard ? _allRows + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "";
+                // Just solved: numbered rows hold the board's place until it comes.
+                int expected = solved && board == null ? _daily.Home.Listed : 0;
+                _dailyBoardEmpty.text = hasBoard || expected > 0 ? "" : solved || loading ? "Loading..." : "Solve it to see the board.";
+                listed = hasBoard ? board.Top.Length : expected;
+                rows = hasBoard ? _allRows + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "wait" + expected;
                 if (rows != _shownRows)
                 {
                     _shownRows = rows;
                     _dailyRows.Clear();
+                    for (int i = 0; i < Math.Min(expected, LeaderboardRows); i++)
+                    {
+                        VisualElement row = LeaderboardRow(i + 1, " ", 0, 0, false);
+                        for (int c = 1; c < row.childCount; c++)
+                            row[c].style.visibility = Visibility.Hidden;
+                        _dailyRows.Add(row);
+                    }
                     if (hasBoard)
                     {
                         int shown = _allRows ? listed : Math.Min(listed, LeaderboardRows);
@@ -1128,7 +1168,7 @@ namespace Ricochet.Client.App
             ShowAllButton(_dailyAll, listed, _allRows);
             _dailyRank.style.display = _dailyRank.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyBoardEmpty.style.display = _dailyBoardEmpty.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            ShowStrip(loading || error);
+            ShowStrip(error);
             _dailyNext.text = daily.Stage == DailyStage.Playing ? $"Next puzzle in {DailyState.Countdown(daily.UntilNext(now))}" : "";
         }
 

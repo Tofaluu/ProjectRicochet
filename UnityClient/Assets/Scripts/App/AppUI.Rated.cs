@@ -681,6 +681,8 @@ namespace Ricochet.Client.App
             RatingStatus status = _rated.State.Status;
             if ((screen == Screen.Home && !_tutorial.IsActive) || screen == Screen.Puzzles || screen == Screen.Daily)
                 _rated.RefreshStatus();
+            if (screen == Screen.Home && !_tutorial.IsActive)
+                _rated.RefreshLeaderboard(); // ready before Puzzles is opened
             if (screen != Screen.Rated)
                 _rankMoment.Hide();
             // The profile picture: the rank badge once there is a rank, a plain robot before that.
@@ -1002,8 +1004,8 @@ namespace Ricochet.Client.App
             }
             bool settings = _settings.ClassListContains("is-open");
             bool solved = screen == Screen.Daily && _daily.State.Stage == DailyStage.Playing && _daily.State.HasSolved;
-            if (settings || solved)
-                _reminder.Load();
+            if (settings || screen == Screen.Daily || (screen == Screen.Home && !_tutorial.IsActive))
+                _reminder.Load(); // before it's needed: the card then comes with the rest
             ReminderInfo info = _reminder.Info;
             ReminderWay way = settings || solved ? _reminder.Way : ReminderWay.None;
 

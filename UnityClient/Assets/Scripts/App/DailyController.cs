@@ -186,6 +186,8 @@ namespace Ricochet.Client.App
                 if (State.HasSolved)
                     RefreshLeaderboard();
                 RefreshCalendar();
+                if (Archive.Streaks == null)
+                    RefreshStreaks(); // ready before its tab is opened
             }
             catch (Exception e)
             {
@@ -404,11 +406,12 @@ namespace Ricochet.Client.App
             try
             {
                 // The day's leaderboard comes with it, so the card and the board change together.
+                System.Threading.Tasks.Task<DailyLeaderboard> boardCall = Network.GetDailyLeaderboardAsync(GuestIdentity.Id, number);
                 DailyPastInfo info = await Network.GetPastDailyAsync(GuestIdentity.Id, number);
                 DailyLeaderboard board = null;
                 try
                 {
-                    board = await Network.GetDailyLeaderboardAsync(GuestIdentity.Id, number);
+                    board = await boardCall;
                 }
                 catch (Exception e)
                 {
@@ -507,6 +510,7 @@ namespace Ricochet.Client.App
                     _homeLoadedAt = -1000f; // the player changed meanwhile: this was theirs, load again
                     return;
                 }
+                Archive.OnCalendar(calendar);
                 OnHomeCalendar(calendar);
                 if (calendar.Today > 0)
                     home.OnLeaderboard(await Network.GetDailyLeaderboardAsync(GuestIdentity.Id, calendar.Today));

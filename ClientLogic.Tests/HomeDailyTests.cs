@@ -54,6 +54,7 @@ namespace ClientLogic.Tests
             home.OnLeaderboard(new DailyLeaderboard { Number = 61, Players = 0, Top = new DailyLeaderboardEntry[0] });
             Assert.Equal("No solves yet", home.Corner);
             home.OnLeaderboard(new DailyLeaderboard { Number = 61, Players = 14, Top = new[] { new DailyLeaderboardEntry { Moves = 8 } } });
+            Assert.Equal(2, home.Listed); // theirs, and this player's once solved
             Assert.Equal("14 solved", home.Corner); // others' best would give the length away
             // Not solved today yet: the streak still counts up to yesterday (Sunday, Monday, Tuesday).
             Assert.Equal(3, home.Streak);
@@ -68,6 +69,7 @@ namespace ClientLogic.Tests
                 Number = 61, Players = 15, MyRank = 6,
                 Top = new[] { new DailyLeaderboardEntry { Moves = 8 }, new DailyLeaderboardEntry { Moves = 9, Seconds = 134, IsMe = true } },
             });
+            Assert.Equal(2, home.Listed);
             Assert.Equal("Solved in 9", home.Headline);
             Assert.Equal("Best 8 · 2:14", home.Subline);
             Assert.Equal("You: 6th of 15", home.Corner);
