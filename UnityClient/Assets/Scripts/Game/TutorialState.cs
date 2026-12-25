@@ -148,7 +148,7 @@ namespace Ricochet.Client.Game
             if (WentAstray)
                 return "Not that way.";
             if (Overshooting)
-                return touch ? "Nothing stopped it. Tap Undo." : "Nothing stopped it. Click Undo.";
+                return touch ? "Nothing stopped it. Tap\u00A0Undo." : "Nothing stopped it. Click\u00A0Undo.";
             switch (Lesson)
             {
                 case 1:
@@ -160,10 +160,10 @@ namespace Ricochet.Client.Game
                     if (Moves == 0) return _overshot ? "Move red up first." : "Slide green right.";
                     return Hint is Move m && m.Direction == Direction.Down ? "Now down." : "Now green right.";
                 case 4:
-                    if (Solved) return Moves <= BestMoves ? "Three moves. That’s the best." : $"{Moves} moves. Best is {BestMoves}.";
+                    if (Solved) return Moves <= BestMoves ? "Three moves. That’s the best." : $"Solved in {Moves}. Best is {BestMoves} moves.";
                     if (Hint is Move hint)
                         return hint.Robot == RobotColor.Yellow ? "Yellow left first." : hint.Direction == Direction.Down ? "Now green down." : "Now right.";
-                    return $"Your turn. Best is {BestMoves}.";
+                    return $"Your turn. Best is {BestMoves} moves.";
                 default:
                     return "Fewest moves wins.";
             }

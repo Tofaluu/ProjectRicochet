@@ -143,8 +143,8 @@ namespace ClientLogic.Tests
             t.Update(After(round, M(G, Direction.Right)), 1, false);
             Assert.True(t.Overshooting);
             Assert.Null(t.Hint);
-            Assert.Equal("Nothing stopped it. Tap Undo.", t.Line(true));
-            Assert.Equal("Nothing stopped it. Click Undo.", t.Line(false));
+            Assert.Equal("Nothing stopped it. Tap\u00A0Undo.", t.Line(true));
+            Assert.Equal("Nothing stopped it. Click\u00A0Undo.", t.Line(false));
 
             t.Update(round.Robots, 0, false); // undo
             Assert.Equal(M(R, Direction.Up), t.Hint);
@@ -182,7 +182,7 @@ namespace ClientLogic.Tests
                 t.NextLesson();
             Assert.Equal(4, t.Lesson);
             Assert.Null(t.Hint);
-            Assert.Equal("Your turn. Best is 3.", t.Line(true));
+            Assert.Equal("Your turn. Best is 3 moves.", t.Line(true));
             Assert.False(t.CanShowMe);
 
             // Wandering never counts as astray here; after 5 moves the answer is offered.
@@ -214,7 +214,7 @@ namespace ClientLogic.Tests
             Assert.Equal("Three moves. That’s the best.", t.Line(true));
             Assert.False(t.CanShowMe);
             t.Update(t.Round.Robots, 4, true);
-            Assert.Equal("4 moves. Best is 3.", t.Line(true));
+            Assert.Equal("Solved in 4. Best is 3 moves.", t.Line(true));
             Assert.True(t.CanShowMe);
         }
 
