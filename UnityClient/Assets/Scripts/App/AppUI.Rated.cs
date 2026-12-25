@@ -487,7 +487,7 @@ namespace Ricochet.Client.App
             if ((screen == Screen.Home && !_tutorial.IsActive) || screen == Screen.Puzzles || screen == Screen.Daily)
                 _rated.RefreshStatus();
             _profileTile.Level = RatingRules.LevelOf(status.Best).Index;
-            Display(_profileTile, status.Played > 0);
+            Display(_profileTile, status.Played > 0 && _game.PlayerName.Length > 0); // no room next to "Add your name"
             Display(_sheetSpeed, screen == Screen.Rated && _rated.State.Stage == RatedStage.Playing);
             if (screen == Screen.Home)
             {
