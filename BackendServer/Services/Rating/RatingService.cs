@@ -89,6 +89,14 @@ namespace BackendServer.Services
 
         private async Task<RatedBoardRecord> PickAsync(RatedPlayerRecord player)
         {
+            // Everyone's first is the shortest there is, so opening Puzzles isn't overwhelming.
+            if (player.Played == 0)
+            {
+                const int length = RatedBoardPool.MinLength;
+                var easy = await _store.NearestAsync(player.GuestId, RatingRules.Estimate(length, 1).Value, Choices, length, length);
+                return easy.Count > 0 && await _store.GetBoardAsync(easy[_random.Next(easy.Count)].Id) is { } first
+                    ? first : await _pool.MakeAsync(length);
+            }
             (int minMoves, int maxMoves) = RatingRules.DealMoves(player.Rating);
             double wanted = RatingRules.Deal(player.Rating, _random.NextDouble());
             IReadOnlyList<(long Id, double Rating)> near = await _store.NearestAsync(player.GuestId, wanted, Choices, minMoves, maxMoves);

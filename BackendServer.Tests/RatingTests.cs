@@ -85,6 +85,19 @@ public class RatingTests
         Assert.Equal(result.BoardRating, RatingRules.Estimate(stored.Length, stored.Robots, stored.Ways).Shown);
     });
 
+    [Theory]
+    [InlineData(40)]
+    [InlineData(0)] // a new server: made on the spot
+    public Task TheFirstBoardEver_TakesTwoMoves(int boards) => OnBothAsync(async store =>
+    {
+        var (rating, _, _, _) = await CreateAsync(store, boards);
+        for (int i = 0; i < 12; i++)
+        {
+            RatedBoard board = await rating.GetBoardAsync($"new-player-guest-id-{i:00}");
+            Assert.Equal(2, Solver.Solve(BoardCodec.Decode(board.Board)).Moves.Length);
+        }
+    });
+
     [Fact]
     public Task ARank_IsLostALittleBelowItsStart() => OnBothAsync(async store =>
     {
@@ -215,7 +228,7 @@ public class RatingTests
         for (int i = 0; i < 60; i++)
         {
             string guest = $"mixed-guest-id-{i:000}";
-            await store.SavePlayerAsync(new RatedPlayerRecord { GuestId = guest, Rating = at, Deviation = 60, Best = at });
+            await store.SavePlayerAsync(new RatedPlayerRecord { GuestId = guest, Rating = at, Deviation = 60, Best = at, Played = 40 });
             lengths.Add((await store.GetBoardAsync((await rating.GetBoardAsync(guest)).Id))!.Length);
         }
         string mix = string.Join(" ", lengths.GroupBy(l => l).OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}"));
