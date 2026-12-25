@@ -72,7 +72,7 @@ namespace Ricochet.Client.Board
         [SerializeField] private GameTheme _theme;
         [Tooltip("Sound effects volume (0 = silent).")]
         [Range(0f, 1f)]
-        [SerializeField] private float _volume = 0.25f;
+        [SerializeField] private float _volume = 0.175f;
 
         private readonly Dictionary<RobotColor, RobotVisual> _robots = new Dictionary<RobotColor, RobotVisual>();
         private readonly List<Particle> _particles = new List<Particle>();
@@ -1223,8 +1223,9 @@ namespace Ricochet.Client.Board
                 (robot.HopAt, robot.HopSpeed, robot.HopSeconds, robot.HopBack) = (hopAt, 1f, GrandHopSeconds, false);
             }
             Play(BoardSounds.Boom, 0.5f);
-            Play(BoardSounds.Success, 0.5f);
         }
+
+        public void PlayNote(int note, RobotColor robot, float volume) => Play(BoardSounds.Note(note, robot), volume);
 
         private void ShowRankWave(float time)
         {

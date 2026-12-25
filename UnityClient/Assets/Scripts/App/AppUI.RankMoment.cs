@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Ricochet.Client.Board;
 using Ricochet.Client.Game;
 using Ricochet.Client.Theme;
@@ -13,7 +14,7 @@ namespace Ricochet.Client.App
     public partial class AppUI
     {
         // Seconds into it: the old badge bursts into the new one, the crown starts to fall, it leaves the board, it's over.
-        private const float RankPop = 0.6f, CrownFalls = 0.95f, CrownFall = 0.4f, RankLeaves = 2.9f, DivisionLeaves = 2.2f, RankLeaving = 0.5f;
+        private const float RankPop = RankFanfare.Pop, CrownFall = 0.4f, CrownFalls = RankFanfare.CrownLands - CrownFall, RankLeaves = 2.9f, DivisionLeaves = 2.2f, RankLeaving = 0.5f;
         // On the card: when the new badge is there.
         private const float StepSwap = 0.1f, DropSwap = 0.42f;
 
@@ -24,6 +25,8 @@ namespace Ricochet.Client.App
         private float _rankMoveSeen, _rankMoveAt = float.PositiveInfinity;
         private float _rankTime = float.PositiveInfinity; // seconds into it; negative = still to come, infinity = nothing to show
         private bool _rankWaved;
+        private List<RankFanfare.Note> _rankNotes;
+        private int _rankNote; // the next one to play
         private float _rankLeaves = RankLeaves;
         private float RankOver => _rankLeaves + RankLeaving;
 
@@ -58,6 +61,7 @@ namespace Ricochet.Client.App
                 _rankMoveSeen = now;
                 _rankMoveAt = float.PositiveInfinity;
                 _rankWaved = false;
+                _rankNotes = null;
                 _rankLeaves = rated.NewLevel != null ? RankLeaves : DivisionLeaves;
             }
             if (float.IsInfinity(_rankMoveAt))
@@ -76,10 +80,29 @@ namespace Ricochet.Client.App
                 _rankWaved = true;
                 Scratchpad.View.PlayRankWave(to > from ? RankWaves(to) : new[] { new[] { RankBadge.RobotColorOf(Theme, to) } });
             }
+            if (big)
+                PlayRankMusic(rated.NewLevel != null, result.Status.RankFrom);
             if (big && _rankTime < RankOver)
                 _rankMoment.Show(BoardOnPanel(), result.RankBefore, result.Status.RankFrom, _rankTime, _rankLeaves);
             else
                 _rankMoment.Hide();
+        }
+
+        // By the animation's clock: a tap that ends it ends the music too.
+        private void PlayRankMusic(bool newRank, int rankFrom)
+        {
+            if (_rankNotes == null)
+            {
+                int level = RatingRules.LevelOf(rankFrom).Index;
+                _rankNotes = newRank ? RankFanfare.Rank(level) : RankFanfare.Division(level, RatingRules.DivisionOf(rankFrom));
+                _rankNote = 0;
+            }
+            for (; _rankNote < _rankNotes.Count && _rankNotes[_rankNote].At <= _rankTime; _rankNote++)
+            {
+                RankFanfare.Note note = _rankNotes[_rankNote];
+                if (_rankTime - note.At < 0.25f) // after a hidden tab they'd all come at once
+                    Scratchpad.View.PlayNote(note.Pitch, note.Robot, note.Volume);
+            }
         }
 
         // One wave in the rank's colour, two for the silver crown, and every rank's colour then gold for the top.

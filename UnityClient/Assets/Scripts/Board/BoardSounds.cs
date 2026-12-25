@@ -11,7 +11,6 @@ namespace Ricochet.Client.Board
         private const int Rate = 44100;
 
         private static AudioClip _thud;
-        private static AudioClip _success;
         private static AudioClip _opponent;
         private static AudioClip _skip;
         private static AudioClip _notShorter;
@@ -32,11 +31,7 @@ namespace Ricochet.Client.Board
             return (body + click) * 0.9f;
         }));
 
-        /// <summary>A new rank: a soft, short three-note rise.</summary>
-        public static AudioClip Success => _success != null ? _success : (_success = Create("Success", 1.1f, t =>
-            Notes(t, 0.06f, 7f, 523.25f, 659.25f, 783.99f) * 0.22f));
-
-        /// <summary>An opponent locked in a new best: a gentle two-note "ding-dong", distinct from Success.</summary>
+        /// <summary>An opponent locked in a new best: a gentle two-note "ding-dong".</summary>
         public static AudioClip OpponentSolved => _opponent != null ? _opponent : (_opponent = Create("OpponentSolved", 1.3f, t =>
             Notes(t, 0.16f, 5f, 880f, 659.25f) * 0.24f));
 
