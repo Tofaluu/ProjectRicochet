@@ -112,6 +112,8 @@ namespace Ricochet.Client.Board
                 + 0.35f * Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 45f)));
         }
 
+        public static bool IsNote(AudioClip clip) => System.Array.IndexOf(NoteClips, clip) >= 0;
+
         /// <summary>Makes one note a frame ahead of time: a long slide needs several at once, which would stutter.</summary>
         public static void WarmNotes()
         {

@@ -1115,6 +1115,8 @@ namespace Ricochet.Client.Board
         // Faint copies left along the slide, so fast moves read as motion instead of a jump.
         private void SpawnGhosts(RobotVisual robot, Vector3 from, Vector3 to)
         {
+            if (PlayerSettings.MusicalBoard)
+                return; // the tiles it plays light up instead (CrossTiles)
             if (robot.Quiet && robot.LastRewind?.Trail != null)
                 return; // sliding back over a recorded trail: it plays in reverse instead (StartRewind)
             const float spacing = 0.35f;
@@ -1143,7 +1145,7 @@ namespace Ricochet.Client.Board
             }
             if (PlayerSettings.MusicalBoard)
             {
-                PlayTile(WorldToCell(robot.Destination), color, 0.8f, 0.85f);
+                PlayTile(WorldToCell(robot.Destination), color, 0.8f, 0.9f);
                 Play(BoardSounds.Thud, 0.25f);
             }
             else
@@ -1382,7 +1384,7 @@ namespace Ricochet.Client.Board
 
         // ---- The board as an instrument (PlayerSettings.MusicalBoard) ----
 
-        private const float LitSeconds = 0.4f;
+        private const float LitSeconds = 0.5f;
         // Tiles lit by the note they just played, and the notes still to come after a solve.
         private readonly List<(SpriteRenderer Tile, float At, Color Color)> _lit = new List<(SpriteRenderer, float, Color)>();
         private readonly List<(float At, GridPos Cell, int Above, RobotColor Robot, Landing Landing)> _tune =
@@ -1402,7 +1404,7 @@ namespace Ricochet.Client.Board
                 if (robot.Crossed == end && !robot.Quiet)
                     return; // the landing plays this one
                 bool newNote = BoardScale.Note(robot.Crossed, _target.Position) != before;
-                PlayTile(robot.Crossed, color, newNote ? 0.28f : 0f, 0.5f);
+                PlayTile(robot.Crossed, color, newNote ? 0.28f : 0f, 0.7f);
             }
         }
 
@@ -1472,15 +1474,18 @@ namespace Ricochet.Client.Board
             for (int i = _lit.Count - 1; i >= 0; i--)
             {
                 (SpriteRenderer tile, float at, Color colour) = _lit[i];
-                float left = 1f - (time - at) / LitSeconds;
-                if (left <= 0f)
+                float t = (time - at) / LitSeconds;
+                if (t >= 1f)
                 {
                     Destroy(tile.gameObject);
                     _lit.RemoveAt(i);
                     continue;
                 }
-                colour.a *= left;
+                // Like the solve's wave: snaps on, growing into its cell, then fades.
+                float on = Viewport.ReducedMotion ? 1f : Mathf.Clamp01(t / 0.2f), side = 0.96f * Mathf.Lerp(0.55f, 1f, on * (2f - on));
+                colour.a *= on * Mathf.Clamp01((1f - t) / 0.65f);
                 tile.color = colour;
+                tile.size = new Vector2(side, side);
             }
         }
 
@@ -1711,11 +1716,13 @@ namespace Ricochet.Client.Board
                 _rewindShakeStart = time + hold - ShakeSeconds / RewindSpeed;
                 _rewindShakeEnd = time + hold;
             }
+            if (PlayerSettings.MusicalBoard)
+                _tune.Add((robot.RewindEnd, WorldToCell(landing.At), 0, landing.Robot, landing)); // the run back starts on its note
             // Its sounds backwards, at the rewind's speed, each ending as the robot sets off back (where it began).
             foreach ((AudioClip clip, float volume) in landing.Sounds)
             {
-                if (clip == BoardSounds.Success)
-                    continue; // the reversed boom already carries an undone win; a backwards chime is just noise
+                if (clip == BoardSounds.Success || BoardSounds.IsNote(clip))
+                    continue; // the reversed boom already carries an undone win; a backwards chime is just noise, a note a squeak
                 AudioClip reversed = BoardSounds.Reversed(clip, RewindSpeed);
                 if (reversed != null)
                     _pendingSounds.Add((time + Mathf.Max(0f, hold - reversed.length), reversed, volume, landing));
@@ -1751,6 +1758,7 @@ namespace Ricochet.Client.Board
         {
             RemoveParticles(robot.LastRewind, reverse: true);
             _pendingSounds.RemoveAll(sound => sound.Landing == robot.LastRewind);
+            _tune.RemoveAll(note => note.Landing == robot.LastRewind);
             if (robot.Rewinding != null)
             {
                 StopWatching(robot.Rewinding);
