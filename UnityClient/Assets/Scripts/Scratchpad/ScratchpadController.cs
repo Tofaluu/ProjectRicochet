@@ -630,7 +630,7 @@ namespace Ricochet.Client.Scratchpad
         }
 
         /// <summary>
-        /// Puts the solved board back to the start after <paramref name="seconds"/> (time to see the robot land),
+        /// Puts the solved board back to the start the moment its burst ends (<paramref name="seconds"/> when there is none),
         /// unless it changed meanwhile (new board, replays, the player undid) or <paramref name="stillWanted"/> says no.
         /// </summary>
         public void ResetAfter(float seconds, System.Func<bool> stillWanted = null) =>
@@ -638,7 +638,9 @@ namespace Ricochet.Client.Scratchpad
 
         private IEnumerator ResetSolvedBoard(RoundSetup round, float seconds, System.Func<bool> stillWanted)
         {
-            yield return new WaitForSeconds(seconds);
+            yield return new WaitForSeconds(seconds); // by then the robot has landed
+            while (Time.time < _boardView.CelebrationEnds)
+                yield return null;
             if (Session.Round == round && Session.IsSolved && !Session.IsReplaying && (stillWanted == null || stillWanted()))
                 ResetToStart();
         }

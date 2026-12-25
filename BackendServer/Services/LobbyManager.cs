@@ -43,8 +43,8 @@ namespace BackendServer.Services
         /// <summary>Pause on the starting position before each replay.</summary>
         public double ReplayPauseSeconds { get; set; } = 1;
 
-        /// <summary>Pause before the replays when a solution ends the round at once (<see cref="RoundResult.SolvedPauseSeconds"/>).</summary>
-        public double SolvedPauseSeconds { get; set; } = 1.5;
+        /// <summary>Room before the replays when a solution ends the round at once: the longest burst (<see cref="RoundResult.SolvedPauseSeconds"/>).</summary>
+        public double SolvedPauseSeconds { get; set; } = 2.7;
 
         /// <summary>Pause on the replay's final position before the next countdown (not after a skipped replay).</summary>
         public double AfterReplaySeconds { get; set; } = 1;

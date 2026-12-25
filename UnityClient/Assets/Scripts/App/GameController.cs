@@ -400,13 +400,15 @@ namespace Ricochet.Client.App
                 Scratchpad.EndRound();
         }
 
-        // A solution that ended the round at once gets a moment for its slide and burst before the replays.
+        // A solution that ended the round at once gets its slide and whole burst before the replays; the others get a moment.
         private IEnumerator PlayReplaysAfter(float delay, IReadOnlyList<ReplaySegment> replays, float pause)
         {
             if (delay > 0f)
             {
                 int round = Match.Round;
-                yield return new WaitForSeconds(delay);
+                yield return new WaitForSeconds(Mathf.Min(delay, 1.5f));
+                while (Time.time < Scratchpad.View.CelebrationEnds)
+                    yield return null;
                 if (!Match.InLobby || Match.Round != round || Match.Stage != MatchStage.RoundOver)
                     yield break; // left, or moved on meanwhile
             }
