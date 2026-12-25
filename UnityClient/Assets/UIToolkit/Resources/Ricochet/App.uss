@@ -267,7 +267,9 @@
 .tutorial-pawn { margin: 0 7px; transition-property: translate, opacity; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
 .tutorial-pawn.is-hidden { translate: 0 18px; opacity: 0; }
 /* The keys that move a robot (computers only); the suggested move's is lit. */
-.tutorial-keys { align-items: center; margin-top: 12px; }
+.tutorial-keys { align-items: center; margin-top: 12px; translate: 0 34px; transition-property: translate; transition-duration: 0.18s; transition-timing-function: ease-out; }
+/* Centred in the room under the bubble until a button needs the lower half. */
+.tutorial-keys.has-button { translate: 0 0; }
 .tutorial-key-row { flex-direction: row; }
 .tutorial-key { width: 36px; height: 34px; margin: 2px; padding: 0; border-radius: 7px; border-width: 2px; border-color: var(--line); color: var(--muted); font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); -unity-text-align: middle-center; }
 .tutorial-key.is-lit { background-color: var(--daily); border-color: var(--daily); color: var(--on-daily); }

@@ -2009,7 +2009,8 @@ namespace Ricochet.Client.App
                 ShowTalker(newLine);
             else
                 ShowCrew();
-            _tutorialKeys[0].parent.parent.style.display = done || Touch || Compact ? DisplayStyle.None : DisplayStyle.Flex;
+            VisualElement keyGroup = _tutorialKeys[0].parent.parent;
+            keyGroup.style.display = done || Touch || Compact ? DisplayStyle.None : DisplayStyle.Flex;
 
             for (int i = 0; i < _tutorialPegs.Count; i++)
             {
@@ -2024,6 +2025,7 @@ namespace Ricochet.Client.App
             _tutorialSkip.style.display = done ? DisplayStyle.None : DisplayStyle.Flex;
             _tutorialShowMe.style.display = !done && !celebrating && _tutorial.CanShowMe ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialNext.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
+            keyGroup.EnableInClassList("has-button", _tutorialNext.style.display == DisplayStyle.Flex || _tutorialShowMe.style.display == DisplayStyle.Flex);
             _tutorialNext.text = _tutorial.Lesson == TutorialState.LessonCount ? "Done" : "Next";
             _tutorialPuzzle.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialHome.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
