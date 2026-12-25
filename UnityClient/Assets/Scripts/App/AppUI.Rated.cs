@@ -798,7 +798,7 @@ namespace Ricochet.Client.App
             _ratedDetail.text = RankPending(rated) ? "" : rated.Detail;
             Display(_ratedDetail, _ratedDetail.text.Length > 0);
             // "You're Skilled 2 now!" comes with the badge, not before it.
-            bool early = !_still && rated.RankMove > 0 && _rankTime < (KindOf(rated) == RankKind.Rank ? RankPop : StepSwap);
+            bool early = !_still && rated.RankMove > 0 && _rankTime < (RankPending(rated) || KindOf(rated) == RankKind.Rank ? RankPop : StepSwap);
             _ratedDetail.style.visibility = early ? Visibility.Hidden : Visibility.Visible;
             _ratedFacts.text = rated.Facts;
             if (rated.RankMove != 0 && !_still)

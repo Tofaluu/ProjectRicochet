@@ -8,12 +8,12 @@ using UnityEngine.UIElements;
 
 namespace Ricochet.Client.App
 {
-    // A new rank, a new division, or losing one. A rank reached for the first time takes over the board for a moment; the
-    // rest plays on the result card.
+    // A new rank, a new division, or losing one. A rank reached for the first time takes over the board for a moment, and so
+    // does a division from Skilled on (a little shorter); the rest plays on the result card.
     public partial class AppUI
     {
         // Seconds into it: the old badge bursts into the new one, the crown starts to fall, it leaves the board, it's over.
-        private const float RankPop = 0.6f, CrownFalls = 0.95f, CrownFall = 0.4f, RankLeaves = 2.9f, RankOver = 3.4f;
+        private const float RankPop = 0.6f, CrownFalls = 0.95f, CrownFall = 0.4f, RankLeaves = 2.9f, DivisionLeaves = 2.2f, RankLeaving = 0.5f;
         // On the card: when the new badge is there.
         private const float StepSwap = 0.1f, DropSwap = 0.42f;
 
@@ -24,6 +24,8 @@ namespace Ricochet.Client.App
         private float _rankMoveSeen, _rankMoveAt = float.PositiveInfinity;
         private float _rankTime = float.PositiveInfinity; // seconds into it; negative = still to come, infinity = nothing to show
         private bool _rankWaved;
+        private float _rankLeaves = RankLeaves;
+        private float RankOver => _rankLeaves + RankLeaving;
 
         private static float EaseOut(float v) => 1f - Mathf.Pow(1f - Mathf.Clamp01(v), 3f);
 
@@ -34,9 +36,9 @@ namespace Ricochet.Client.App
             return 1f + 2.4f * v * v * v + 1.4f * v * v;
         }
 
-        private bool BigRankMove(RatedState rated) => rated.Result != null && rated.NewLevel != null && !_still;
+        private bool BigRankMove(RatedState rated) => rated.Result != null && rated.IsBigMoment && !_still;
 
-        /// <summary>A first-time rank is still on its way or on the board: the card doesn't give it away yet.</summary>
+        /// <summary>A big moment is still on its way or on the board: the card doesn't give it away yet.</summary>
         private bool RankPending(RatedState rated) => BigRankMove(rated) && (_rankMoveId != rated.Result.Id || _rankTime < RankOver);
 
         private void ShowRankMove(RatedState rated)
@@ -49,13 +51,14 @@ namespace Ricochet.Client.App
                 return;
             }
             float now = Time.time;
-            bool big = rated.NewLevel != null;
+            bool big = rated.IsBigMoment;
             if (_rankMoveId != result.Id)
             {
                 _rankMoveId = result.Id;
                 _rankMoveSeen = now;
                 _rankMoveAt = float.PositiveInfinity;
                 _rankWaved = false;
+                _rankLeaves = rated.NewLevel != null ? RankLeaves : DivisionLeaves;
             }
             if (float.IsInfinity(_rankMoveAt))
             {
@@ -68,13 +71,13 @@ namespace Ricochet.Client.App
             _rankTime = float.IsInfinity(_rankMoveAt) ? -1f : now - _rankMoveAt;
 
             int from = RatingRules.LevelOf(result.RankBefore).Index, to = RatingRules.LevelOf(result.Status.RankFrom).Index;
-            if (to > from && !_rankWaved && _rankTime >= RankPop && _rankTime < RankOver)
+            if ((to > from || big) && !_rankWaved && _rankTime >= RankPop && _rankTime < RankOver)
             {
                 _rankWaved = true;
-                Scratchpad.View.PlayRankWave(RankWaves(to));
+                Scratchpad.View.PlayRankWave(to > from ? RankWaves(to) : new[] { new[] { RankBadge.RobotColorOf(Theme, to) } });
             }
             if (big && _rankTime < RankOver)
-                _rankMoment.Show(BoardOnPanel(), result.RankBefore, result.Status.RankFrom, _rankTime);
+                _rankMoment.Show(BoardOnPanel(), result.RankBefore, result.Status.RankFrom, _rankTime, _rankLeaves);
             else
                 _rankMoment.Hide();
         }
@@ -219,7 +222,7 @@ namespace Ricochet.Client.App
                     style.display = DisplayStyle.None;
             }
 
-            public void Show(Rect board, int rankBefore, int rankFrom, float t)
+            public void Show(Rect board, int rankBefore, int rankFrom, float t, float leaves)
             {
                 int to = RatingRules.LevelOf(rankFrom).Index;
                 if (t < -0.35f)
@@ -235,14 +238,15 @@ namespace Ricochet.Client.App
                 if (_badge == null || Mathf.Abs(board.width - _side) > 1f)
                     Size(board.width);
 
-                float p = t - RankPop, enter = Mathf.Clamp01((t + 0.35f) / 0.35f), leave = Mathf.Clamp01((t - RankLeaves) / (RankOver - RankLeaves));
+                float p = t - RankPop, enter = Mathf.Clamp01((t + 0.35f) / 0.35f), leave = Mathf.Clamp01((t - leaves) / RankLeaving);
                 // Dark for the old badge, then light enough to see the wave.
                 _dim.style.backgroundColor = new Color(0.12f, 0.08f, 0.04f, 0.58f * enter * (1f - 0.78f * Mathf.Clamp01(p / 0.25f)) * (1f - leave));
 
                 bool changed = p >= 0f;
                 float scale, turn = 0f;
                 _badge.RankFrom = changed ? rankFrom : rankBefore;
-                bool crowned = to >= RatingRules.LevelCount - 2;
+                bool newLevel = RatingRules.LevelOf(rankBefore).Index != to;
+                bool crowned = newLevel && to >= RatingRules.LevelCount - 2;
                 float hit = t - CrownFalls - CrownFall;
                 if (changed)
                 {
@@ -272,11 +276,19 @@ namespace Ricochet.Client.App
                 _flash.style.opacity = changed && p < 0.22f ? 0.65f * (1f - p / 0.22f) : 0f;
 
                 float named = Mathf.Clamp01((p - 0.1f) / 0.3f), nameScale = 1.7f - 0.7f * Settle(named);
-                _name.text = RatingRules.Level(to).Name;
+                _name.text = newLevel ? RatingRules.Level(to).Name : RatingRules.RankName(rankFrom);
                 _name.style.color = Color.Lerp(color, Color.white, 0.35f);
                 _plate.style.opacity = named * (1f - leave);
                 _plate.style.scale = new Scale(new Vector3(nameScale, nameScale, 1f));
-                _line.text = to == RatingRules.LevelCount - 1 ? "The hardest boards there are" : $"Boards of up to {RatingRules.Level(to).MaxMoves} moves";
+                _line.text = to == RatingRules.LevelCount - 1 ? "The hardest boards there are"
+                    : newLevel ? "Harder boards from here" : "Next up: " + Next(rankFrom);
+            }
+
+            private static string Next(int rankFrom)
+            {
+                RatingLevel level = RatingRules.LevelOf(rankFrom);
+                int division = RatingRules.DivisionOf(rankFrom);
+                return division < RatingRules.Divisions ? $"{level.Name} {division + 1}" : RatingRules.Level(level.Index + 1).Name;
             }
 
             private void Size(float side)

@@ -88,6 +88,23 @@ namespace ClientLogic.Tests
             Assert.Equal("You're Expert 1 now!", state.Detail);
         }
 
+        [Theory]
+        [InlineData(300, 400, 409, 396, false)] // a Novice division: on the card
+        [InlineData(300, 600, 603, 594, true)] // any new rank
+        [InlineData(950, 1100, 1103, 1094, true)] // from Skilled on, divisions too
+        [InlineData(950, 1100, 1103, 1130, false)] // been there before
+        [InlineData(1933, 2066, 2070, 2061, true)]
+        [InlineData(1100, 950, 1066, 1130, false)] // down
+        public void ABigMoment_IsAFirstRank_OrAFirstDivisionFromSkilledOn(int before, int from, int rating, int best, bool big)
+        {
+            RatedState state = Playing();
+            state.Finish(Best, 30f);
+            RatedResult result = Result(Best.Length, rating, Math.Max(rating, best), best);
+            (result.RankBefore, result.Status.RankFrom) = (before, from);
+            state.OnResult(result);
+            Assert.Equal(big, state.IsBigMoment);
+        }
+
         [Fact]
         public void ARankIsLost_ALittleBelowItsStart()
         {
