@@ -842,6 +842,7 @@ namespace Ricochet.Client.App
 
             ClosePopoversOnOutsideClick();
             GoAfterLeaving();
+            BlinkCaret();
             GlideSide();
             Screen screen = Current;
             if (_scrolledFor != screen)
@@ -2082,6 +2083,28 @@ namespace Ricochet.Client.App
             var focused = _root?.panel?.focusController?.focusedElement as VisualElement;
             return focused != null && (focused == field || focused.GetFirstAncestorOfType<TextField>() == field);
         }
+        private const float CaretBlinkSeconds = 0.53f;
+        private TextField _caretField;
+        private int _caretIndex;
+        private string _caretText;
+        private float _caretMovedAt;
+
+        // UI Toolkit's text cursor doesn't blink by itself. Solid while typing or moving it, as in the browser.
+        private void BlinkCaret()
+        {
+            var focused = _root.panel?.focusController?.focusedElement as VisualElement;
+            TextField field = focused as TextField ?? focused?.GetFirstAncestorOfType<TextField>();
+            if (field != _caretField || (field != null && (field.cursorIndex != _caretIndex || field.value != _caretText)))
+            {
+                _caretField?.RemoveFromClassList("is-caret-off");
+                _caretField = field;
+                _caretIndex = field?.cursorIndex ?? 0;
+                _caretText = field?.value;
+                _caretMovedAt = Time.unscaledTime;
+            }
+            field?.EnableInClassList("is-caret-off", (int)((Time.unscaledTime - _caretMovedAt) / CaretBlinkSeconds) % 2 == 1);
+        }
+
 
         // Typing in a text field: the board ignores the keys.
         private bool IsTyping()

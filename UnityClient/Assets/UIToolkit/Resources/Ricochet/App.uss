@@ -619,6 +619,7 @@
 }
 .app .field .unity-base-text-field__input--placeholder, .app .field .unity-base-text-field__input--placeholder .unity-text-element { color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Regular.ttf"); }
 .app .field:focus .unity-base-text-field__input { border-color: var(--action); }
+.app .field.is-caret-off .unity-base-text-field__input { --unity-cursor-color: rgba(0, 0, 0, 0); }
 .field-label { font-size: 14px; color: var(--muted); margin-bottom: 6px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 
 /* ---- Switches and the stepper ---- */
