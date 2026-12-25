@@ -200,7 +200,7 @@ namespace Ricochet.Client.App
             if (State.IsPerfect && State.BestSolution.Length > 0)
             {
                 Scratchpad.ShowDaily(State.Round);
-                Scratchpad.PlayReplays(new[] { new ReplaySegment("Your solution", State.BestSolution, 0.6f) }, 0.5f,
+                Scratchpad.PlayReplays(new[] { new ReplaySegment("Your solution", State.BestSolution, 0.6f, isPerfect: true) }, 0.5f,
                     lockUntilNextBoard: true, controllable: true); // their own solution: pause and step freely
             }
             else if (attempt != null)
@@ -541,7 +541,7 @@ namespace Ricochet.Client.App
             if (past == null || past.MySolution.Length == 0)
                 return;
             ShowPastBoard();
-            Scratchpad.PlayReplays(new[] { new ReplaySegment("Your solution", past.MySolution, 0.6f) }, 0.5f,
+            Scratchpad.PlayReplays(new[] { new ReplaySegment("Your solution", past.MySolution, 0.6f, isPerfect: past.IsPerfect) }, 0.5f,
                 lockUntilNextBoard: false, controllable: true);
         }
 

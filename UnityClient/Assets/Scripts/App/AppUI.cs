@@ -1754,7 +1754,7 @@ namespace Ricochet.Client.App
             string brief = $"<b><color=#{color}>{(target.Robot.HasValue ? $"{target.Robot.Value} robot" : "Any robot")}</color></b> to its target" + (best > 0 ? $" in {best}" : "");
             _goalLabel.text = Compact || Current == Screen.Home || !GoalFits(full) ? brief : full;
 
-            Color frame = theme.FrameColor(Session.Mode, target);
+            Color frame = Scratchpad.View.FrameColor;
             _banner.text = BannerText(Session);
             _banner.style.backgroundColor = frame;
             _banner.style.color = theme.TextOn(frame);

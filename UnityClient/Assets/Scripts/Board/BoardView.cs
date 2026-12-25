@@ -98,7 +98,7 @@ namespace Ricochet.Client.Board
         private const float WaveReach = 4.3f; // tiles
         // The shortest possible solve: the wave crosses the whole board, and each robot smiles and hops as it passes.
         private const float GrandStagger = 0.095f, GrandTileSeconds = 0.6f, GrandHopSeconds = 0.84f, SmileSeconds = 1.5f;
-        private bool _shortest, _grand;
+        private bool _shortest, _grand, _perfectReplay;
         private float _reachSeconds = ReachSeconds; // how long the wave being shown takes
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
         private static readonly Color WaveGold = new Color(0.85f, 0.64f, 0f); // the robot's yellow gets lost on the wood
@@ -478,11 +478,30 @@ namespace Ricochet.Client.Board
         }
 
         /// <summary>Colours the frame for what the board is showing (see <see cref="GameTheme.FrameColor"/>).</summary>
-        public void ShowMode(BoardMode mode)
+        /// <param name="perfect">The replay on the board is the player's own shortest solve.</param>
+        public void ShowMode(BoardMode mode, bool perfect = false)
         {
             _mode = mode;
+            _perfectReplay = perfect;
             if (_frame != null)
-                _frame.color = Colors.FrameColor(mode, _target);
+                _frame.color = FrameColor;
+        }
+
+        /// <summary>
+        /// The frame's colour now. The shortest solve paints it in the wave's colour as the wave gets there, and it stays
+        /// until the robot leaves the target.
+        /// </summary>
+        public Color FrameColor
+        {
+            get
+            {
+                Color frame = Colors.FrameColor(_mode, _target);
+                bool replay = _mode == BoardMode.PlayerReplay || _mode == BoardMode.ShortestReplay;
+                if (replay ? !_perfectReplay : !_grand)
+                    return frame;
+                Color paint = _waveColor == Colors.RobotColor(RobotColor.Yellow) ? WaveGold : _waveColor;
+                return Color.Lerp(frame, paint, Mathf.SmoothStep(0f, 1f, (Reached(Time.time) - 0.35f) / 0.4f));
+            }
         }
 
         /// <summary>The number on the centre block: moves made, or a replay's so far (0 = blank).</summary>
@@ -583,7 +602,7 @@ namespace Ricochet.Client.Board
         /// <summary>Re-colours the frame and the board's shadow (the palette changed).</summary>
         public void RefreshFrame()
         {
-            ShowMode(_mode);
+            ShowMode(_mode, _perfectReplay);
             if (_plateShadow != null)
                 _plateShadow.color = PlateShadowColor;
         }

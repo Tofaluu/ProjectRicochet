@@ -650,7 +650,7 @@ namespace Ricochet.Client.Scratchpad
         private void Update()
         {
             CheckHint();
-            _boardView.ShowMode(Session.Mode);
+            _boardView.ShowMode(Session.Mode, Session.IsReplaying && Session.CurrentReplay.IsPerfect);
             _boardView.ShowMoves(Session.Moves.Count);
             Keyboard keys = Keyboard.current;
             if (keys != null && keys.mKey.wasPressedThisFrame && !IsTypingInUI())
