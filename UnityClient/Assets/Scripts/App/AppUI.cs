@@ -1996,7 +1996,7 @@ namespace Ricochet.Client.App
             {
                 Color color = Theme.RobotColor((RobotColor)i);
                 bool reached = done || i < _tutorial.Lesson;
-                Color off = new Color(0.925f, 0.871f, 0.757f, 0.18f);
+                Color off = Palette.Current.IsLight ? new Color(0.17f, 0.13f, 0.09f, 0.18f) : new Color(0.925f, 0.871f, 0.757f, 0.18f);
                 _tutorialPegs[i].style.backgroundColor = reached ? color : off;
                 _tutorialPegs[i].EnableInClassList("is-current", !done && i == _tutorial.Lesson - 1);
                 PaintPawn(_tutorialPawns[i], color);

@@ -339,6 +339,10 @@
 .home-bar--today-perfect { background-color: #2f9455; border-color: var(--daily-text); border-width: 3px; }
 .home-bar--future { background-color: rgba(236, 222, 193, 0.05); border-color: rgba(236, 222, 193, 0.22); }
 .home-bar--none { background-color: rgba(0, 0, 0, 0); border-color: rgba(236, 222, 193, 0.1); }
+/* The light palettes: ink instead of cream, which vanished on their cards. */
+.app.palette--table .home-bar--missed, .app.palette--toybox .home-bar--missed { background-color: rgba(43, 33, 23, 0.1); border-color: rgba(43, 33, 23, 0.35); }
+.app.palette--table .home-bar--future, .app.palette--toybox .home-bar--future { background-color: rgba(43, 33, 23, 0.05); border-color: rgba(43, 33, 23, 0.25); }
+.app.palette--table .home-bar--none, .app.palette--toybox .home-bar--none { border-color: rgba(43, 33, 23, 0.15); }
 .home-day-letter { margin-top: 6px; font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .home-day-letter.is-today { color: var(--daily-text); }
 /* Before the bars rise (Home opening): flat, then each grows in turn (delays set in code). */
