@@ -150,28 +150,28 @@ namespace Ricochet.Client.Game
         public string Line(bool touch, RobotColor? selected = null)
         {
             if (selected is RobotColor current && AsksToPick(current))
-                return $"Now {(touch ? "tap" : "click")} {Hint.Value.Robot.ToString().ToLowerInvariant()}.";
+                return $"Now {(touch ? "tap" : "click")} {Hint.Value.Robot.ToString().ToLowerInvariant()}";
             if (WentAstray)
-                return "Not that way.";
+                return "Oops, not that way!";
             if (Overshooting)
-                return touch ? "Nothing stopped it. Tap\u00A0Undo." : "Nothing stopped it. Click\u00A0Undo.";
+                return touch ? "Whoosh! Too far. Tap\u00A0Undo" : "Whoosh! Too far. Click\u00A0Undo";
             switch (Lesson)
             {
                 case 1:
-                    return Solved ? "It slides until something stops it." : (touch ? "Tap the dot to slide green." : "Click the dot to slide green.");
+                    return Solved ? "No brakes! Only a wall stops it" : (touch ? "Tap the dot to slide green" : "Click the dot to slide green");
                 case 2:
-                    return Solved ? "Line it up, then slide in." : Moves == 0 ? "Move green down." : "Now right.";
+                    return Solved ? "Lined up and in!" : Moves == 0 ? "Send green down" : "Now right";
                 case 3:
-                    if (Solved) return "Red was the wall.";
-                    if (Moves == 0) return _overshot ? "Move red up first." : "Slide green right.";
-                    return Hint is Move m && m.Direction == Direction.Down ? "Now down." : "Now green right.";
+                    if (Solved) return "Robots make good walls too!";
+                    if (Moves == 0) return _overshot ? "Send red up first" : "Slide green right";
+                    return Hint is Move m && m.Direction == Direction.Down ? "Now down" : "Now green right";
                 case 4:
-                    if (Solved) return Moves <= BestMoves ? "Three moves. That’s the best." : $"Solved in {Moves}. Best is {BestMoves} moves.";
+                    if (Solved) return Moves <= BestMoves ? "3 moves! Can’t beat that" : $"Solved in {Moves}! Best is {BestMoves} moves";
                     if (Hint is Move hint)
-                        return hint.Robot == RobotColor.Yellow ? "Yellow left first." : hint.Direction == Direction.Down ? "Now green down." : "Now right.";
-                    return $"Your turn. Best is {BestMoves} moves.";
+                        return hint.Robot == RobotColor.Yellow ? "Yellow left first" : hint.Direction == Direction.Down ? "Now green down" : "Now right";
+                    return $"Your turn! Best is {BestMoves} moves";
                 default:
-                    return "Fewest moves wins.";
+                    return "Fewest moves wins!";
             }
         }
 

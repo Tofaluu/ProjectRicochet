@@ -94,13 +94,13 @@ namespace ClientLogic.Tests
             t.Start();
             Assert.Equal("Lesson 1 of 4 · Sliding", t.Kicker);
             Assert.Equal(M(G, Direction.Right), t.Hint);
-            Assert.Equal("Tap the dot to slide green.", t.Line(touch: true));
-            Assert.Equal("Click the dot to slide green.", t.Line(touch: false));
+            Assert.Equal("Tap the dot to slide green", t.Line(touch: true));
+            Assert.Equal("Click the dot to slide green", t.Line(touch: false));
 
             t.Update(After(t.Round, M(G, Direction.Right)), 1, true);
             Assert.True(t.Solved);
             Assert.Null(t.Hint);
-            Assert.Equal("It slides until something stops it.", t.Line(true));
+            Assert.Equal("No brakes! Only a wall stops it", t.Line(true));
         }
 
         [Fact]
@@ -110,7 +110,7 @@ namespace ClientLogic.Tests
             t.Start();
             Assert.True(t.Update(After(t.Round, M(G, Direction.Down)), 1, false));
             Assert.True(t.WentAstray);
-            Assert.Equal("Not that way.", t.Line(true));
+            Assert.Equal("Oops, not that way!", t.Line(true));
             t.Update(t.Round.Robots, 0, false); // the move is taken back
             Assert.False(t.WentAstray);
             Assert.Equal(M(G, Direction.Right), t.Hint);
@@ -125,9 +125,9 @@ namespace ClientLogic.Tests
             Assert.Equal(M(G, Direction.Down), t.Hint);
             t.Update(After(t.Round, M(G, Direction.Down)), 1, false);
             Assert.Equal(M(G, Direction.Right), t.Hint);
-            Assert.Equal("Now right.", t.Line(true));
+            Assert.Equal("Now right", t.Line(true));
             t.Update(After(t.Round, M(G, Direction.Down), M(G, Direction.Right)), 2, true);
-            Assert.Equal("Line it up, then slide in.", t.Line(true));
+            Assert.Equal("Lined up and in!", t.Line(true));
         }
 
         [Fact]
@@ -144,28 +144,28 @@ namespace ClientLogic.Tests
             t.Update(After(round, M(G, Direction.Right)), 1, false);
             Assert.True(t.Overshooting);
             Assert.Null(t.Hint);
-            Assert.Equal("Nothing stopped it. Tap\u00A0Undo.", t.Line(true));
-            Assert.Equal("Nothing stopped it. Click\u00A0Undo.", t.Line(false));
+            Assert.Equal("Whoosh! Too far. Tap\u00A0Undo", t.Line(true));
+            Assert.Equal("Whoosh! Too far. Click\u00A0Undo", t.Line(false));
 
             t.Update(round.Robots, 0, false); // undo
             Assert.Equal(M(R, Direction.Up), t.Hint);
             Assert.True(t.AsksToPick(G)); // green is still selected
-            Assert.Equal("Now tap red.", t.Line(true, G));
-            Assert.Equal("Now click red.", t.Line(false, G));
+            Assert.Equal("Now tap red", t.Line(true, G));
+            Assert.Equal("Now click red", t.Line(false, G));
             Assert.False(t.AsksToPick(R));
-            Assert.Equal("Move red up first.", t.Line(true, R));
+            Assert.Equal("Send red up first", t.Line(true, R));
 
             t.Update(After(round, M(R, Direction.Up)), 1, false);
             Assert.Equal(M(G, Direction.Right), t.Hint);
-            Assert.Equal("Now tap green.", t.Line(true, R));
-            Assert.Equal("Now green right.", t.Line(true, G));
+            Assert.Equal("Now tap green", t.Line(true, R));
+            Assert.Equal("Now green right", t.Line(true, G));
             t.Update(After(round, M(R, Direction.Up), M(G, Direction.Right)), 2, false);
             Assert.Equal(M(G, Direction.Down), t.Hint);
-            Assert.Equal("Now down.", t.Line(true));
+            Assert.Equal("Now down", t.Line(true));
             Move[] solution = { M(R, Direction.Up), M(G, Direction.Right), M(G, Direction.Down) };
             Assert.True(IsSolved(round, solution));
             t.Update(After(round, solution), 3, true);
-            Assert.Equal("Red was the wall.", t.Line(true));
+            Assert.Equal("Robots make good walls too!", t.Line(true));
         }
 
         [Fact]
@@ -189,7 +189,7 @@ namespace ClientLogic.Tests
                 t.NextLesson();
             Assert.Equal(4, t.Lesson);
             Assert.Null(t.Hint);
-            Assert.Equal("Your turn. Best is 3 moves.", t.Line(true));
+            Assert.Equal("Your turn! Best is 3 moves", t.Line(true));
             Assert.False(t.CanShowMe);
 
             // Wandering never counts as astray here; after 5 moves the answer is offered.
@@ -203,9 +203,9 @@ namespace ClientLogic.Tests
             t.Update(t.Round.Robots, 0, false);
             Assert.False(t.CanShowMe);
             Assert.Equal(M(Y, Direction.Left), t.Hint);
-            Assert.Equal("Yellow left first.", t.Line(true));
+            Assert.Equal("Yellow left first", t.Line(true));
             t.Update(After(t.Round, M(Y, Direction.Left)), 1, false);
-            Assert.Equal("Now green down.", t.Line(true));
+            Assert.Equal("Now green down", t.Line(true));
             t.Update(After(t.Round, M(Y, Direction.Left), M(G, Direction.Down)), 2, false);
             Assert.Equal(M(G, Direction.Right), t.Hint);
         }
@@ -218,10 +218,10 @@ namespace ClientLogic.Tests
             for (int i = 0; i < 3; i++)
                 t.NextLesson();
             t.Update(t.Round.Robots, 3, true);
-            Assert.Equal("Three moves. That’s the best.", t.Line(true));
+            Assert.Equal("3 moves! Can’t beat that", t.Line(true));
             Assert.False(t.CanShowMe);
             t.Update(t.Round.Robots, 4, true);
-            Assert.Equal("Solved in 4. Best is 3 moves.", t.Line(true));
+            Assert.Equal("Solved in 4! Best is 3 moves", t.Line(true));
             Assert.True(t.CanShowMe);
         }
 
@@ -234,7 +234,7 @@ namespace ClientLogic.Tests
                 t.NextLesson();
             Assert.True(t.IsDone);
             Assert.Null(t.Round);
-            Assert.Equal("Fewest moves wins.", t.Line(true));
+            Assert.Equal("Fewest moves wins!", t.Line(true));
         }
 
         [Fact]

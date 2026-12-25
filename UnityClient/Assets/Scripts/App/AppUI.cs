@@ -2017,7 +2017,7 @@ namespace Ricochet.Client.App
 
             // The solved line waits for the burst; until then the lesson's last line stays up.
             bool celebrating = _tutorial.Solved && Time.time - _tutorialSolvedAt <= 1.2f;
-            string line = done ? "Fewest moves wins." : celebrating ? _tutorialLine.text : _tutorial.Line(Touch || Compact, Session.Selected);
+            string line = done ? "Fewest moves wins!" : celebrating ? _tutorialLine.text : _tutorial.Line(Touch || Compact, Session.Selected);
             if (line != _tutorialShown)
             {
                 _tutorialShown = line;
