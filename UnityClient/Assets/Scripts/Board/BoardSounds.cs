@@ -37,7 +37,7 @@ namespace Ricochet.Client.Board
         public static AudioClip Select => _select != null ? _select : (_select = Create("Select", 0.06f, t =>
             Mathf.Sin(2f * Mathf.PI * 1250f * t) * Mathf.Exp(-t * 70f) * 0.5f));
 
-        /// <summary>Solving it yourself: a soft, short three-note rise.</summary>
+        /// <summary>A new rank: a soft, short three-note rise.</summary>
         public static AudioClip Success => _success != null ? _success : (_success = Create("Success", 1.1f, t =>
             Notes(t, 0.06f, 7f, 523.25f, 659.25f, 783.99f) * 0.22f));
 

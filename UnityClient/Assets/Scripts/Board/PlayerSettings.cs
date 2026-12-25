@@ -34,7 +34,7 @@ namespace Ricochet.Client.Board
             set => Set(BigBurstPrefKey, value);
         }
 
-        /// <summary>Tiles play notes as robots cross them, instead of the thud (<see cref="Game.BoardScale"/>).</summary>
+        /// <summary>Tiles play notes as robots cross them, instead of the thud; a solve plays its tune either way (<see cref="Game.BoardScale"/>).</summary>
         public static bool MusicalBoard
         {
             get => Get(MusicalBoardPrefKey, false);

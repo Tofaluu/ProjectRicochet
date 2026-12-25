@@ -1293,8 +1293,7 @@ namespace Ricochet.Client.Board
                 winner.Smile(Time.time);
                 Cheer(winner, winner.Destination, true, elapsed);
                 _recording = null;
-                if (PlayerSettings.MusicalBoard)
-                    PlayTune(winner.Landings.Count > 0 ? winner.Landings.Peek() : null);
+                PlayTune(winner.Landings.Count > 0 ? winner.Landings.Peek() : null);
                 return;
             }
         }
@@ -1379,10 +1378,10 @@ namespace Ricochet.Client.Board
             _shakeUntil = Time.time + ShakeSeconds;
             if (ownSolve)
                 PlayWin();
-            Play(BoardSounds.Boom, PlayerSettings.MusicalBoard ? 0.35f : 0.8f);
+            Play(BoardSounds.Boom, ownSolve ? 0.35f : 0.8f); // softer under the tune
         }
 
-        // ---- The board as an instrument (PlayerSettings.MusicalBoard) ----
+        // ---- The board as an instrument: a solve's tune, and with PlayerSettings.MusicalBoard every move ----
 
         private const float LitSeconds = 0.5f;
         // Tiles lit by the note they just played, and the notes still to come after a solve.
@@ -1422,12 +1421,14 @@ namespace Ricochet.Client.Board
         // The player's own solve: the home note rings on, or for the shortest their whole tune comes back.
         private void PlayWin()
         {
-            if (!PlayerSettings.MusicalBoard)
-                Play(BoardSounds.Success, 0.7f);
-            else if (_grand)
+            if (_grand)
+            {
                 PlayTune(_recording);
-            else
-                AddChord(Time.time + 0.08f, _recording);
+                return;
+            }
+            if (!PlayerSettings.MusicalBoard) // else the landing has just played it
+                _tune.Add((Time.time, _target.Position, 0, _recording.Robot, _recording));
+            AddChord(Time.time + 0.08f, _recording);
         }
 
         private const float TuneDelay = 0.35f, TuneGap = 0.17f, TuneSeconds = 1.6f;
@@ -1461,8 +1462,7 @@ namespace Ricochet.Client.Board
 
         private void PlayMusic(float time)
         {
-            if (PlayerSettings.MusicalBoard)
-                BoardSounds.WarmNotes();
+            BoardSounds.WarmNotes();
             for (int i = 0; i < _tune.Count; i++)
             {
                 if (time < _tune[i].At)
@@ -1721,8 +1721,8 @@ namespace Ricochet.Client.Board
             // Its sounds backwards, at the rewind's speed, each ending as the robot sets off back (where it began).
             foreach ((AudioClip clip, float volume) in landing.Sounds)
             {
-                if (clip == BoardSounds.Success || BoardSounds.IsNote(clip))
-                    continue; // the reversed boom already carries an undone win; a backwards chime is just noise, a note a squeak
+                if (BoardSounds.IsNote(clip))
+                    continue; // sped up backwards, a note is a squeak
                 AudioClip reversed = BoardSounds.Reversed(clip, RewindSpeed);
                 if (reversed != null)
                     _pendingSounds.Add((time + Mathf.Max(0f, hold - reversed.length), reversed, volume, landing));
