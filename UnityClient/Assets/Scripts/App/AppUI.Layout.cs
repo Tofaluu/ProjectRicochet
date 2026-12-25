@@ -25,6 +25,7 @@ namespace Ricochet.Client.App
         private const float CompactMaxZoom = 1.25f;     // ...up to this
         private const float SheetHeadHeight = 48f;      // the sheet's handle + summary row
         private const float SheetEase = 14f;            // how fast the sheet slides (per second, exponential)
+        private const float ShortBelowHeight = 860f;   // panel units
         private const float MediumBelowWidth = 1400f;   // panel units: a narrower desktop layout (tablets held sideways)
 
         private Layout _layout = Layout.Desktop;
@@ -153,6 +154,8 @@ namespace Ricochet.Client.App
                 _medium = medium;
                 _app.EnableInClassList("app--medium", medium);
             }
+            // Wide, short windows (a laptop browser): Home closes up so it fits without a scrollbar.
+            _app.EnableInClassList("app--short", _layout == Layout.Desktop && _root.layout.height < ShortBelowHeight);
             // Buttons lose their keyboard hints where there's no room or no keyboard.
             if ((Compact || _medium || Touch) != _shortLabels)
                 ApplyLayoutTexts();

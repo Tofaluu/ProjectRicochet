@@ -620,6 +620,20 @@
 .app--medium .side { width: 330px; margin-left: 24px; }
 .app--medium .main--home .side { width: 440px; margin-left: 0; margin-right: 24px; }
 
+/* ---- Short: wide, low windows (AppUI adds .app--short). Home fits without scrolling: less space, same text. ---- */
+.app--short .main--home .card { margin-bottom: 12px; }
+.app--short .home-daily { padding: 16px 22px; }
+.app--short .home-daily-mid { margin-top: 4px; }
+.app--short .home-week { margin-top: 8px; }
+.app.app--short .btn.home-daily-play { margin-top: 12px; height: 50px; }
+.app--short .home-daily-done { margin-top: 12px; }
+.app.app--short .home-daily-done .btn { height: 50px; }
+.app--short .home-daily-foot { margin-top: 8px; }
+.app--short .home-rating { padding: 14px 20px; }
+.app.app--short .home-rating .btn.rating-play { margin-top: 10px; }
+.app.app--short .home-link { height: 56px; }
+.app.app--short .main--home .btn.tutorial-replay { margin-top: 10px; }
+
 /* ---- Compact layout: phones and tablets held upright (AppUI adds .app--compact; sized in CSS pixels) ----
    Top bar, the board with its controls, the screen's panel below it, the nav as a bottom tab bar. Everything here is
    scoped to .app--compact so the desktop layout above never changes. */
