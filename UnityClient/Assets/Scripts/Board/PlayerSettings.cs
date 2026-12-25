@@ -16,7 +16,6 @@ namespace Ricochet.Client.Board
         private const string PracticeExactPrefKey = "Ricochet.PracticeExact";
         private const string PracticeMovesPrefKey = "Ricochet.PracticeMoves";
         private const string PalettePrefKey = "Ricochet.Palette";
-        private const string BoardStylePrefKey = "Ricochet.BoardStyle";
         private const string MusicalBoardPrefKey = "Ricochet.MusicalBoard";
         private const string DashedSelectionPrefKey = "Ricochet.DashedSelection";
         // A typical board's length (the median of random boards).
@@ -84,17 +83,6 @@ namespace Ricochet.Client.Board
             set
             {
                 PlayerPrefs.SetString(PalettePrefKey, value);
-                PlayerPrefs.Save();
-            }
-        }
-
-        /// <summary>The chosen board style's id (see <c>Theme.BoardStyle</c>); empty = the default.</summary>
-        public static string BoardStyle
-        {
-            get => PlayerPrefs.GetString(BoardStylePrefKey, "");
-            set
-            {
-                PlayerPrefs.SetString(BoardStylePrefKey, value);
                 PlayerPrefs.Save();
             }
         }

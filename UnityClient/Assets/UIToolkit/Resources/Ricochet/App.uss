@@ -98,35 +98,6 @@
     --rank-3: #d9a07a;
     --card-border: rgba(0, 0, 0, 0);
 }
-.palette--indigo {
-    --loss: #ff9f8a;
-    --bg: #171a29;
-    --nav: #12141f;
-    --panel: #1f2336;
-    --panel-2: #262b42;
-    --panel-hover: #2f3552;
-    --input: #171a29;
-    --line: #3a4060;
-    --text: #ecebf5;
-    --muted: #a3a6bf;
-    --nav-text: #c4c6da;
-    --body: #d7d8e6;
-    --action: #6a5be0;
-    --action-hover: #7a6cf0;
-    --on-action: #ffffff;
-    --daily: #efb02e;
-    --daily-hover: #f5bf4a;
-    --on-daily: #1b1d2a;
-    --daily-tint: #232032;
-    --daily-border: #4a4030;
-    --daily-soft: #3a3022;
-    --daily-text: #ffcf6b;
-    --good: #8fd9a8;
-    --shortest: #4a4f66;
-    --rank-2: #c9ccdd;
-    --rank-3: #d9a07a;
-    --card-border: rgba(0, 0, 0, 0);
-}
 .palette--table {
     --loss: #b3402f;
     --bg: #efe6d3;
@@ -185,66 +156,8 @@
     --rank-3: #9a5a2e;
     --card-border: #2b2117;
 }
-.palette--teal {
-    --loss: #ff9f8a;
-    --bg: #0f2427;
-    --nav: #0b1c1e;
-    --panel: #153238;
-    --panel-2: #1c3f45;
-    --panel-hover: #234b52;
-    --input: #0f2427;
-    --line: #2d575d;
-    --text: #e8f3f0;
-    --muted: #a4c6c0;
-    --nav-text: #c3dcd8;
-    --body: #d3e6e2;
-    --action: #f2a33a;
-    --action-hover: #f6b252;
-    --on-action: #1d1405;
-    --daily: #ffd166;
-    --daily-hover: #ffda80;
-    --on-daily: #1d1405;
-    --daily-tint: #1d3533;
-    --daily-border: #4d5a3a;
-    --daily-soft: #2f3d2c;
-    --daily-text: #ffd98a;
-    --good: #8fd9a8;
-    --shortest: #3c5357;
-    --rank-2: #c3d3d0;
-    --rank-3: #d9a07a;
-    --card-border: rgba(0, 0, 0, 0);
-}
-.palette--chalk {
-    --loss: #ff9f8a;
-    --bg: #22302a;
-    --nav: #1a2520;
-    --panel: #2a3b33;
-    --panel-2: #34483f;
-    --panel-hover: #3e554a;
-    --input: #22302a;
-    --line: #4f6a5d;
-    --text: #f2f0e6;
-    --muted: #b9c4b8;
-    --nav-text: #d4dbd2;
-    --body: #e0e3da;
-    --action: #3a6fd8;
-    --action-hover: #4a7fe6;
-    --on-action: #ffffff;
-    --daily: #f0c24b;
-    --daily-hover: #f5cf68;
-    --on-daily: #1f1a10;
-    --daily-tint: #2f3b2c;
-    --daily-border: #7d6a3a;
-    --daily-soft: #3a4632;
-    --daily-text: #ffd970;
-    --good: #9fe0b4;
-    --shortest: #45574f;
-    --rank-2: #c9d0c6;
-    --rank-3: #d9a07a;
-    --card-border: rgba(242, 240, 230, 0.25);
-}
 
-/* Palette touches beyond colour: Toybox's thick ink outlines and press-down buttons, a soft edge on Table and Chalkboard cards.
+/* Palette touches beyond colour: Toybox's thick ink outlines and press-down buttons, a soft edge on Table cards.
    Toybox night: cream ink lines weighted by importance (bold on the main buttons, softer on cards, faint on the rest); the
    buttons' black press-down shadow is drawn by AppUI (Palette.PressShadow). */
 .app.palette--toynight .card, .app.palette--toynight .popover, .app.palette--toynight .sheet-head { border-width: 2px; border-color: var(--card-border); }
@@ -252,9 +165,9 @@
 .app.palette--toynight .card--daily { border-color: var(--daily-border); }
 .app.palette--toynight .btn { border-width: 2px; border-color: rgba(236, 222, 193, 0.45); }
 .app.palette--toynight .btn--primary, .app.palette--toynight .btn--daily { border-width: 3px; border-color: var(--ink); }
-.app.palette--table .card, .app.palette--chalk .card { border-width: 1px; border-color: var(--card-border); }
+.app.palette--table .card { border-width: 1px; border-color: var(--card-border); }
 .app.palette--toybox .card, .app.palette--toybox .popover, .app.palette--toybox .sheet-head { border-width: 3px; border-color: var(--card-border); }
-.app.palette--table .card--daily, .app.palette--chalk .card--daily, .app.palette--toybox .card--daily { border-color: var(--daily-border); }
+.app.palette--table .card--daily, .app.palette--toybox .card--daily { border-color: var(--daily-border); }
 .app.palette--toybox .sheet-head { border-bottom-width: 0; }
 .app.palette--toybox .btn { border-width: 2px; border-bottom-width: 5px; border-color: var(--line); }
 .app.palette--toybox .btn:active { border-bottom-width: 2px; }
@@ -675,13 +588,10 @@
 .account-link { margin-top: 12px; -unity-text-align: middle-left; }
 .account-link:hover { color: var(--text); }
 .palette-label { margin-top: 12px; margin-bottom: 8px; }
-.swatches { flex-direction: row; justify-content: space-between; }
-.app .swatch { width: 32px; height: 32px; margin: 0; padding: 0; border-radius: 9px; border-width: 2px; border-color: var(--line); align-items: center; justify-content: center; }
+.swatches { flex-direction: row; }
+.app .swatch { width: 32px; height: 32px; margin: 0 10px 0 0; padding: 0; border-radius: 9px; border-width: 2px; border-color: var(--line); align-items: center; justify-content: center; }
 .app .swatch.is-active { border-width: 3px; border-color: var(--text); }
 .swatch-dot { width: 14px; height: 14px; border-radius: 4px; }
-/* Boards: fewer swatches, kept together at the start. */
-.app .board-swatches { justify-content: flex-start; }
-.app .board-swatches .swatch { margin-right: 10px; }
 
 /* ---- The side panel's scrollbar: thin, dark, no arrow buttons ---- */
 .side .unity-scroller--vertical { width: 8px; margin-left: 6px; border-width: 0; background-color: rgba(0, 0, 0, 0); }

@@ -37,7 +37,7 @@
 [data-palette="toybox"] .rc-card { border-width: 3px; border-color: var(--card-border); }
 [data-palette="toybox"] .rc-btn { border: 2px solid var(--line); border-bottom-width: 5px; }
 [data-palette="toybox"] .rc-btn:active { border-bottom-width: 2px; }
-[data-palette="table"] .rc-card, [data-palette="chalk"] .rc-card { border-color: var(--card-border); }
+[data-palette="table"] .rc-card { border-color: var(--card-border); }
 
 .rc-password {
   inset: var(--rc-visible-top, 0px) 0 auto;

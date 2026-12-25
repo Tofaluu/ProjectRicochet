@@ -11,8 +11,8 @@ namespace Ricochet.Client.Board
     /// Draws a <see cref="RoundSetup"/> with code-drawn shapes (<see cref="ShapeSprites"/>) and animates it:
     /// robots slide, squash against walls with a puff of dust, and the target robot reaching the target
     /// bursts and chimes. Cell (x, y) covers world space [x, x+1] x [y, y+1], so the board's bottom-left
-    /// corner is the world origin. Only displays state; the rules live in <see cref="GameRules"/>. The player's
-    /// <see cref="BoardStyle"/> decides how the board and its pieces are drawn (wood, ink or paper).
+    /// corner is the world origin. Only displays state; the rules live in <see cref="GameRules"/>.
+    /// The board is wood: parquet tiles, walnut walls, the robots painted pawns (AppUI draws the same ones).
     /// </summary>
     public class BoardView : MonoBehaviour
     {
@@ -42,10 +42,8 @@ namespace Ricochet.Client.Board
         private const int SelectionHeadOrder = 11;
         private const int RimOrder = 12;
         private const int BodyOrder = 13;
-        private const int BodyTopOrder = 14;
         private const int BandOrder = 15;
         private const int HeadOrder = 16;
-        private const int EyeRimOrder = 17;
         private const int EyeOrder = 18;
         private const int PupilOrder = 19;
         private const int EffectOrder = 20;
@@ -61,7 +59,6 @@ namespace Ricochet.Client.Board
         // Degrees a second the any-robot target's colours turn when it's the round's target (a turn in 6 s).
         private const float AnyTargetTurnSpeed = 60f;
         // How much bigger an Ink eye's outline is than the eye.
-        private const float EyeRimGrow = 0.06f;
 
         private const float ShakeSeconds = 0.3f;
 
@@ -72,7 +69,7 @@ namespace Ricochet.Client.Board
         [SerializeField] private GameTheme _theme;
         [Tooltip("Sound effects volume (0 = silent).")]
         [Range(0f, 1f)]
-        [SerializeField] private float _volume = 0.175f;
+        [SerializeField] private float _volume = 0.25f;
 
         private readonly Dictionary<RobotColor, RobotVisual> _robots = new Dictionary<RobotColor, RobotVisual>();
         private readonly List<Particle> _particles = new List<Particle>();
@@ -142,11 +139,9 @@ namespace Ricochet.Client.Board
         public static GridPos WorldToCell(Vector3 world) => new GridPos(Mathf.FloorToInt(world.x), Mathf.FloorToInt(world.y));
 
         private GameTheme Colors => GameTheme.OrDefault(_theme);
-        private static BoardStyle Style => BoardStyle.Current;
-        private static float WallThickness => Style.Kind == BoardKind.Paper ? 0.15f : 0.2f;
-        // The board shown and where its robots stand, to redraw it in another style (Restyle).
+        private const float WallThickness = 0.2f;
+        private static readonly Color Tile = new Color32(0xe6, 0xc4, 0x8e, 0xff), Grout = new Color32(0xc3, 0x96, 0x61, 0xff);
         private RoundSetup _round;
-        private RobotPositions _shownRobots;
         /// <summary>The board's colours (for UI that matches it, e.g. the frame colour of a mode).</summary>
         public GameTheme Theme => Colors;
 
@@ -191,17 +186,13 @@ namespace Ricochet.Client.Board
             _target = round.Target;
             int width = grid.Width, height = grid.Height;
             var centre = new Vector3(width / 2f, height / 2f);
-            BoardStyle style = Style;
 
             // The board: its shadow, the coloured frame (what the board shows), then the grout the tiles sit in.
             float frameSize = 2f * (FrameThickness + WallThickness / 2f);
             var plate = new Vector2(width + frameSize, height + frameSize);
-            _plateShadow = style.Kind == BoardKind.Ink
-                // Ink: a hard press-down shadow straight below, like the Toybox buttons'.
-                ? CreateRounded("Plate Shadow", 0.45f, PlateShadowColor, centre + new Vector3(0f, -0.35f), plate, PlateShadowOrder)
-                : CreateRounded("Plate Shadow", 0.6f, PlateShadowColor, centre + new Vector3(0.15f, -0.3f), plate + new Vector2(0.3f, 0.3f), PlateShadowOrder);
-            _frame = CreateRounded("Frame", 0.45f, Colors.FrameColor(_mode, _target), centre, plate, FrameOrder);
-            CreateRounded("Grout", 0.12f, style.Grout, centre, new Vector2(width + WallThickness, height + WallThickness), GroutOrder);
+            _plateShadow = CreateRounded("Plate Shadow", 0.6f, PlateShadowColor, centre + new Vector3(0.15f, -0.3f), plate + new Vector2(0.3f, 0.3f), PlateShadowOrder);
+            _frame = CreateRounded("Frame", 0.45f, Colors.FrameColor(_mode), centre, plate, FrameOrder);
+            CreateRounded("Grout", 0.12f, Grout, centre, new Vector2(width + WallThickness, height + WallThickness), GroutOrder);
 
             GridPos blockMin = new GridPos(width, height), blockMax = new GridPos(-1, -1);
             for (int x = 0; x < width; x++)
@@ -216,17 +207,13 @@ namespace Ricochet.Client.Board
                     }
                     else
                     {
-                        // Tiles fill their cell but for a hairline, so the grout shows as thin lines (wood: grooves).
-                        Color tile = (x + y) % 2 == 0 ? style.TileA : style.TileB;
-                        CreateRounded("Tile", 0.03f, tile, CellCenter(pos), new Vector2(0.96f, 0.96f), TileOrder);
-                        if (style.Kind == BoardKind.Wood)
-                        {
-                            // Grain; one-tone wood turns it every other tile like parquet, so the board isn't one flat sheet.
-                            SpriteRenderer grain = CreateSprite("Grain", ShapeSprites.Grain, new Color(0.43f, 0.24f, 0.08f, 0.1f),
-                                CellCenter(pos), new Vector2(0.96f, 0.96f), GrainOrder);
-                            if (style.TileA == style.TileB && (x + y) % 2 == 1)
-                                grain.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                        }
+                        // Tiles fill their cell but for a hairline, so the grout shows as grooves.
+                        CreateRounded("Tile", 0.03f, Tile, CellCenter(pos), new Vector2(0.96f, 0.96f), TileOrder);
+                        // The grain turns every other tile like parquet, so the board isn't one flat sheet.
+                        SpriteRenderer grain = CreateSprite("Grain", ShapeSprites.Grain, new Color(0.43f, 0.24f, 0.08f, 0.1f),
+                            CellCenter(pos), new Vector2(0.96f, 0.96f), GrainOrder);
+                        if ((x + y) % 2 == 1)
+                            grain.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                         float distance = Vector2.Distance(new Vector2(x, y), new Vector2(_target.Position.X, _target.Position.Y));
                         SpriteRenderer wave = CreateRounded("Wave", 0.03f, Color.clear, CellCenter(pos), new Vector2(0.96f, 0.96f), TargetTintOrder);
                         wave.enabled = false;
@@ -262,10 +249,9 @@ namespace Ricochet.Client.Board
             _targetGlowFrom = Time.time;
             // Its tile takes on the target's colour.
             Color tint = targetColor;
-            tint.a = style.Kind == BoardKind.Wood ? 0.28f : style.Kind == BoardKind.Ink ? 0.22f : 0.16f;
+            tint.a = 0.28f;
             _targetTile = CreateRounded("Target Tile", 0.08f, tint, at, new Vector2(0.96f, 0.96f), TargetTintOrder);
-            Color outline = style.Kind == BoardKind.Wood ? new Color(0.25f, 0.13f, 0.05f)
-                : style.Kind == BoardKind.Ink ? BoardStyle.Ink : Color.white;
+            var outline = new Color(0.25f, 0.13f, 0.05f);
             _targetTint = tint;
             _targetLine = outline;
             _targetOutline = CreateSprite("Target Outline", ShapeSprites.TargetOutline(target.Robot, OutlineGrow), outline, at,
@@ -312,7 +298,6 @@ namespace Ricochet.Client.Board
         /// </summary>
         public void ShowRobots(RobotPositions robots, bool instant, bool quiet = false, bool popIn = false)
         {
-            _shownRobots = robots;
             int popped = 0;
             foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
             {
@@ -389,7 +374,6 @@ namespace Ricochet.Client.Board
         public void ShowAlong(IReadOnlyList<RobotPositions> path, IReadOnlyList<Move> moves, float at)
         {
             int step = Mathf.Clamp(Mathf.CeilToInt(at), 0, moves.Count);
-            _shownRobots = path[step];
             foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
             {
                 RobotVisual robot = pair.Value;
@@ -507,7 +491,7 @@ namespace Ricochet.Client.Board
         public void ShowMovePreview(RobotColor robot, GridPos?[] stops)
         {
             // Neutral and dark (like chess.com's): a robot-coloured dot would look like a target (blue = circle).
-            Color color = Style.Wall;
+            Color color = Walnut;
             color.a = 0.3f;
             _hotDot = -1;
             for (int i = 0; i < _moveDots.Length; i++)
@@ -605,7 +589,7 @@ namespace Ricochet.Client.Board
         {
             get
             {
-                Color frame = Colors.FrameColor(_mode, _target);
+                Color frame = Colors.FrameColor(_mode);
                 bool replay = _mode == BoardMode.PlayerReplay || _mode == BoardMode.ShortestReplay;
                 if (replay ? !_perfectReplay : !_grand)
                     return frame;
@@ -641,8 +625,8 @@ namespace Ricochet.Client.Board
             Color tile = _targetTint;
             tile.a *= 1f - faded;
             _targetTile.color = tile;
-            _targetOutline.color = Color.Lerp(_targetLine, Style.TileA, faded);
-            Color symbol = _target.Robot.HasValue ? Color.Lerp(Colors.TargetColor(_target), Style.TileA, faded) : Color.white;
+            _targetOutline.color = Color.Lerp(_targetLine, Tile, faded);
+            Color symbol = _target.Robot.HasValue ? Color.Lerp(Colors.TargetColor(_target), Tile, faded) : Color.white;
             if (!_target.Robot.HasValue)
                 symbol.a = 1f - faded; // four colours in one sprite: they can only fade by transparency
             _targetSymbol.color = symbol;
@@ -698,37 +682,18 @@ namespace Ricochet.Client.Board
                 (_leftAt, _leaveSpeed) = (from, speed);
         }
 
-        /// <summary>Redraws the board in the current <see cref="BoardStyle"/> (the player picked another), keeping where things are.</summary>
-        public void Restyle()
+        /// <summary>Re-colours the board's shadow (the palette changed).</summary>
+        public void RefreshShadow()
         {
-            if (_round == null)
-                return;
-            float glowFrom = _targetGlowFrom, reachedAt = _reachedAt, leftAt = _leftAt; // a new board's intro glow doesn't start over
-            var burst = new List<(RobotColor Color, float At)>(); // a winner that burst stays gone
-            foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
-                if (pair.Value.Exploded && pair.Value.Rewinding == null)
-                    burst.Add((pair.Key, pair.Value.ExplodedAt));
-            Build(_round, _shownRobots);
-            foreach ((RobotColor color, float at) in burst)
-                (_robots[color].Exploded, _robots[color].ExplodedAt) = (true, at);
-            (_targetGlowFrom, _reachedAt, _leftAt) = (glowFrom, reachedAt, leftAt);
-        }
-
-        /// <summary>Re-colours the frame and the board's shadow (the palette changed).</summary>
-        public void RefreshFrame()
-        {
-            ShowMode(_mode, _perfectReplay);
             if (_plateShadow != null)
                 _plateShadow.color = PlateShadowColor;
         }
 
-        // The shadow under the board: fainter on light palettes, where the full one reads as a grey slab (Ink: a hard black one).
+        // The shadow under the board: fainter on light palettes, where the full one reads as a grey slab.
         private Color PlateShadowColor
         {
             get
             {
-                if (Style.Kind == BoardKind.Ink)
-                    return new Color(0f, 0f, 0f, Palette.Current.IsLight ? 0.85f : 1f);
                 Color shadow = Colors.Shadow;
                 if (Palette.Current.IsLight)
                     shadow.a *= 0.4f;
@@ -747,14 +712,13 @@ namespace Ricochet.Client.Board
             if (_selectionRing != null && _robots.TryGetValue(_selected, out RobotVisual selected))
             {
                 // A faint ring with a bright head chasing round it, in a slightly darker shade of the selected robot's colour
-                // (Ink: in ink) with a white glint at the head - or, if the player chose it, slowly turning dashes in that
-                // colour - with a gap of board around the robot, centred on the piece as drawn (a wooden pawn's edge sits a
-                // little low).
-                bool ink = Style.Kind == BoardKind.Ink, dashed = PlayerSettings.DashedSelection;
+                // with a white glint at the head - or, if the player chose it, slowly turning dashes in that colour - with a
+                // gap of board around the robot, centred on the piece as drawn (a pawn's edge sits a little low).
+                bool dashed = PlayerSettings.DashedSelection;
                 _selectionRing.sprite = dashed ? _dashedRing : _cometRing;
                 _selectionHead.enabled = !dashed;
-                var at = selected.Root.localPosition + new Vector3(0f, Style.Kind == BoardKind.Wood ? -0.0225f : 0f);
-                float size = (dashed ? (ink ? 1.18f : 1.12f) : (ink ? 1.3f : 1.24f)) * BurstScale(selected, time);
+                var at = selected.Root.localPosition + new Vector3(0f, -0.0225f);
+                float size = (dashed ? 1.12f : 1.24f) * BurstScale(selected, time);
                 var turn = Quaternion.Euler(0f, 0f, -(dashed ? DashedTurnSpeed : SelectionTurnSpeed) * time);
                 foreach (SpriteRenderer part in new[] { _selectionRing, _selectionHead })
                 {
@@ -762,7 +726,7 @@ namespace Ricochet.Client.Board
                     part.transform.localScale = new Vector3(size, size, 1f);
                     part.transform.localRotation = turn;
                 }
-                _selectionRing.color = ink ? BoardStyle.Ink : Color.Lerp(selected.Color, Color.black, 0.15f);
+                _selectionRing.color = Color.Lerp(selected.Color, Color.black, 0.15f);
             }
             if (_anySpin != null)
             {
@@ -837,9 +801,6 @@ namespace Ricochet.Client.Board
             public Transform[] Eyes;
             public Transform[] Pupils;
             // Ink outlines around the eyes (null = none), and the face's layout for the style.
-            public Transform[] EyeRims;
-            public Vector3[] EyeAt;
-            public Vector2 EyeSize, PupilSize, LookShift;
             public SpriteRenderer Halo;
             public Color Color;
             public Vector3 Destination;
@@ -911,9 +872,10 @@ namespace Ricochet.Client.Board
             return 1f + 2.70158f * p * p * p + 1.70158f * p * p;
         }
 
-        private static readonly Vector3[] EyeOffsets = { new Vector3(-0.13f, 0.03f), new Vector3(0.13f, 0.03f) };
+        private static readonly Vector3[] EyeAt = { new Vector3(-0.115f, 0.05f), new Vector3(0.115f, 0.05f) };
+        private static readonly Vector2 EyeSize = new Vector2(0.2f, 0.235f), PupilSize = new Vector2(0.1f, 0.12f), LookShift = new Vector2(0.045f, 0.05f);
 
-        // A round piece with a face, in the board style's look: shadow, (halo if it's the target robot), body, eyes.
+        // A painted pawn with a face: shadow, (halo if it's the target robot), body, eyes.
         private RobotVisual CreateRobot(RobotColor color, GridPos cell, bool isTargetRobot)
         {
             Color fill = Colors.RobotColor(color);
@@ -923,21 +885,11 @@ namespace Ricochet.Client.Board
                 Color = fill,
                 Destination = CellCenter(cell),
                 NextBlink = Time.time + Random.Range(1.5f, 5f),
-                EyeAt = EyeOffsets,
-                EyeSize = new Vector2(0.22f, 0.25f),
-                PupilSize = new Vector2(0.11f, 0.13f),
-                LookShift = new Vector2(0.05f, 0.055f),
             };
             robot.Root.SetParent(_content, false);
             robot.Root.localPosition = robot.Destination;
 
-            BoardKind kind = Style.Kind;
-            Color ink = BoardStyle.Ink;
-            if (kind == BoardKind.Ink)
-                CreateSprite("Shadow", ShapeSprites.Circle, ink, new Vector3(0f, -0.08f), new Vector2(0.9f, 0.9f), RobotShadowOrder, robot.Root);
-            else
-                CreateSprite("Shadow", ShapeSprites.SoftCircle, kind == BoardKind.Paper ? new Color(0.14f, 0.19f, 0.35f, 0.35f) : Colors.Shadow,
-                    new Vector3(0.05f, -0.16f), new Vector2(0.95f, 0.6f), RobotShadowOrder, robot.Root);
+            CreateSprite("Shadow", ShapeSprites.SoftCircle, Colors.Shadow, new Vector3(0.05f, -0.16f), new Vector2(0.95f, 0.6f), RobotShadowOrder, robot.Root);
             if (isTargetRobot)
             {
                 Color halo = fill;
@@ -947,51 +899,25 @@ namespace Ricochet.Client.Board
 
             robot.Body = new GameObject("Body").transform;
             robot.Body.SetParent(robot.Root, false);
-            Color pupil = new Color(0.12f, 0.1f, 0.18f);
-            switch (kind)
-            {
-                case BoardKind.Wood:
-                    // A painted wooden pawn seen from above: its dark edge (the thickness), the base, a band, a lighter head with the face.
-                    CreateSprite("Edge", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.35f), new Vector3(0f, -0.045f), new Vector2(0.9f, 0.9f), RimOrder, robot.Body);
-                    CreateSprite("Fill", ShapeSprites.Circle, fill, Vector3.zero, new Vector2(0.9f, 0.9f), BodyOrder, robot.Body);
-                    CreateSprite("Band", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.2f), new Vector3(0f, 0.03f), new Vector2(0.7f, 0.7f), BandOrder, robot.Body);
-                    CreateSprite("Head", ShapeSprites.Circle, Color.Lerp(fill, Color.white, 0.18f), new Vector3(0f, 0.03f), new Vector2(0.6f, 0.6f), HeadOrder, robot.Body);
-                    robot.EyeAt = new[] { new Vector3(-0.115f, 0.05f), new Vector3(0.115f, 0.05f) };
-                    robot.EyeSize = new Vector2(0.2f, 0.235f);
-                    robot.PupilSize = new Vector2(0.1f, 0.12f);
-                    robot.LookShift = new Vector2(0.045f, 0.05f);
-                    pupil = new Color(0.16f, 0.09f, 0.03f);
-                    break;
-                case BoardKind.Ink:
-                    // Flat colour in a thick ink outline, shaded along the bottom, on a hard ink shadow (the Toybox buttons' look).
-                    CreateSprite("Rim", ShapeSprites.Circle, ink, Vector3.zero, new Vector2(0.9f, 0.9f), RimOrder, robot.Body);
-                    CreateSprite("Shade", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.22f), Vector3.zero, new Vector2(0.76f, 0.76f), BodyOrder, robot.Body);
-                    CreateSprite("Fill", ShapeSprites.Circle, fill, new Vector3(0f, 0.035f), new Vector2(0.7f, 0.7f), BodyTopOrder, robot.Body);
-                    robot.EyeRims = new Transform[2];
-                    pupil = ink;
-                    break;
-                default:
-                    // A sticker: the colour inside a white border.
-                    CreateSprite("Rim", ShapeSprites.Circle, Color.white, Vector3.zero, new Vector2(0.9f, 0.9f), RimOrder, robot.Body);
-                    CreateSprite("Fill", ShapeSprites.Circle, fill, Vector3.zero, new Vector2(0.72f, 0.72f), BodyOrder, robot.Body);
-                    pupil = Style.Wall;
-                    break;
-            }
+            // Seen from above: its dark edge (the thickness), the base, a band, a lighter head with the face.
+            CreateSprite("Edge", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.35f), new Vector3(0f, -0.045f), new Vector2(0.9f, 0.9f), RimOrder, robot.Body);
+            CreateSprite("Fill", ShapeSprites.Circle, fill, Vector3.zero, new Vector2(0.9f, 0.9f), BodyOrder, robot.Body);
+            CreateSprite("Band", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.2f), new Vector3(0f, 0.03f), new Vector2(0.7f, 0.7f), BandOrder, robot.Body);
+            CreateSprite("Head", ShapeSprites.Circle, Color.Lerp(fill, Color.white, 0.18f), new Vector3(0f, 0.03f), new Vector2(0.6f, 0.6f), HeadOrder, robot.Body);
+            var pupil = new Color(0.16f, 0.09f, 0.03f);
 
             robot.Eyes = new Transform[2];
             robot.Pupils = new Transform[2];
             for (int i = 0; i < 2; i++)
             {
-                if (robot.EyeRims != null)
-                    robot.EyeRims[i] = CreateSprite("Eye Rim", ShapeSprites.Circle, ink, robot.EyeAt[i], robot.EyeSize, EyeRimOrder, robot.Body).transform;
-                robot.Eyes[i] = CreateSprite("Eye", ShapeSprites.Circle, Color.white, robot.EyeAt[i], robot.EyeSize, EyeOrder, robot.Body).transform;
-                robot.Pupils[i] = CreateSprite("Pupil", ShapeSprites.Circle, pupil, robot.EyeAt[i], robot.PupilSize, PupilOrder, robot.Body).transform;
+                robot.Eyes[i] = CreateSprite("Eye", ShapeSprites.Circle, Color.white, EyeAt[i], EyeSize, EyeOrder, robot.Body).transform;
+                robot.Pupils[i] = CreateSprite("Pupil", ShapeSprites.Circle, pupil, EyeAt[i], PupilSize, PupilOrder, robot.Body).transform;
             }
             robot.SmileFace = new GameObject("Smile");
             robot.SmileFace.transform.SetParent(robot.Body, false);
             for (int i = 0; i < 2; i++)
-                CreateSprite("Eye", ShapeSprites.Arch, pupil, robot.EyeAt[i], new Vector2(0.2f, 0.2f), PupilOrder, robot.SmileFace.transform);
-            CreateSprite("Mouth", ShapeSprites.Arch, pupil, new Vector3(0f, robot.EyeAt[0].y - 0.15f), new Vector2(0.22f, 0.22f), PupilOrder, robot.SmileFace.transform)
+                CreateSprite("Eye", ShapeSprites.Arch, pupil, EyeAt[i], new Vector2(0.2f, 0.2f), PupilOrder, robot.SmileFace.transform);
+            CreateSprite("Mouth", ShapeSprites.Arch, pupil, new Vector3(0f, EyeAt[0].y - 0.15f), new Vector2(0.22f, 0.22f), PupilOrder, robot.SmileFace.transform)
                 .transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             robot.SmileFace.SetActive(false);
             return robot;
@@ -1089,8 +1015,8 @@ namespace Ricochet.Client.Board
             if (robot.SmileFace.activeSelf != smiling)
             {
                 robot.SmileFace.SetActive(smiling);
-                foreach (Transform[] parts in new[] { robot.Eyes, robot.Pupils, robot.EyeRims })
-                    for (int i = 0; parts != null && i < 2; i++)
+                foreach (Transform[] parts in new[] { robot.Eyes, robot.Pupils })
+                    for (int i = 0; i < 2; i++)
                         parts[i].gameObject.SetActive(!smiling);
             }
 
@@ -1099,14 +1025,12 @@ namespace Ricochet.Client.Board
             if (time > robot.NextBlink + 0.12f)
                 robot.NextBlink = time + Random.Range(2.5f, 6f);
             float shut = blinking ? 1f : Mathf.Clamp01(wince * 2f);
-            float eyeHeight = robot.EyeSize.y * Mathf.Lerp(1f, 0.12f, shut);
+            float eyeHeight = EyeSize.y * Mathf.Lerp(1f, 0.12f, shut);
             for (int i = 0; i < 2; i++)
             {
-                robot.Eyes[i].localScale = new Vector3(robot.EyeSize.x, eyeHeight, 1f);
-                robot.Pupils[i].localScale = new Vector3(robot.PupilSize.x, robot.PupilSize.y * Mathf.Lerp(1f, 0.08f, shut), 1f);
-                robot.Pupils[i].localPosition = robot.EyeAt[i] + new Vector3(robot.Look.x * robot.LookShift.x, robot.Look.y * robot.LookShift.y);
-                if (robot.EyeRims != null)
-                    robot.EyeRims[i].localScale = new Vector3(robot.EyeSize.x + EyeRimGrow, eyeHeight + EyeRimGrow, 1f);
+                robot.Eyes[i].localScale = new Vector3(EyeSize.x, eyeHeight, 1f);
+                robot.Pupils[i].localScale = new Vector3(PupilSize.x, PupilSize.y * Mathf.Lerp(1f, 0.08f, shut), 1f);
+                robot.Pupils[i].localPosition = EyeAt[i] + new Vector3(robot.Look.x * LookShift.x, robot.Look.y * LookShift.y);
             }
         }
 
@@ -1805,57 +1729,28 @@ namespace Ricochet.Client.Board
             return grid.IsInBounds(neighbour) && grid.IsEnclosed(pos) && grid.IsEnclosed(neighbour);
         }
 
-        // Wood: a lighter top face on the walnut, so walls read as raised fences.
-        private static readonly Color WalnutTop = new Color(0.49f, 0.3f, 0.15f);
+        // A lighter top face, so walls read as raised fences.
+        private static readonly Color Walnut = new Color32(0x5a, 0x36, 0x1b, 0xff), WalnutTop = new Color(0.49f, 0.3f, 0.15f);
 
         private void CreateWall(Vector3 center, Vector2 size)
         {
             float radius = WallThickness / 2f;
-            switch (Style.Kind)
-            {
-                case BoardKind.Wood:
-                    Color shadow = Colors.Shadow;
-                    shadow.a = 0.45f;
-                    CreateRounded("Wall Shadow", radius, shadow, center + new Vector3(0.03f, -0.08f), size, WallShadowOrder);
-                    CreateRounded("Wall", radius * 0.6f, Style.Wall, center, size, WallOrder);
-                    CreateRounded("Wall Top", radius * 0.5f, WalnutTop, center + new Vector3(0f, 0.025f), size - new Vector2(0.07f, 0.07f), WallTopOrder);
-                    break;
-                case BoardKind.Ink:
-                    Color ink = BoardStyle.Ink;
-                    CreateRounded("Wall Shadow", radius, new Color(ink.r, ink.g, ink.b, 0.25f), center + new Vector3(0f, -0.08f), size, WallShadowOrder);
-                    CreateRounded("Wall", radius, ink, center, size, WallOrder);
-                    break;
-                default:
-                    CreateRounded("Wall", radius, Style.Wall, center, size, WallOrder);
-                    break;
-            }
+            Color shadow = Colors.Shadow;
+            shadow.a = 0.45f;
+            CreateRounded("Wall Shadow", radius, shadow, center + new Vector3(0.03f, -0.08f), size, WallShadowOrder);
+            CreateRounded("Wall", radius * 0.6f, Walnut, center, size, WallOrder);
+            CreateRounded("Wall Top", radius * 0.5f, WalnutTop, center + new Vector3(0f, 0.025f), size - new Vector2(0.07f, 0.07f), WallTopOrder);
         }
 
-        // The walled-off centre: a raised block showing the active target's symbol (wood: walnut with the symbol in its
-        // colour; ink and paper: a block in its colour with a white symbol).
+        // The walled-off centre: a raised walnut block with the move counter.
         private void CreateCentreBlock(GridPos min, GridPos max)
         {
             var size = new Vector2(max.X - min.X + 1, max.Y - min.Y + 1);
             var centre = new Vector3(min.X + size.x / 2f, min.Y + size.y / 2f);
-            Color ink = BoardStyle.Ink;
-            switch (Style.Kind)
-            {
-                case BoardKind.Wood:
-                    CreateRounded("Block Shadow", 0.25f, Colors.Shadow, centre + new Vector3(0.06f, -0.12f), size - new Vector2(0.1f, 0.1f), BlockShadowOrder);
-                    CreateRounded("Block", 0.25f, Style.Wall, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
-                    centre += new Vector3(0f, 0.04f);
-                    CreateRounded("Block Top", 0.2f, WalnutTop, centre, size - new Vector2(0.3f, 0.3f), BlockTopOrder);
-                    break;
-                case BoardKind.Ink:
-                    CreateRounded("Block Shadow", 0.25f, ink, centre + new Vector3(0f, -0.12f), size - new Vector2(0.14f, 0.14f), BlockShadowOrder);
-                    CreateRounded("Block", 0.25f, ink, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
-                    CreateRounded("Block Top", 0.18f, Color.Lerp(ink, Color.white, 0.14f), centre, size - new Vector2(0.38f, 0.38f), BlockTopOrder);
-                    break;
-                default:
-                    CreateRounded("Block", 0.2f, Style.Wall, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
-                    CreateRounded("Block Top", 0.14f, Color.Lerp(Style.Wall, Color.white, 0.14f), centre, size - new Vector2(0.3f, 0.3f), BlockTopOrder);
-                    break;
-            }
+            CreateRounded("Block Shadow", 0.25f, Colors.Shadow, centre + new Vector3(0.06f, -0.12f), size - new Vector2(0.1f, 0.1f), BlockShadowOrder);
+            CreateRounded("Block", 0.25f, Walnut, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
+            centre += new Vector3(0f, 0.04f);
+            CreateRounded("Block Top", 0.2f, WalnutTop, centre, size - new Vector2(0.3f, 0.3f), BlockTopOrder);
             // The move counter: empty until the first move, so it isn't taken for a goal.
             _counterShadow = CreateCounter("Move Counter Shadow", new Color(0f, 0f, 0f, 0.45f), centre + new Vector3(0f, -0.05f), TargetGlowOrder);
             _counter = CreateCounter("Move Counter", CounterColor, centre, TargetOutlineOrder);

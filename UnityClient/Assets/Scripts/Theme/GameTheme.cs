@@ -6,8 +6,8 @@ namespace Ricochet.Client.Theme
 {
     /// <summary>
     /// Every colour the game draws with, in one asset (<c>Assets/Settings/GameTheme.asset</c>), so the look
-    /// can be swapped without touching game code. Views without a theme assigned use these defaults. The board's tiles and
-    /// walls come from the player's <see cref="BoardStyle"/>.
+    /// can be swapped without touching game code. Views without a theme assigned use these defaults. The board's wood
+    /// is <see cref="BoardView"/>'s.
     /// </summary>
     [CreateAssetMenu(menuName = "Ricochet/Game Theme", fileName = "GameTheme")]
     public class GameTheme : ScriptableObject
@@ -28,7 +28,7 @@ namespace Ricochet.Client.Theme
         [SerializeField] private Color _green = new Color(0.18f, 0.70f, 0.42f);
         [SerializeField] private Color _yellow = new Color(0.96f, 0.72f, 0.18f);
 
-        [Header("What the board shows (frame + banner); replay frames come from the BoardStyle")]
+        [Header("What the board shows (frame + banner)")]
         [SerializeField] private Color _roundOver = new Color(0.30f, 0.31f, 0.39f);
         [Tooltip("Highlighted panel text (the feedback line).")]
         [SerializeField] private Color _highlightText = new Color(0.98f, 0.74f, 0.25f);
@@ -105,21 +105,14 @@ namespace Ricochet.Client.Theme
         public Color[] RobotColors => new[] { _red, _blue, _green, _yellow };
 
         /// <summary>
-        /// The frame/banner colour for what the board shows: the player's own board (practice or a round) in the board style's
-        /// frame (wood: walnut) or else the palette's, replays in shades of their own (playing vs watching; the target shows on
-        /// the board itself), which a palette may replace where they'd clash with its own frame.
+        /// The frame/banner colour for what the board shows: walnut, for replays too (another wood was jarring).
         /// </summary>
-        public Color FrameColor(BoardMode mode, Target target)
+        public Color FrameColor(BoardMode mode)
         {
-            switch (mode)
-            {
-                // Replays are framed in the board style's own materials (light = a player's, dark = the shortest).
-                case BoardMode.PlayerReplay: return BoardStyle.Current.ReplayFrame;
-                case BoardMode.ShortestReplay: return BoardStyle.Current.ShortestFrame;
-                case BoardMode.RoundOver: return _roundOver;
-                default: return BoardStyle.Current.Frame ?? Palette.Current.BoardFrame;
-            }
+            return mode == BoardMode.RoundOver ? _roundOver : Walnut;
         }
+
+        private static readonly Color Walnut = new Color32(0x6e, 0x45, 0x24, 0xff);
 
         private static Font _builtInFont;
         private static Font BuiltInFont => _builtInFont != null ? _builtInFont

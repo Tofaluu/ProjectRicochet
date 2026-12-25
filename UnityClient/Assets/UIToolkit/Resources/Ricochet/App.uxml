@@ -454,8 +454,6 @@
             <ui:VisualElement name="settings-reminder" />
             <ui:Label name="palette-label" class="setting-label palette-label" />
             <ui:VisualElement name="palette-list" class="swatches" />
-            <ui:Label name="board-style-label" class="setting-label palette-label" />
-            <ui:VisualElement name="board-style-list" class="swatches board-swatches" />
             <ui:Button name="settings-feedback" text="Send feedback" class="btn btn--small settings-feedback" />
         </ui:VisualElement>
 
