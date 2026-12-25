@@ -4,15 +4,15 @@ using SharedLogic;
 namespace Ricochet.Client.Game
 {
     /// <summary>
-    /// The first-time tutorial: five short lessons on small 8x8 boards, one idea each, then a done screen.
+    /// The first-time tutorial: six short lessons on small 8x8 boards, one idea each, then a done screen.
     /// 1 sliding (free to roam), 2 lining up, 3 on your own with one robot, 4 a blocker (with a planned miss first), 5 on
-    /// your own with a robot in the way. On your own there are no hints until the player seems stuck: a nudge, then "Show me".
+    /// your own with a robot in the way, 6 a target for any of the four robots. On your own there are no hints until the player seems stuck: a nudge, then "Show me".
     /// Robots a lesson doesn't use stand off the board, where nothing can bump into them and the board doesn't draw them. What to say and which move to suggest come from where the robots
     /// are. Plain C#: AppUI shows it.
     /// </summary>
     public sealed class TutorialState
     {
-        public const int LessonCount = 5;
+        public const int LessonCount = 6;
 
         /// <summary>Where a robot the lesson doesn't use stands: off the board.</summary>
         public static readonly GridPos OffBoard = new GridPos(-100, -100);
@@ -21,7 +21,7 @@ namespace Ricochet.Client.Game
         private const float NudgeSeconds = 10f, ShowMeSeconds = 20f;
         private const int NudgeMoves = 2, ShowMeMoves = 3;
 
-        private static readonly int[] Best = { 1, 2, 2, 3, 2 };
+        private static readonly int[] Best = { 1, 2, 2, 3, 2, 1 };
 
         private bool _overshot;
 
@@ -52,7 +52,7 @@ namespace Ricochet.Client.Game
         public bool Solved { get; private set; }
 
         /// <summary>A lesson without hints, solved on your own.</summary>
-        public bool IsSolo => Lesson == 3 || Lesson == 5;
+        public bool IsSolo => Lesson == 3 || Lesson >= 5;
 
         /// <summary>On your own: walking the player through the best solution.</summary>
         public bool ShowingMe { get; private set; }
@@ -73,7 +73,8 @@ namespace Ricochet.Client.Game
 
         /// <summary>The robot that hops to be picked, or null.</summary>
         public RobotColor? Beckoning(RobotColor selected) => AsksToPick(selected) ? Hint?.Robot
-            : Lesson == 5 && Nudging && Moves == 0 && selected != RobotColor.Yellow ? RobotColor.Yellow : (RobotColor?)null;
+            : Lesson == 5 && Nudging && Moves == 0 && selected != RobotColor.Yellow ? RobotColor.Yellow
+            : Lesson == 6 && Nudging && _wayLength == 1 && selected != Speaker ? Speaker : (RobotColor?)null;
 
         /// <summary>The robot to select for the player (the hint's, else the lesson's target robot).</summary>
         public RobotColor? RobotToSelect => Hint?.Robot ?? Round?.Target.Robot;
@@ -158,10 +159,21 @@ namespace Ricochet.Client.Game
                 NextMove(robots); // for what the robots say
             // A wrong move's "oops" stays with whoever was talking.
             if (!WentAstray)
-                Speaker = Hint?.Robot ?? (Nudging && Lesson == 5 && _wayLength > 1 ? RobotColor.Yellow : RobotColor.Green);
+                Speaker = Hint?.Robot ?? (Lesson == 6 ? AnyRobotSpeaker(robots)
+                    : Nudging && Lesson == 5 && _wayLength > 1 ? RobotColor.Yellow : RobotColor.Green);
 
             return !Equals(Hint, hintBefore) || WentAstray != astrayBefore || Overshooting != overBefore || Solved != solvedBefore
                 || CanShowMe != showBefore || Nudging != nudgeBefore || Moves != movesBefore;
+        }
+
+        // Any robot may solve lesson 6: the one that did speaks, or the one that could when the player seems stuck.
+        private RobotColor AnyRobotSpeaker(RobotPositions robots)
+        {
+            if (Solved)
+                for (int r = 0; r < Robot.Count; r++)
+                    if (robots[(RobotColor)r] == Round.Target.Position)
+                        return (RobotColor)r;
+            return Nudging && _wayLength == 1 && _wayFirst is Move way ? way.Robot : RobotColor.Red;
         }
 
         private RobotPositions? _wayFrom;
@@ -189,7 +201,7 @@ namespace Ricochet.Client.Game
                             var move = new Move((RobotColor)r, (Direction)d);
                             if (!Round.Grid.IsInBounds(robots[move.Robot]) || !GameRules.TryMove(Round.Grid, robots, move, out RobotPositions after))
                                 continue;
-                            if (move.Robot == Round.Target.Robot && after[move.Robot] == Round.Target.Position)
+                            if ((Round.Target.Robot ?? move.Robot) == move.Robot && after[move.Robot] == Round.Target.Position)
                             {
                                 _wayLength = length;
                                 return _wayFirst = first ?? move;
@@ -229,8 +241,13 @@ namespace Ricochet.Client.Game
                     return (Hint is Move m && m.Direction == Direction.Down ? "Now down" : "Thanks, Red! Now right") + key;
                 case 3:
                 case 5:
-                    if (Solved) return Moves <= BestMoves ? $"{Moves}\u00A0moves! Can’t\u00A0beat\u00A0that" : $"Solved in {Moves}! Best\u00A0is\u00A0{BestMoves}\u00A0moves";
+                case 6:
+                    string best = BestMoves == 1 ? "1\u00A0move" : BestMoves + "\u00A0moves";
+                    if (Solved) return Moves <= BestMoves ? best + "! Can’t\u00A0beat\u00A0that" : $"Solved in {Moves}! Best\u00A0is\u00A0" + best;
                     if (Hint is Move hint) return "Send me " + hint.Direction.ToString().ToLowerInvariant() + key;
+                    if (Lesson == 6)
+                        return !Nudging ? "Rainbow means any of us! Who can get there in 1\u00A0move?"
+                            : _wayLength == 1 ? "Psst, I can get there!" : "Tricky! Try\u00A0Reset";
                     if (Lesson == 5 && _wayLength == 1) return "All clear! Now me";
                     if (!Nudging) return Lesson == 3 ? "Your turn! It takes 2\u00A0moves" : "Your turn! Yellow’s in my\u00A0way";
                     if (Lesson == 3) return "Psst, line me up under the triangle first";
@@ -290,6 +307,13 @@ namespace Ricochet.Client.Game
                     grid.AddWall(new GridPos(6, 6), Direction.Up); // red going up stops beside the square above the target
                     robots = new RobotPositions(new GridPos(6, 2), off, new GridPos(0, 6), off);
                     break;
+                case 6:
+                    // Green and yellow each end a square short, behind the target's walls; only blue has a way in.
+                    target = new GridPos(2, 5);
+                    grid.AddWall(target, Direction.Left);
+                    grid.AddWall(target, Direction.Up);
+                    robots = new RobotPositions(new GridPos(4, 1), new GridPos(6, 5), new GridPos(0, 5), new GridPos(2, 7));
+                    break;
                 default:
                     // Lesson 1 again, with yellow in the way: move it up or down, then green goes in.
                     target = new GridPos(6, 3);
@@ -299,7 +323,7 @@ namespace Ricochet.Client.Game
                     robots = new RobotPositions(off, off, new GridPos(1, 3), new GridPos(4, 3));
                     break;
             }
-            grid.AddTarget(new Target(target, RobotColor.Green));
+            grid.AddTarget(new Target(target, lesson == 6 ? (RobotColor?)null : RobotColor.Green));
             return new RoundSetup(grid, robots, 0);
         }
     }

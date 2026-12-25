@@ -61,6 +61,7 @@ namespace ClientLogic.Tests
         [InlineData(3, 2)]
         [InlineData(4, 3)]
         [InlineData(5, 2)]
+        [InlineData(6, 1)]
         public void EachLesson_IsSolvedInItsBestMoves(int lesson, int best)
         {
             RoundSetup round = TutorialState.Board(lesson);
@@ -110,6 +111,7 @@ namespace ClientLogic.Tests
             Assert.Equal(new[] { G }, OnBoard(TutorialState.Board(3)));
             Assert.Equal(new[] { R, G }, OnBoard(TutorialState.Board(4)));
             Assert.Equal(new[] { G, Y }, OnBoard(TutorialState.Board(5)));
+            Assert.Equal(4, OnBoard(TutorialState.Board(6)).Length);
         }
 
         [Fact]
@@ -237,7 +239,7 @@ namespace ClientLogic.Tests
         [InlineData(1, 3f, false, false)]
         public void OnYourOwn_ANudgeThenShowMe(int moves, float seconds, bool nudge, bool showMe)
         {
-            foreach (int lesson in new[] { 3, 5 })
+            foreach (int lesson in new[] { 3, 5, 6 })
             {
                 TutorialState t = At(lesson);
                 t.Update(t.Round.Robots, moves, false, seconds);
@@ -280,6 +282,32 @@ namespace ClientLogic.Tests
             Assert.Equal(M(G, Direction.Right), t.Hint);
             Assert.Equal("My turn! Tap\u00A0me", t.Line(true, Y));
             Assert.Equal("Send me right\u00A0(D)", t.Line(false, G));
+        }
+
+        [Fact]
+        public void LessonSix_AnyRobot_OnlyBlueGoesStraightIn()
+        {
+            TutorialState t = At(6);
+            RobotColor blue = RobotColor.Blue;
+            Assert.Null(t.Round.Target.Robot);
+            Assert.Equal(new[] { M(blue, Direction.Left) }, Assert.Single(Shortest(t.Round, OnBoard(t.Round), 1)));
+            Assert.Equal(R, t.Speaker);
+            Assert.Equal("Rainbow means any of us! Who can get there in 1\u00A0move?", t.Line(true, R));
+            Assert.Null(t.Beckoning(R));
+            t.Update(t.Round.Robots, 0, false, 11f);
+            Assert.Equal((blue, blue), (t.Speaker, t.Beckoning(R)));
+            Assert.Equal("Psst, I can get there!", t.Line(true, R));
+
+            t.ShowMe();
+            t.Update(t.Round.Robots, 0, false, 21f);
+            Assert.Equal(M(blue, Direction.Left), t.Hint);
+            Assert.Equal("I can help! Tap\u00A0me", t.Line(true, R));
+            Assert.Equal("Send me left\u00A0(A)", t.Line(false, blue));
+            t.Update(After(t.Round, M(blue, Direction.Left)), 1, true, 22f);
+            Assert.Equal(blue, t.Speaker);
+            Assert.Equal("1\u00A0move! Can’t\u00A0beat\u00A0that", t.Line(true, blue));
+            t.Update(After(t.Round, M(blue, Direction.Left)), 3, true, 22f);
+            Assert.Equal("Solved in 3! Best\u00A0is\u00A01\u00A0move", t.Line(true, blue));
         }
 
         [Fact]
