@@ -100,6 +100,7 @@ namespace Ricochet.Client.Board
         private const float GrandStagger = 0.095f, GrandTileSeconds = 0.6f, GrandHopSeconds = 0.84f, SmileSeconds = 1.5f;
         private bool _shortest, _grand, _perfectReplay;
         private float _reachSeconds = ReachSeconds; // how long the wave being shown takes
+        private float _lookAhead; // the target is this much further than a wave that grew into the big one
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
         private static readonly Color WaveGold = new Color(0.85f, 0.64f, 0f); // the robot's yellow gets lost on the wood
         private bool _waveShown;
@@ -526,7 +527,8 @@ namespace Ricochet.Client.Board
         private void ShowReached(float reached)
         {
             float seconds = reached * _reachSeconds;
-            float faded = 0.5f * Mathf.Clamp01((seconds - 0.5f) / 0.5f);
+            float look = reached > 0f ? seconds + _lookAhead : 0f;
+            float faded = 0.5f * Mathf.Clamp01((look - 0.5f) / 0.5f);
             Color tile = _targetTint;
             tile.a *= 1f - faded;
             _targetTile.color = tile;
@@ -558,7 +560,7 @@ namespace Ricochet.Client.Board
                 }
                 _waveShown = waving;
             }
-            float size = TargetSize * (Viewport.ReducedMotion ? 1f : 1f + 0.35f * Mathf.Sin(Mathf.Clamp01(seconds / 0.3f) * Mathf.PI));
+            float size = TargetSize * (Viewport.ReducedMotion ? 1f : 1f + 0.35f * Mathf.Sin(Mathf.Clamp01(look / 0.3f) * Mathf.PI));
             _targetSymbol.transform.localScale = new Vector3(size, size, 1f);
             size *= 1f + OutlineGrow;
             _targetOutline.transform.localScale = new Vector3(size, size, 1f);
@@ -1085,6 +1087,7 @@ namespace Ricochet.Client.Board
                 _grand = true;
                 _reachSeconds = GrandSeconds();
                 float elapsed = Mathf.Min((Time.time - _reachedAt) / WaveStagger, WaveReach) * GrandStagger;
+                _lookAhead = Time.time - _reachedAt - elapsed;
                 _reachedAt = Time.time - elapsed;
                 if (winner.Landings.Count > 0)
                     winner.Landings.Peek().Grand = true;
@@ -1115,6 +1118,7 @@ namespace Ricochet.Client.Board
                 robot.Smile(Time.time);
             }
             _reachedAt = Time.time;
+            _lookAhead = 0f;
             _waveColor = color;
             _leftAt = float.PositiveInfinity;
             bool ownSolve = _mode == BoardMode.Practice || _mode == BoardMode.Round;
