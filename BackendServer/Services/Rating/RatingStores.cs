@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SharedLogic;
 
 namespace BackendServer.Services
 {
@@ -30,6 +31,9 @@ namespace BackendServer.Services
 
         /// <summary>The player's plays since then, oldest first, after the last one before (without solutions).</summary>
         Task<IReadOnlyList<RatedPlayRecord>> GetHistoryAsync(string guestId, DateTime sinceUtc);
+
+        /// <summary>Everyone's finished boards, under the rank they held.</summary>
+        Task<IReadOnlyList<PuzzleResult>> GetResultsAsync();
     }
 
     /// <summary>Which rating stays when a second device's progress joins the first's: the one with more boards behind it.</summary>
@@ -54,6 +58,13 @@ namespace BackendServer.Services
             RatingBefore = play.RatingBefore, RatingAfter = counts ? play.RatingAfter : 0, BestBefore = play.BestBefore, RankBefore = play.RankBefore,
             Seconds = play.Seconds, BoardRating = play.BoardRating, SpeedPoints = play.SpeedPoints,
         };
+    }
+
+    public static class RatedResults
+    {
+        /// <summary>Plays from before ranks were stored (<paramref name="rank"/> 0) go by the rating.</summary>
+        public static PuzzleResult From(string guestId, int rank, double rating, int moves, int shortest, double seconds) =>
+            new(guestId, rank > 0 ? rank : RatingRules.RankAt(new Rating(rating, 0).Shown), moves, shortest, seconds);
     }
 
     public sealed class InMemoryRatingStore : IRatingStore
@@ -147,6 +158,13 @@ namespace BackendServer.Services
                 int first = plays.FindIndex(p => p.AtUtc >= sinceUtc);
                 return Task.FromResult<IReadOnlyList<RatedPlayRecord>>(plays.Skip(Math.Max(0, first < 0 ? plays.Count - 1 : first - 1)).ToList());
             }
+        }
+
+        public Task<IReadOnlyList<PuzzleResult>> GetResultsAsync()
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<PuzzleResult>>(_plays.Values
+                    .Select(p => RatedResults.From(p.GuestId, p.RankBefore, p.RatingBefore, p.Moves, _boards[p.BoardId].Length, p.Seconds)).ToList());
         }
 
         public Task<int> MergeGuestAsync(string from, string into)
@@ -306,6 +324,14 @@ namespace BackendServer.Services
             if (before != null)
                 history.Insert(0, before);
             return history;
+        }
+
+        public async Task<IReadOnlyList<PuzzleResult>> GetResultsAsync()
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            var rows = await db.RatedPlays.Join(db.RatedBoards, p => p.BoardId, b => b.Id,
+                (p, b) => new { p.GuestId, p.RankBefore, p.RatingBefore, p.Moves, b.Length, p.Seconds }).ToListAsync();
+            return rows.Select(r => RatedResults.From(r.GuestId, r.RankBefore, r.RatingBefore, r.Moves, r.Length, r.Seconds)).ToList();
         }
 
         public async Task<int> MergeGuestAsync(string from, string into)

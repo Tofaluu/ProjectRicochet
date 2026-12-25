@@ -66,6 +66,12 @@ namespace BackendServer.Services
         Task<IReadOnlyList<DailySolve>> GetSolvesAsync(int from, int to);
 
         /// <summary>
+        /// Everyone's result on the day for the puzzles in [<paramref name="from"/>, <paramref name="to"/>]: the time to their
+        /// best solution, or the time played so far without one.
+        /// </summary>
+        Task<IReadOnlyList<PuzzleResult>> GetResultsAsync(int from, int to);
+
+        /// <summary>
         /// Moves guest <paramref name="from"/>'s entries and past plays to <paramref name="into"/> (on numbers both have,
         /// the better one stays: <see cref="DailyMerge"/>) and removes <paramref name="from"/>. Returns the rows moved or
         /// merged (0 = nothing left of <paramref name="from"/>).

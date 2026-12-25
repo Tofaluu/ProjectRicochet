@@ -176,6 +176,14 @@ namespace BackendServer.Services
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<PuzzleResult>> GetResultsAsync(int from, int to)
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<PuzzleResult>>(_entries.Values.Where(e => e.Number >= from && e.Number <= to)
+                    .Select(e => new PuzzleResult(e.GuestId, e.Number, e.BestMoves, _puzzles[e.Number].Shortest.Length,
+                        e.BestMoves > 0 ? e.BestSeconds : e.PlayedSeconds ?? 0)).ToList());
+        }
+
         public Task<IReadOnlyList<DailySolve>> GetSolvesAsync(int from, int to)
         {
             lock (_gate)

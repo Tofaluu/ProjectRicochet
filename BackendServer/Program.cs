@@ -69,6 +69,7 @@ builder.Services.AddHostedService<DailyPrepareService>();
 builder.Services.AddSingleton<RatedBoardPool>();
 builder.Services.AddHostedService(services => services.GetRequiredService<RatedBoardPool>());
 builder.Services.AddSingleton<RatingService>();
+builder.Services.AddSingleton<PuzzleStats>();
 // Its request lines hold players' push addresses, which are private: no logs.
 builder.Services.AddHttpClient(nameof(WebPushSender), client => client.Timeout = TimeSpan.FromSeconds(10)).RemoveAllLoggers();
 builder.Services.AddSingleton<IPushSender, WebPushSender>();
@@ -111,13 +112,13 @@ app.MapPost("/api/events", async (UsageEventRequest request, UsageService usage)
     await usage.RecordAsync(request) ? Results.NoContent() : Results.BadRequest());
 app.MapPost("/api/online", async (OnlinePingRequest request, UsageService usage) =>
     await usage.PingAsync(request) ? Results.NoContent() : Results.BadRequest());
-app.MapGet("/api/stats", async (string? key, UsageService usage, FeedbackService feedback, DailyService daily) =>
+app.MapGet("/api/stats", async (string? key, UsageService usage, FeedbackService feedback, DailyService daily, PuzzleStats puzzles) =>
 {
     if (!usage.StatsKeyMatches(key))
         return Results.NotFound();
     UsageSummary summary = await usage.SummaryAsync();
     IReadOnlyDictionary<string, string> names = await daily.ListedNamesAsync(summary.Visits.Select(v => v.GuestId));
-    return Results.Content(UsagePage.Render(summary, await feedback.LatestAsync(), names: names), "text/html");
+    return Results.Content(UsagePage.Render(summary, await feedback.LatestAsync(), names: names, puzzles: await puzzles.SummaryAsync(summary.Days.Count)), "text/html");
 });
 app.MapPost("/api/feedback", async (FeedbackRequest request, FeedbackService feedback) => await feedback.SendAsync(request) switch
 {

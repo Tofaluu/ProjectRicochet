@@ -191,6 +191,17 @@ namespace BackendServer.Services
             }
         }
 
+        public async Task<IReadOnlyList<PuzzleResult>> GetResultsAsync(int from, int to)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            var rows = await db.Entries.Where(e => e.Number >= from && e.Number <= to)
+                .Join(db.Puzzles, e => e.Number, p => p.Number,
+                    (e, p) => new { e.GuestId, e.Number, e.BestMoves, p.Shortest, e.BestSeconds, e.PlayedSeconds })
+                .ToListAsync();
+            return rows.Select(r => new PuzzleResult(r.GuestId, r.Number, r.BestMoves, r.Shortest.Length,
+                r.BestMoves > 0 ? r.BestSeconds : r.PlayedSeconds ?? 0)).ToList();
+        }
+
         public async Task<IReadOnlyList<DailySolve>> GetSolvesAsync(int from, int to)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();

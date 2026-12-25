@@ -129,6 +129,9 @@ namespace BackendServer.Services
         /// <summary>Whether this guest ever sent an event from a device marked internal.</summary>
         Task<bool> IsInternalAsync(string guestId);
 
+        /// <summary>Every guest who did.</summary>
+        Task<IReadOnlyList<string>> GetInternalGuestsAsync();
+
         /// <summary>
         /// All-time counts (non-internal events; players leave out the server's own account events). Counted by the
         /// database, so the page never loads every event.

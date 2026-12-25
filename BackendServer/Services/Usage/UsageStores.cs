@@ -51,6 +51,12 @@ namespace BackendServer.Services
                 return Task.FromResult(_events.Any(e => e.Internal && e.GuestId == guestId));
         }
 
+        public Task<IReadOnlyList<string>> GetInternalGuestsAsync()
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<string>>(_events.Where(e => e.Internal).Select(e => e.GuestId).Distinct().ToList());
+        }
+
         public Task<UsageCounts> GetAllTimeAsync()
         {
             lock (_gate)
@@ -130,6 +136,12 @@ namespace BackendServer.Services
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
             return await db.UsageEvents.AnyAsync(e => e.Internal && e.GuestId == guestId);
+        }
+
+        public async Task<IReadOnlyList<string>> GetInternalGuestsAsync()
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.UsageEvents.Where(e => e.Internal).Select(e => e.GuestId).Distinct().ToListAsync();
         }
 
         public async Task<UsageCounts> GetAllTimeAsync()

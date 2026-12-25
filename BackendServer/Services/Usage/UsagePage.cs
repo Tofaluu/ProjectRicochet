@@ -7,7 +7,7 @@ namespace BackendServer.Services
     public static class UsagePage
     {
         public static string Render(UsageSummary summary, IReadOnlyList<FeedbackRecord>? feedback = null, TimeZoneInfo? zone = null,
-            IReadOnlyDictionary<string, string>? names = null)
+            IReadOnlyDictionary<string, string>? names = null, PuzzleSummary? puzzles = null)
         {
             IReadOnlyList<UsageDay> days = summary.Days;
             UsageDay today = days[0];
@@ -57,7 +57,10 @@ namespace BackendServer.Services
                   th { color: var(--muted); font-weight: 600; white-space: normal; vertical-align: bottom; }
                   tr.total td, tr.all td { font-weight: 700; }
                   .wrap { overflow-x: auto; }
-                  @media (max-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; gap: 12px; } .pair { grid-template-columns: 1fr; } .days span:nth-child(even) { visibility: hidden; } }
+                  .o0 { background: #a9c4ff; } .o1 { background: #6f9af5; } .o2 { background: #4570cf; } .o3 { background: #2f4c91; } .o4 { background: #85786a; }
+                  .split { display: flex; gap: 2px; width: 200px; height: 16px; } .split i { min-width: 2px; }
+                  .puzzles h3 { font-size: 15px; margin: 18px 0 2px; } .puzzles th { white-space: nowrap; } .puzzles .key + span { white-space: nowrap; } .puzzles td small { color: var(--muted); font-size: 12px; margin-left: 5px; }
+                  @media (max-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; gap: 12px; } .pair { grid-template-columns: 1fr; } .split { width: 90px; } .days span:nth-child(even) { visibility: hidden; } }
                 </style></head><body>
                 <h1>Ricochet usage</h1>
 
@@ -98,6 +101,8 @@ namespace BackendServer.Services
                 Bar(html, step, started, null);
             html.Append("</section></div>\n");
 
+            if (puzzles != null)
+                Puzzles(html, puzzles, days.Count);
             Activity(html, summary.Visits, names ?? new Dictionary<string, string>(), zone);
             Feedback(html, feedback ?? Array.Empty<FeedbackRecord>(), zone);
 
@@ -120,6 +125,56 @@ namespace BackendServer.Services
             Total(html, "All time", summary.AllTime, "all");
             html.Append("</table></div></section></body></html>");
             return html.ToString();
+        }
+
+        private static readonly string[] Outcomes = { "Shortest", "1 over", "2 over", "3+ over" };
+
+        private static void Puzzles(StringBuilder html, PuzzleSummary puzzles, int days)
+        {
+            html.Append("<section class=\"puzzles\"><h2>Puzzles</h2><p>How close players get, and how long it takes. Times are the middle one, ")
+                .Append("counted only while the puzzle is on screen. Anyone who has played on one of your own devices is left out.</p><p>");
+            for (int i = 0; i <= Outcomes.Length; i++)
+                html.Append($"<i class=\"key o{i}\"></i><span>").Append(i < Outcomes.Length ? Outcomes[i] : "Gave up or not solved").Append("</span>");
+            html.Append("</p>");
+            PuzzleTable(html, "Rated puzzles", "All time, by the player's rank at the time.", "Rank", "Gave up", "Before giving up", puzzles.Ranks, players: true);
+            PuzzleTable(html, "Daily puzzles", $"Last {days} days, each player's best on the day.", "Puzzle", "Not solved", "Without solving", puzzles.Dailies, players: false);
+            html.Append("</section>\n");
+        }
+
+        private static void PuzzleTable(StringBuilder html, string title, string note, string label, string unsolved, string unsolvedTime,
+            IReadOnlyList<PuzzleRow> rows, bool players)
+        {
+            html.Append("<h3>").Append(title).Append("</h3><p>").Append(note).Append("</p>");
+            if (rows.Count == 0)
+            {
+                html.Append("<p>Nothing yet.</p>");
+                return;
+            }
+            html.Append("<div class=\"wrap\"><table><tr><th>").Append(label).Append("</th><th></th><th>Played</th>").Append(players ? "<th>Players</th>" : "");
+            foreach (string head in Outcomes.Concat(new[] { unsolved, "Time to solve", unsolvedTime }))
+                html.Append("<th>").Append(head).Append("</th>");
+            html.Append("</tr>\n");
+            foreach (PuzzleRow row in rows)
+            {
+                int[] counts = { row.Shortest, row.OneOver, row.TwoOver, row.Long, row.Unsolved };
+                html.Append("<tr><td>").Append(row.Label).Append("</td><td><div class=\"split\">");
+                for (int i = 0; i < counts.Length; i++)
+                    if (counts[i] > 0)
+                        html.Append($"<i class=\"o{i}\" style=\"flex:{counts[i]}\" title=\"{(i < Outcomes.Length ? Outcomes[i] : unsolved)}: {counts[i]}\"></i>");
+                html.Append("</div></td><td>").Append(row.Results).Append("</td>").Append(players ? $"<td>{row.Players}</td>" : "");
+                foreach (int n in counts)
+                    html.Append("<td>").Append(n).Append(n > 0 ? $"<small>{Math.Round(100.0 * n / row.Results)}%</small>" : "").Append("</td>");
+                html.Append("<td>").Append(Clock(row.SolveSeconds)).Append("</td><td>").Append(Clock(row.UnsolvedSeconds)).Append("</td></tr>\n");
+            }
+            html.Append("</table></div>");
+        }
+
+        private static string Clock(double? seconds)
+        {
+            if (seconds is not double s)
+                return "–";
+            var time = TimeSpan.FromSeconds(Math.Round(s));
+            return time.TotalHours >= 1 ? $"{(int)time.TotalHours}h {time.Minutes}m" : $"{time.Minutes}:{time.Seconds:00}";
         }
 
         private static DateTime Local(DateTime utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
