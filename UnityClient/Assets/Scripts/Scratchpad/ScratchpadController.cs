@@ -99,6 +99,8 @@ namespace Ricochet.Client.Scratchpad
             Session.Title = "Tutorial";
         }
 
+        public bool IsTutorial => _tutorial;
+
         /// <summary>Selects a robot for the player (the tutorial points them at the one to move).</summary>
         public void SelectRobot(RobotColor robot) => Select(robot);
 

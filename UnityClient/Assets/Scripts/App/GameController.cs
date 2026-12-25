@@ -307,7 +307,7 @@ namespace Ricochet.Client.App
         {
             if (!Match.InLobby || Match.Stage != MatchStage.Solving)
             {
-                if (Board.IsPractice)
+                if (Board.IsPractice && !Scratchpad.IsTutorial)
                     UsageTracker.Track("practice_solve");
                 return; // practice (or the daily puzzle, which has its own controller)
             }

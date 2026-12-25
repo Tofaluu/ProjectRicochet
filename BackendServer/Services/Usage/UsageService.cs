@@ -155,7 +155,7 @@ namespace BackendServer.Services
         {
             "visit", "practice_solve", "lobby_join", "daily_open", "daily_solve", "tutorial_start", "tutorial_finish", "tutorial_skip",
             // Each tutorial lesson finished (tutorial v2, 2026-12-17): where new players stop.
-            "tutorial_lesson_1", "tutorial_lesson_2", "tutorial_lesson_3", "tutorial_lesson_4",
+            "tutorial_lesson_1", "tutorial_lesson_2", "tutorial_lesson_3", "tutorial_lesson_4", "tutorial_lesson_5",
             // Rated boards finished; the daily reminder turned on, and the game opened from one.
             "rated_board", "reminder_on", "reminder_open",
         };
@@ -325,7 +325,8 @@ namespace BackendServer.Services
                 {
                     Share("Started", "tutorial_start"), Share("Lesson 1", "tutorial_lesson_1", started),
                     Share("Lesson 2", "tutorial_lesson_2", started), Share("Lesson 3", "tutorial_lesson_3", started),
-                    Share("Lesson 4", "tutorial_lesson_4", started), Share("Finished", "tutorial_finish", started),
+                    Share("Lesson 4", "tutorial_lesson_4", started), Share("Lesson 5", "tutorial_lesson_5", started),
+                    Share("Finished", "tutorial_finish", started),
                 },
                 RemindersOn = Share("Turned on", "reminder_on"),
                 ReminderOpens = Share("Opened from one", "reminder_open"),
