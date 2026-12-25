@@ -1942,7 +1942,7 @@ namespace Ricochet.Client.App
             _tutorialSolvedAt = _tutorialAstrayAt = -1f;
             Scratchpad.ShowHint(null);
             if (_tutorial.Round != null)
-                Scratchpad.ShowTutorial(_tutorial.Round, _tutorial.BestMoves);
+                Scratchpad.ShowTutorial(_tutorial.Round, _tutorial.BestMoves, celebrateShortest: _tutorial.Lesson == TutorialState.LessonCount);
             // The done screen's crew pops up again each time it opens.
             foreach (VisualElement pawn in _tutorialPawns)
                 pawn.AddToClassList("is-hidden");

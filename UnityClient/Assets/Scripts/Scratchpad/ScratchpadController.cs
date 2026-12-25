@@ -89,10 +89,12 @@ namespace Ricochet.Client.Scratchpad
         }
 
         /// <summary>The first-time tutorial's board: practice, but no new board or hint (the tutorial has its own Skip).</summary>
-        public void ShowTutorial(RoundSetup round, int shortest)
+        /// <param name="celebrateShortest">The lesson about the fewest moves: finding them gets the full celebration.</param>
+        public void ShowTutorial(RoundSetup round, int shortest, bool celebrateShortest)
         {
             Show(round, practice: true);
             _tutorial = true;
+            _celebrateShortest = celebrateShortest;
             _shownShortest = shortest;
             Session.Title = "Tutorial";
         }
@@ -571,7 +573,7 @@ namespace Ricochet.Client.Scratchpad
 
         private bool _plainPractice;
         // The tutorial's board is shown (ShowTutorial; any other board clears it).
-        private bool _tutorial;
+        private bool _tutorial, _celebrateShortest;
         private bool PuzzleMode => PlayerSettings.PracticeExact && !_plainPractice;
 
         public void SetPracticeExact(bool on)
@@ -701,7 +703,7 @@ namespace Ricochet.Client.Scratchpad
         // too long gets the normal celebration, unless the daily or the server's answer says otherwise.
         private bool IsShortest(int moves)
         {
-            if (_tutorial)
+            if (_tutorial && !_celebrateShortest)
                 return false;
             if (_shownShortest > 0)
                 return moves <= _shownShortest;
