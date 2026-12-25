@@ -219,7 +219,8 @@ namespace Ricochet.Client.Game
         {
             if (selected is RobotColor current && AsksToPick(current))
             {
-                string tapMe = touch ? "Tap\u00A0me" : "Click\u00A0me";
+                // The first time spells out the key, like lesson 1 does for D.
+                string tapMe = touch ? "Tap\u00A0me" : Lesson == 4 && Hint.Value.Robot == RobotColor.Red ? "Click me, or press\u00A0Tab" : "Click\u00A0me\u00A0(Tab)";
                 return (Hint.Value.Robot == RobotColor.Green ? "My turn! " : "I can help! ") + tapMe;
             }
             if (WentAstray)

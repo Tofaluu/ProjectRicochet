@@ -204,7 +204,7 @@ namespace ClientLogic.Tests
             Assert.True(t.AsksToPick(G)); // green is still selected
             Assert.Equal(R, t.Speaker);
             Assert.Equal("I can help! Tap\u00A0me", t.Line(true, G));
-            Assert.Equal("I can help! Click\u00A0me", t.Line(false, G));
+            Assert.Equal("I can help! Click me, or press\u00A0Tab", t.Line(false, G));
             Assert.False(t.AsksToPick(R));
             Assert.Equal("Now send me up", t.Line(true, R));
 
@@ -212,6 +212,7 @@ namespace ClientLogic.Tests
             Assert.Equal(M(G, Direction.Right), t.Hint);
             Assert.Equal(G, t.Speaker);
             Assert.Equal("My turn! Tap\u00A0me", t.Line(true, R));
+            Assert.Equal("My turn! Click\u00A0me\u00A0(Tab)", t.Line(false, R));
             Assert.Equal("Thanks, Red! Now right", t.Line(true, G));
             t.Update(After(round, M(R, Direction.Up), M(G, Direction.Right)), 2, false);
             Assert.Equal(M(G, Direction.Down), t.Hint);
@@ -339,6 +340,26 @@ namespace ClientLogic.Tests
             Assert.Equal(new[] { R, RobotColor.Blue, G, Y }, notes.Take(4).Select(n => n.Robot));
             Assert.All(notes, n => Assert.InRange(n.Pitch, BoardScale.Lowest, BoardScale.Highest));
             Assert.All(notes.Skip(4), n => Assert.True(n.At >= TutorialChime.AllHop));
+        }
+
+        // "Press Tab" must land on the robot that asks for it.
+        [Theory]
+        [InlineData(4, 1)]
+        [InlineData(5, 1)]
+        [InlineData(6, 1)]
+        public void Tab_PicksTheRobotThatAsks(int lesson, int presses)
+        {
+            TutorialState t = At(lesson);
+            var board = new BoardSession();
+            board.Load(t.Round, practice: true);
+            if (lesson == 4)
+                t.Update(After(t.Round, M(G, Direction.Right)), 1, false);
+            else
+                t.ShowMe();
+            t.Update(t.Round.Robots, 0, false);
+            for (int i = 0; i < presses; i++)
+                board.SelectNext();
+            Assert.Equal(t.Hint?.Robot, board.Selected);
         }
 
         [Fact]
