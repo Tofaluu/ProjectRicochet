@@ -118,6 +118,54 @@ namespace ClientLogic.Tests
         }
 
         [Fact]
+        public void SeekReplay_GoesToAnyMove_AlongTheReplaysPath()
+        {
+            BoardSession board = Loaded(practice: true);
+            board.BeginReplay(new ReplaySegment("Your solution", Shortest, 0.6f), controllable: true);
+            RobotPositions[] path = board.ReplayPath();
+            Assert.Equal(Shortest.Length + 1, path.Length);
+            foreach (int step in new[] { Shortest.Length, 1, Shortest.Length - 1, 0, 2 })
+            {
+                board.SeekReplay(step);
+                Assert.Equal(step, board.ReplayStep);
+                Assert.Equal(step, board.Moves.Count);
+                Assert.Equal(step == Shortest.Length, board.ReplayFinished);
+                for (int r = 0; r < Robot.Count; r++)
+                    Assert.Equal(path[step][(RobotColor)r], board.Robots[(RobotColor)r]);
+            }
+        }
+
+        [Fact]
+        public void OnlyAReplayThatDoesNotLockCanBeStopped()
+        {
+            BoardSession board = Loaded();
+            board.BeginReplay(new ReplaySegment("Your solution", Shortest, 0.6f), controllable: true);
+            Assert.True(board.CanStopReplay);
+            board.BeginReplay(new ReplaySegment("Your solution", Shortest, 0.6f), controllable: true, locksAtEnd: true);
+            Assert.False(board.CanStopReplay);
+            board.BeginReplay(new ReplaySegment("Bob's solution", Shortest, 1f));
+            Assert.False(board.CanStopReplay);
+        }
+
+        [Theory]
+        [InlineData(0, 0, 8, 8, 0)] // all fit
+        [InlineData(0, 8, 8, 8, 0)]
+        [InlineData(0, 4, 30, 10, 0)]
+        [InlineData(0, 10, 30, 10, 1)] // at the end: on by one, so the next move shows
+        [InlineData(5, 6, 30, 10, 4)]
+        [InlineData(0, 30, 30, 10, 20)]
+        [InlineData(20, 0, 30, 10, 0)]
+        public void FirstShown_FollowsTheMove(int first, int step, int count, int room, int expected) =>
+            Assert.Equal(expected, ReplaySegment.FirstShown(first, step, count, room));
+
+        [Theory]
+        [InlineData("Your solution", false, "your solution")]
+        [InlineData("Bob's solution", false, "Bob's solution")]
+        [InlineData("Shortest possible", true, "shortest solution")]
+        public void ReplayName_ReadsAfterReplay(string label, bool shortest, string expected) =>
+            Assert.Equal(expected, new ReplaySegment(label, Shortest, 1f, shortest).Name);
+
+        [Fact]
         public void UnlockedReplay_StaysShown_ThenTheFirstMoveStartsFresh()
         {
             BoardSession board = Loaded(practice: true);

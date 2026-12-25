@@ -52,9 +52,9 @@ namespace Ricochet.Client.Theme
 
         public static readonly BoardStyle[] All =
         {
-            // Replays: honey maple / ebony against the walnut; ink black / warm grey; navy pen / pencil graphite.
-            new BoardStyle("wood", "Wood", BoardKind.Wood, 0xe6c48e, 0xe6c48e, 0xc39661, 0xd39b4a, 0x2b221c, frame: 0x6e4524),
-            new BoardStyle("wood2", "Wood, two tones", BoardKind.Wood, 0xe9c893, 0xd6ad75, 0xb98a54, 0xd39b4a, 0x2b221c, frame: 0x6e4524),
+            // Replays: the wooden boards stay walnut (another wood was jarring); ink black / warm grey; navy pen / pencil graphite.
+            new BoardStyle("wood", "Wood", BoardKind.Wood, 0xe6c48e, 0xe6c48e, 0xc39661, 0x6e4524, 0x6e4524, frame: 0x6e4524),
+            new BoardStyle("wood2", "Wood, two tones", BoardKind.Wood, 0xe9c893, 0xd6ad75, 0xb98a54, 0x6e4524, 0x6e4524, frame: 0x6e4524),
             new BoardStyle("ink", "Ink & toy", BoardKind.Ink, 0xf8efdc, 0xf8efdc, 0xe4d6bb, 0x1d1610, 0x8a8178),
             new BoardStyle("paper", "Graph paper", BoardKind.Paper, 0xfbf8f0, 0xfbf8f0, 0xc3d4ea, 0x24305a, 0x8a8f99),
         };

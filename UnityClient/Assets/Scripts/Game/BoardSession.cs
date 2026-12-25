@@ -67,6 +67,8 @@ namespace Ricochet.Client.Game
         public bool IsHoldingReplay => _replayHeld;
         /// <summary>The replay shown can be paused and stepped back and forth (practice replays only).</summary>
         public bool CanControlReplay => IsReplaying && _replayControllable;
+        /// <summary>The player may stop the replay shown and play the board themselves (it doesn't lock at the end).</summary>
+        public bool CanStopReplay => CanControlReplay && !_replayLocksAtEnd;
         /// <summary>A controllable replay is paused (the controller stops stepping it).</summary>
         public bool ReplayPaused { get; private set; }
 
@@ -249,6 +251,23 @@ namespace Ricochet.Client.Game
             ReplayFinished = false;
             _replayHeld = false;
             return true;
+        }
+
+        /// <summary>Goes straight to <paramref name="step"/> moves into a controllable replay.</summary>
+        public void SeekReplay(int step)
+        {
+            while (ReplayStep < step && ReplayStepForward()) { }
+            while (ReplayStep > step && ReplayStepBack()) { }
+        }
+
+        /// <summary>The robots at the replay's start and after each of its moves.</summary>
+        public RobotPositions[] ReplayPath()
+        {
+            var path = new RobotPositions[CurrentReplay.Moves.Count + 1];
+            path[0] = Round.Robots;
+            for (int i = 0; i < CurrentReplay.Moves.Count; i++)
+                path[i + 1] = GameRules.TryMove(Round.Grid, path[i], CurrentReplay.Moves[i], out RobotPositions next) ? next : path[i];
+            return path;
         }
 
         /// <summary>

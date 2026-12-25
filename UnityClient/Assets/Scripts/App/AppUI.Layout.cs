@@ -331,26 +331,26 @@ namespace Ricochet.Client.App
             switch (screen)
             {
                 case Screen.Practice:
-                    return BoardCounter(named: true) ?? "Practice";
+                    return BoardCounter() ?? "Practice";
                 case Screen.Rated:
                     RatedState rated = _rated.State;
                     if (rated.Stage == RatedStage.Playing && _speedInView)
                         return RatedState.LevelLine(rated.Status);
-                    return rated.Result != null ? BoardCounter(named: true) ?? "Puzzle"
-                        : Join("Puzzle", rated.Stage == RatedStage.Playing ? BoardCounter(named: false) : null);
+                    return rated.Result != null ? BoardCounter() ?? "Puzzle"
+                        : Join("Puzzle", rated.Stage == RatedStage.Playing ? BoardCounter() : null);
                 case Screen.Daily:
                     DailyState daily = _daily.State;
                     if (daily.Number <= 0 || daily.Stage != DailyStage.Playing)
                         return "Daily puzzle";
                     string so = daily.HasSolved ? $"best {daily.BestMoves}/{daily.ShortestLength}" : _dailyTime.text;
-                    return Join($"Daily #{daily.Number}", so, BoardCounter(named: false));
+                    return Join($"Daily #{daily.Number}", so, BoardCounter());
                 case Screen.Archive:
                     PastPuzzle past = _daily.Archive.Past;
-                    return past == null ? "Past puzzles" : Join($"Daily #{past.Number} · {past.Date:MMM d}", BoardCounter(named: false));
+                    return past == null ? "Past puzzles" : Join($"Daily #{past.Number} · {past.Date:MMM d}", BoardCounter());
                 case Screen.Match:
                     MatchState match = _game.Match;
                     float now = Time.time;
-                    string counter = BoardCounter(named: true);
+                    string counter = BoardCounter();
                     switch (match.Stage)
                     {
                         case MatchStage.Countdown:
@@ -366,9 +366,9 @@ namespace Ricochet.Client.App
                         : "no solution yet";
                     return Join(when, counter);
                 case Screen.Lobby:
-                    return Join($"Lobby {_game.Match.LobbyCode}", BoardCounter(named: true));
+                    return Join($"Lobby {_game.Match.LobbyCode}", BoardCounter());
                 case Screen.Play:
-                    return Join("Play with friends", BoardCounter(named: true));
+                    return Join("Play with friends", BoardCounter());
                 default:
                     return "";
             }
@@ -377,8 +377,8 @@ namespace Ricochet.Client.App
         private static string Join(params string[] parts) => string.Join(" · ", System.Array.FindAll(parts, p => !string.IsNullOrEmpty(p)));
 
         // The board's move counter for the sheet's summary (the compact layout has no banner): moves so far, the solve's
-        // verdict, or a replay's progress (named: says whose). Null when there's nothing to count.
-        private string BoardCounter(bool named)
+        // verdict, or a replay's progress. Null when there's nothing to count.
+        private string BoardCounter()
         {
             BoardSession session = Session;
             if (session.Round == null)
@@ -388,11 +388,9 @@ namespace Ricochet.Client.App
             {
                 case BoardMode.PlayerReplay:
                 case BoardMode.ShortestReplay:
-                    ReplaySegment replay = session.CurrentReplay;
-                    int total = replay.Moves.Count;
+                    int total = session.CurrentReplay.Moves.Count;
                     int step = session.ReplayFinished ? total : session.ReplayStep;
-                    string progress = step == 0 ? $"{total} {(total == 1 ? "move" : "moves")}" : $"move {step} of {total}";
-                    return named ? $"{(replay.IsShortest ? "Shortest" : replay.Label)} · {progress}" : progress;
+                    return step == 0 ? $"{total} {(total == 1 ? "move" : "moves")}" : $"move {step} of {total}";
                 case BoardMode.RoundOver:
                     return null;
                 default:

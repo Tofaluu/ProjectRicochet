@@ -60,7 +60,7 @@ namespace Ricochet.Client.App
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
         private Button _navHome, _navDaily, _navPuzzles, _navPlay, _navPractice, _navSettings;
-        private Button _undo, _reset, _newBoard, _shortest, _replayPause, _replayBack, _replayForward;
+        private Button _undo, _reset, _newBoard, _shortest, _replayPause;
         private readonly Dictionary<Screen, VisualElement> _screens = new Dictionary<Screen, VisualElement>();
         private VisualElement _dailySquares, _dailyRows, _dailyStats, _dailyBoard;
         private Label _dailyHeader, _dailyHeadline, _dailyMoves, _dailyMovesLabel, _dailyTime, _dailyStreak, _dailyDetail, _dailyNotice, _dailyRank, _dailyNext;
@@ -300,8 +300,7 @@ namespace Ricochet.Client.App
             _newBoard = Click("control-new", () => Scratchpad.Perform(ControlAction.NewBoard));
             _shortest = Click("control-shortest", () => Scratchpad.Perform(ControlAction.Shortest));
             _replayPause = Click("replay-pause", () => Scratchpad.Perform(ControlAction.ReplayPause));
-            _replayBack = Click("replay-back", () => Scratchpad.Perform(ControlAction.ReplayBack));
-            _replayForward = Click("replay-forward", () => Scratchpad.Perform(ControlAction.ReplayForward));
+            BindReplay();
 
             _screens[Screen.Home] = _root.Q("screen-home");
             _screens[Screen.Play] = _root.Q("screen-play");
@@ -1804,9 +1803,15 @@ namespace Ricochet.Client.App
             GameTheme theme = Theme;
             Target target = Session.Round.Target;
             Color targetColor = theme.TargetColor(target);
-            _goalIcon.style.backgroundImage = new StyleBackground(target.Robot.HasValue
-                ? ShapeSprites.TargetSymbol(target.Robot) : ShapeSprites.AnyTargetSymbol(theme.RobotColors));
-            _goalIcon.style.unityBackgroundImageTintColor = target.Robot.HasValue ? targetColor : Color.white;
+            // A replay says so here, in place of the goal: a triangle on its side is a play mark.
+            ReplaySegment replay = Session.CurrentReplay;
+            _goalIcon.EnableInClassList("is-replay", replay != null);
+            RobotColor? symbol = replay != null ? RobotColor.Green : target.Robot;
+            _goalIcon.style.backgroundImage = new StyleBackground(symbol.HasValue
+                ? ShapeSprites.TargetSymbol(symbol) : ShapeSprites.AnyTargetSymbol(theme.RobotColors));
+            _goalIcon.style.unityBackgroundImageTintColor =
+                replay != null ? Readable(theme.RobotColor(replay.IsShortest ? RobotColor.Green : RobotColor.Yellow))
+                : symbol.HasValue ? targetColor : Color.white;
             string robot = target.Robot.HasValue ? $"the {target.Robot.Value} robot" : "any robot";
             int best = Scratchpad.PracticeShortest;
             string color = ColorUtility.ToHtmlStringRGB(Readable(targetColor));
@@ -1814,28 +1819,24 @@ namespace Ricochet.Client.App
             // sentence doesn't fit beside the banner (a narrow stage, a replay's longer banner), else an ellipsis.
             string full = $"Get <b><color=#{color}>{robot}</color></b> to its target" + (best > 0 ? $" in {best} move{(best == 1 ? "" : "s")}" : "");
             string brief = $"<b><color=#{color}>{(target.Robot.HasValue ? $"{target.Robot.Value} robot" : "Any robot")}</color></b> to its target" + (best > 0 ? $" in {best}" : "");
-            _goalLabel.text = Compact || Current == Screen.Home || !GoalFits(full) ? brief : full;
+            _goalLabel.text = replay != null ? $"<b>Replay: {replay.Name}</b>" : Compact || Current == Screen.Home || !GoalFits(full) ? brief : full;
 
             Color frame = Scratchpad.View.FrameColor;
             _banner.text = BannerText(Session);
             _banner.style.backgroundColor = frame;
             _banner.style.color = theme.TextOn(frame);
 
-            // A controllable replay puts its buttons in this row in place of Undo and Shortest (both greyed during it,
-            // and the same as Reset / Again once it ends); the keys still work.
+            // A replay's player takes this row; on wide screens a practice board can still be swapped for a new one.
             bool practice = Session.IsPractice;
-            bool replay = Session.CanControlReplay;
-            _undo.style.display = !replay ? DisplayStyle.Flex : DisplayStyle.None;
-            _newBoard.style.display = practice && !_tutorial.IsActive ? DisplayStyle.Flex : DisplayStyle.None;
-            _shortest.style.display = practice && !replay && !_tutorial.IsActive ? DisplayStyle.Flex : DisplayStyle.None;
+            _undo.style.display = _reset.style.display = replay == null ? DisplayStyle.Flex : DisplayStyle.None;
+            _newBoard.style.display = practice && !_tutorial.IsActive && !(Compact && Session.IsReplaying) ? DisplayStyle.Flex : DisplayStyle.None;
+            _shortest.style.display = practice && replay == null && !_tutorial.IsActive ? DisplayStyle.Flex : DisplayStyle.None;
             _undo.SetEnabled(Scratchpad.CanPerform(ControlAction.Undo));
             _reset.SetEnabled(Scratchpad.CanPerform(ControlAction.Reset));
             _newBoard.SetEnabled(Scratchpad.CanPerform(ControlAction.NewBoard));
             _shortest.SetEnabled(Scratchpad.CanPerform(ControlAction.Shortest));
 
-            _replayBar.style.display = replay ? DisplayStyle.Flex : DisplayStyle.None;
-            if (replay)
-                _replayPause.text = !Session.ReplayPaused && !Session.ReplayFinished ? "Pause" : Session.ReplayFinished ? "Again" : "Play";
+            ShowReplayBar();
 
             if (BoardHidden || SheetCoversBoard)
             {
@@ -1889,7 +1890,7 @@ namespace Ricochet.Client.App
                 PlayerPrefs.SetInt(TipSeenKey, 1);
                 seen = true;
             }
-            bool show = !seen && !_tutorial.IsActive && Session.AcceptsInput && !Session.IsCountingDown && Scratchpad.SearchStatus == null;
+            bool show = !seen && !_tutorial.IsActive && !Session.IsReplaying && Session.AcceptsInput && !Session.IsCountingDown && Scratchpad.SearchStatus == null;
             _boardTip.EnableInClassList("is-visible", show);
             if (!show)
                 return;
@@ -2081,14 +2082,9 @@ namespace Ricochet.Client.App
             {
                 case BoardMode.PlayerReplay:
                 case BoardMode.ShortestReplay:
-                    ReplaySegment replay = session.CurrentReplay;
-                    string who = replay.IsShortest ? "Shortest possible" : "Replay: " + replay.Label;
-                    if (session.ReplayFinished)
-                        return $"{who}  ·  {replay.Moves.Count} moves";
-                    string paused = session.ReplayPaused ? "  ·  paused" : "";
-                    return session.ReplayStep == 0
-                        ? $"{who}  ·  {replay.Moves.Count} moves{paused}"
-                        : $"{who}  ·  move {session.ReplayStep} of {replay.Moves.Count}{paused}";
+                    int total = session.CurrentReplay.Moves.Count;
+                    return session.ReplayStep == 0 || session.ReplayFinished ? $"{total} {(total == 1 ? "move" : "moves")}"
+                        : $"Move {session.ReplayStep} of {total}";
                 case BoardMode.RoundOver:
                     return session.Title ?? "Round over";
                 default:

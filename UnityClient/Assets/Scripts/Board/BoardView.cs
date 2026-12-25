@@ -374,6 +374,55 @@ namespace Ricochet.Client.Board
             LeaveTarget(instant);
         }
 
+        private const float RunGhostSpacing = 1f, RunGhostSeconds = 0.15f;
+        private float _ranTo;
+
+        /// <summary>
+        /// The board <paramref name="at"/> moves into a replay (2.5 = halfway through the third): a quick run to another move
+        /// goes through here, without the landings. <paramref name="path"/>: the positions after each move, the start first.
+        /// </summary>
+        public void ShowAlong(IReadOnlyList<RobotPositions> path, IReadOnlyList<Move> moves, float at)
+        {
+            int step = Mathf.Clamp(Mathf.CeilToInt(at), 0, moves.Count);
+            _shownRobots = path[step];
+            foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
+            {
+                RobotVisual robot = pair.Value;
+                if (robot.LastRewind != null)
+                    FinishRewind(robot);
+                robot.Exploded = robot.Moving = false;
+                robot.PoppedInAt = robot.ImpactTime = robot.HopAt = robot.WinceAt = robot.SmileUntil = -10f;
+                Vector3 destination = CellCenter(path[step][pair.Key]);
+                if (destination != robot.Destination)
+                    robot.Landings.Clear();
+                robot.Destination = destination;
+                Vector3 now = destination;
+                if (step > 0 && moves[step - 1].Robot == pair.Key)
+                {
+                    Vector3 from = CellCenter(path[step - 1][pair.Key]);
+                    now = Vector3.Lerp(from, destination, at - (step - 1));
+                    Color ghost = robot.Color;
+                    ghost.a = 0.28f;
+                    float ran = Mathf.Clamp(_ranTo, step - 1, step);
+                    Vector3 last = Vector3.Lerp(from, destination, ran - (step - 1));
+                    for (float d = RunGhostSpacing; d < Vector3.Distance(last, now); d += RunGhostSpacing)
+                        Spawn(ShapeSprites.Circle, ghost, Vector3.MoveTowards(last, now, d), Vector3.zero, 0.62f, 0.4f, RunGhostSeconds, GhostOrder, "Ghost");
+                }
+                robot.Root.localPosition = now;
+                robot.Look = Vector2.zero;
+                for (int i = step - 1; i >= 0; i--)
+                {
+                    if (moves[i].Robot != pair.Key)
+                        continue;
+                    GridPos way = new GridPos(0, 0).Step(moves[i].Direction);
+                    robot.Look = new Vector2(way.X, way.Y);
+                    break;
+                }
+            }
+            _ranTo = at;
+            LeaveTarget(instant: true);
+        }
+
         private const float HopSeconds = 0.32f, HopHeight = 0.28f;
 
         // A solve: the other robots turn to the winner, then hop one after another. Quicker in a replay, which may be
@@ -389,7 +438,7 @@ namespace Ricochet.Client.Board
                 if (!_robots.TryGetValue(color, out RobotVisual robot) || robot == winner || robot.Exploded || !robot.Root.gameObject.activeSelf)
                     continue;
                 float hopDelay = _grand ? Mathf.Max(0f, GrandStagger * Vector3.Distance(at, robot.Destination) - elapsed) : delay + stagger * hopped++;
-                _recording?.Watched.Add((robot, robot.Look, hopDelay));
+                _recording?.Watch(robot, elapsed + hopDelay);
                 Vector3 towards = (at - robot.Destination).normalized;
                 robot.Look = new Vector2(towards.x, towards.y);
                 if (_grand)
@@ -398,6 +447,7 @@ namespace Ricochet.Client.Board
                 {
                     robot.HopAt = Time.time + hopDelay;
                     robot.HopSpeed = 1f;
+                    robot.HopBack = false;
                     robot.HopSeconds = _grand ? GrandHopSeconds : HopSeconds;
                 }
             }
@@ -554,7 +604,7 @@ namespace Ricochet.Client.Board
         private float Reached(float time)
         {
             float reached = Mathf.Clamp01((time - _reachedAt) / _reachSeconds);
-            return time < _leftAt ? reached : Mathf.Min(reached, 1f - Mathf.Clamp01((time - _leftAt) * RewindSpeed / _reachSeconds));
+            return time < _leftAt ? reached : Mathf.Min(reached, 1f - Mathf.Clamp01((time - _leftAt) * _leaveSpeed / _reachSeconds));
         }
 
         private void ShowReached(float reached)
@@ -604,18 +654,22 @@ namespace Ricochet.Client.Board
         {
             if (float.IsInfinity(_reachedAt))
                 return;
-            float from = Time.time;
+            float from = Time.time, speed = RewindSpeed;
             foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
             {
                 if (_target.AcceptsRobot(pair.Key) && WorldToCell(pair.Value.Destination) == _target.Position)
                     return;
                 if (pair.Value.Rewinding != null && pair.Value.Rewinding.Celebrated)
-                    from = Mathf.Max(from, pair.Value.RewindEnd - _reachSeconds / RewindSpeed);
+                {
+                    if (_grand)
+                        speed = Mathf.Max(speed, _reachSeconds / (pair.Value.RewindEnd - from));
+                    from = Mathf.Max(from, pair.Value.RewindEnd - _reachSeconds / speed);
+                }
             }
             if (instant)
                 _reachedAt = float.PositiveInfinity;
             else if (float.IsInfinity(_leftAt))
-                _leftAt = from;
+                (_leftAt, _leaveSpeed) = (from, speed);
         }
 
         /// <summary>Redraws the board in the current <see cref="BoardStyle"/> (the player picked another), keeping where things are.</summary>
@@ -777,6 +831,7 @@ namespace Ricochet.Client.Board
             public float PoppedInAt = -10f;
             public float PickedAt = -10f;
             public float HopAt = -10f, HopSpeed = 1f, HopSeconds = BoardView.HopSeconds;
+            public bool HopBack; // rewound: the last bounce comes first
             // Eyes closed and smiling, over the usual eyes, from one time until the other.
             public GameObject SmileFace;
             public float SmileFrom, SmileUntil = -10f;
@@ -1094,6 +1149,8 @@ namespace Ricochet.Client.Board
         // How high a hop is at this point of it, 0 to 1; the shortest solve's is a big one, then a small one.
         private static float HopLift(RobotVisual robot, float hop)
         {
+            if (robot.HopBack)
+                hop = 1f - hop;
             if (robot.HopSeconds <= HopSeconds)
                 return HopHeight * Mathf.Sin(hop * Mathf.PI);
             return (hop < 0.5f ? 0.5f : HopHeight) * Mathf.Abs(Mathf.Sin(hop * 2f * Mathf.PI));
@@ -1118,7 +1175,7 @@ namespace Ricochet.Client.Board
                     continue;
                 float hopAt = Time.time + RankWaveGap * (waves.Length - 1) + RankWaveStagger * FromMiddle(robot.Destination);
                 robot.Smile(hopAt);
-                (robot.HopAt, robot.HopSpeed, robot.HopSeconds) = (hopAt, 1f, GrandHopSeconds);
+                (robot.HopAt, robot.HopSpeed, robot.HopSeconds, robot.HopBack) = (hopAt, 1f, GrandHopSeconds, false);
             }
             Play(BoardSounds.Boom, 0.5f);
             Play(BoardSounds.Success, 0.7f);
@@ -1185,9 +1242,13 @@ namespace Ricochet.Client.Board
                 _lookAhead = Time.time - _reachedAt - elapsed;
                 _reachedAt = Time.time - elapsed;
                 if (winner.Landings.Count > 0)
-                    winner.Landings.Peek().Grand = true;
+                {
+                    _recording = winner.Landings.Peek();
+                    _recording.Grand = true;
+                }
                 winner.Smile(Time.time);
                 Cheer(winner, winner.Destination, true, elapsed);
+                _recording = null;
                 return;
             }
         }
@@ -1321,6 +1382,17 @@ namespace Ricochet.Client.Board
             public Vector2 LookBefore;
             // The robots that turned to watch the win, where they looked before it, and when they hopped after it.
             public readonly List<(RobotVisual Robot, Vector2 Look, float HopDelay)> Watched = new List<(RobotVisual, Vector2, float)>();
+
+            // A solve confirmed as the shortest after it landed cheers again: only the hop's time changes.
+            public void Watch(RobotVisual robot, float hopDelay)
+            {
+                int at = Watched.FindIndex(watched => watched.Robot == robot);
+                if (at < 0)
+                    Watched.Add((robot, robot.Look, hopDelay));
+                else
+                    Watched[at] = (robot, Watched[at].Look, hopDelay);
+            }
+
             // The robot it bumped into (null = none).
             public RobotVisual Bumped;
             // The sounds it played (thud, success, boom), played reversed when it's rewound.
@@ -1334,6 +1406,9 @@ namespace Ricochet.Client.Board
             new List<(float, AudioClip, float, Landing)>();
         private bool _celebrated;
         private const float RewindSpeed = 1.6f;
+        // The shortest solve's wave, hops and smiles take over twice as long as a normal burst: they rewind faster to fit.
+        private const float GrandRewindSeconds = 1.15f;
+        private float _leaveSpeed = RewindSpeed;
         // The slide back (and its reversed trail) relative to a normal slide; 1 = as fast as the move it undoes.
         private const float RewindSlideSpeed = 1f;
         private float _rewindShakeStart = -10f, _rewindShakeEnd = -10f;
@@ -1431,38 +1506,47 @@ namespace Ricochet.Client.Board
             float time = Time.time;
             float effects = 0f;
             foreach (ParticleSpec spec in landing.Specs)
-            {
-                AddParticle(spec, reverse: true, RewindSpeed, landing);
                 effects = Mathf.Max(effects, spec.Life / RewindSpeed);
-            }
+            float burst = effects;
             // Held before sliding back: through the whole celebration, or just the squash wobble played backwards.
-            // (The shortest solve's hops aren't played back: they go on too long to wait for.)
+            float hops = landing.Grand ? _reachSeconds : 0f, hopSeconds = landing.Grand ? GrandHopSeconds : HopSeconds;
             foreach ((_, _, float hopDelay) in landing.Watched)
-                if (!landing.Grand)
-                    effects = Mathf.Max(effects, (hopDelay + HopSeconds) / RewindSpeed);
+                hops = Mathf.Max(hops, hopDelay + hopSeconds);
+            float hopSpeed = landing.Grand ? Mathf.Max(RewindSpeed, hops / GrandRewindSeconds) : RewindSpeed;
+            effects = Mathf.Max(effects, hops / hopSpeed);
             float squash = 0.25f / RewindSpeed;
             float hold = landing.Celebrated ? Mathf.Max(effects, squash) : squash;
+            foreach (ParticleSpec spec in landing.Specs)
+                AddParticle(spec, reverse: true, RewindSpeed, landing, delay: landing.Grand ? hold - burst : 0f);
             robot.Rewinding = landing;
             robot.LastRewind = landing;
             robot.RewindEnd = time + hold;
             robot.Moving = false; // until RewindEnd (AnimateRobot)
             robot.LookAfterRewind = landing.LookBefore;
-            robot.SmileUntil = -10f;
+            RewindSmile(robot, 0f);
             foreach ((RobotVisual watcher, _, float hopDelay) in landing.Watched)
             {
-                watcher.SmileUntil = -10f;
+                RewindSmile(watcher, hopDelay);
                 if (Viewport.ReducedMotion)
                     break;
                 // The hops in reverse order. One still in the air comes down from there; one yet to start doesn't.
                 float hop = (time - watcher.HopAt) * watcher.HopSpeed / watcher.HopSeconds;
-                watcher.HopSpeed = RewindSpeed;
-                if (landing.Grand)
-                    watcher.HopAt = -10f;
-                else if (hop >= 1f)
-                    watcher.HopAt = time + hold - (hopDelay + HopSeconds) / RewindSpeed;
+                watcher.HopSpeed = hopSpeed;
+                watcher.HopBack = true;
+                if (hop >= 1f)
+                    watcher.HopAt = time + hold - (hopDelay + watcher.HopSeconds) / hopSpeed;
                 else
-                    watcher.HopAt = hop > 0f ? time - (1f - hop) * HopSeconds / RewindSpeed : -10f;
+                    watcher.HopAt = hop > 0f ? time - (1f - hop) * watcher.HopSeconds / hopSpeed : -10f;
             }
+
+            // Only a smile that had begun comes back, and goes as the wave passes it on its way in.
+            void RewindSmile(RobotVisual smiler, float delay)
+            {
+                bool smiled = landing.Grand && smiler.SmileUntil > 0f && time >= smiler.SmileFrom;
+                float from = time < smiler.SmileUntil ? time : time + hold - (delay + SmileSeconds) / hopSpeed;
+                (smiler.SmileFrom, smiler.SmileUntil) = smiled ? (from, time + hold - delay / hopSpeed) : (0f, -10f);
+            }
+
             if (landing.Bumped != null)
             {
                 landing.Bumped.WinceAt = time + hold - WinceSeconds / RewindSpeed;
@@ -1507,7 +1591,7 @@ namespace Ricochet.Client.Board
             foreach ((RobotVisual watcher, Vector2 look, _) in landing.Watched)
             {
                 watcher.Look = look;
-                watcher.HopAt = -10f;
+                watcher.HopAt = watcher.SmileUntil = -10f;
             }
         }
 

@@ -668,7 +668,8 @@ namespace Ricochet.Client.App
             if (replay == null)
                 return _game.Match.MatchDecided ? "The results are next." : "The next board is on its way.";
             int step = Session.ReplayStep;
-            return step == 0 ? $"Replaying {replay.Label}..." : $"Replaying {replay.Label}  ·  move {step} of {replay.Moves.Count}";
+            string name = replay.IsShortest ? "the " + replay.Name : replay.Name;
+            return step == 0 ? $"Replaying {name}..." : $"Replaying {name}  ·  move {step} of {replay.Moves.Count}";
         }
 
         private static string DoneLabel(MatchState match)

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Ricochet.Client.App;
 using Ricochet.Client.Board;
 using Ricochet.Client.Game;
 using SharedLogic;
@@ -222,6 +223,7 @@ namespace Ricochet.Client.Scratchpad
         {
             if (!Session.CanControlReplay)
                 return;
+            FinishRun();
             ReplaySegment segment = Session.CurrentReplay;
             if (Session.ReplayFinished)
             {
@@ -245,6 +247,7 @@ namespace Ricochet.Client.Scratchpad
         {
             if (!Session.CanControlReplay)
                 return;
+            FinishRun();
             Session.SetReplayPaused(true);
             if (direction > 0 ? Session.ReplayStepForward() : Session.ReplayStepBack())
             {
@@ -254,6 +257,81 @@ namespace Ricochet.Client.Scratchpad
                 // Forward slides like the replay; back slides back along the same path, without the bump.
                 _boardView.ShowRobots(Session.Robots, instant: false, quiet: direction < 0);
             }
+        }
+
+        // A quick run through the replay to another move. The session is already there; only the board still shows the way.
+        private sealed class ReplayRun
+        {
+            public ReplaySegment Segment;
+            public RobotPositions[] Path;
+            public float From, StartedAt, Seconds;
+            public int To;
+            // Its last move is still to come, played as usual so the robot is seen reaching the target.
+            public bool ThenLast;
+
+            public int Goal => ThenLast ? To + 1 : To;
+            public float At(float time) => Mathf.Lerp(From, To, (time - StartedAt) / Seconds);
+        }
+
+        private ReplayRun _run;
+
+        /// <summary>Where a controllable replay is, or is on its way to.</summary>
+        public int ReplayGoal => _run != null ? _run.Goal : Session.ReplayStep;
+
+        /// <summary>
+        /// To <paramref name="step"/> moves into a controllable replay, and pauses it: the next move over is played (or taken
+        /// back) as usual, a further one is a quick run through the moves between.
+        /// </summary>
+        public void SeekReplay(int step)
+        {
+            if (!Session.CanControlReplay)
+                return;
+            step = Mathf.Clamp(step, 0, Session.CurrentReplay.Moves.Count);
+            int away = step - ReplayGoal;
+            if (away == 0)
+            {
+                Session.SetReplayPaused(true);
+                return;
+            }
+            if (_run == null && Mathf.Abs(away) == 1)
+            {
+                StepReplay(away);
+                return;
+            }
+            float from = _run != null ? _run.At(Time.time) : Session.ReplayStep;
+            bool last = step == Session.CurrentReplay.Moves.Count;
+            int to = last ? step - 1 : step;
+            Session.SetReplayPaused(true);
+            Session.SeekReplay(to);
+            _run = new ReplayRun
+            {
+                Segment = Session.CurrentReplay, Path = Session.ReplayPath(), From = from, To = to, ThenLast = last, StartedAt = Time.time,
+                Seconds = Viewport.ReducedMotion ? 0.001f : Mathf.Min(0.5f, 0.18f + 0.045f * Mathf.Abs(to - from)),
+            };
+            _boardView.ShowSelection(Session.Selected);
+        }
+
+        private void TickRun()
+        {
+            if (_run == null)
+                return;
+            if (Session.CurrentReplay != _run.Segment)
+                _run = null;
+            else if (Time.time >= _run.StartedAt + _run.Seconds)
+                FinishRun();
+            else
+                _boardView.ShowAlong(_run.Path, _run.Segment.Moves, _run.At(Time.time));
+        }
+
+        private void FinishRun()
+        {
+            ReplayRun run = _run;
+            _run = null;
+            if (run == null || Session.CurrentReplay != run.Segment)
+                return;
+            _boardView.ShowAlong(run.Path, run.Segment.Moves, run.To);
+            if (run.ThenLast)
+                StepReplay(1);
         }
 
         // Space pauses/plays, comma and period step (like a video player's frame keys).
@@ -282,7 +360,7 @@ namespace Ricochet.Client.Scratchpad
                 case ControlAction.Undo:
                     return Session.AcceptsInput;
                 case ControlAction.Reset:
-                    return Session.AcceptsInput || (Session.IsPractice && Session.IsReplaying);
+                    return Session.AcceptsInput || Session.CanStopReplay || (Session.IsPractice && Session.IsReplaying);
                 case ControlAction.NewBoard:
                     return Session.IsPractice && !_tutorial && (Session.AcceptsInput || Session.IsReplaying);
                 case ControlAction.Shortest:
@@ -384,6 +462,7 @@ namespace Ricochet.Client.Scratchpad
             if (_replay != null)
                 StopCoroutine(_replay);
             _replay = null;
+            _run = null;
             Session.StopReplay();
         }
 
@@ -671,7 +750,8 @@ namespace Ricochet.Client.Scratchpad
         {
             CheckHint();
             _boardView.ShowMode(Session.Mode, Session.IsReplaying && Session.CurrentReplay.IsPerfect);
-            _boardView.ShowMoves(Session.Moves.Count);
+            TickRun();
+            _boardView.ShowMoves(_run != null ? Mathf.CeilToInt(_run.At(Time.time)) : Session.Moves.Count);
             Keyboard keys = Keyboard.current;
             if (keys != null && keys.mKey.wasPressedThisFrame && !IsTypingInUI())
                 PlayerSettings.Muted = !PlayerSettings.Muted;
@@ -750,11 +830,11 @@ namespace Ricochet.Client.Scratchpad
             return false;
         }
 
-        // The practice hint's replay can be cut short (online replays can't): R back to the start, N a new board.
+        // A replay of the player's choosing can be cut short (a round's can't): R back to the start, N a new board.
         private void HandleHintShortcuts()
         {
             Keyboard keyboard = Keyboard.current;
-            if (!Session.IsPractice || !Session.IsReplaying || keyboard == null || IsTypingInUI())
+            if (!Session.IsReplaying || keyboard == null || IsTypingInUI())
                 return;
             if (keyboard.rKey.wasPressedThisFrame)
                 Perform(ControlAction.Reset);

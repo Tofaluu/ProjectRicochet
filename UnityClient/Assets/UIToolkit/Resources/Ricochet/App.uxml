@@ -65,9 +65,9 @@
                 <ui:VisualElement name="board-area" class="board-area" picking-mode="Ignore" />
                 <ui:VisualElement name="board-controls" class="board-controls">
                     <ui:VisualElement name="replay-bar" class="replay-bar">
-                        <ui:Button name="replay-pause" text="Pause" class="btn" />
-                        <ui:Button name="replay-back" text="&lt;" class="btn btn--square" />
-                        <ui:Button name="replay-forward" text="&gt;" class="btn btn--square" />
+                        <ui:Button name="replay-pause" class="replay-btn" />
+                        <ui:VisualElement name="replay-track" class="replay-track" />
+                        <ui:Button name="replay-close" class="replay-btn" />
                     </ui:VisualElement>
                     <ui:Button name="control-undo" text="Undo  (Z)" class="btn" />
                     <ui:Button name="control-reset" text="Reset  (R)" class="btn" />

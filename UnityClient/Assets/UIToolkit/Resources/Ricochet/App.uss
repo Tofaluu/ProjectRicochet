@@ -315,8 +315,17 @@
 .goal-icon { width: 24px; height: 24px; -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; }
 .goal-label { font-size: 17px; margin-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .banner { padding: 7px 14px; border-radius: 10px; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); flex-shrink: 0; margin-left: 12px; }
-/* In the row under the board during a controllable replay, in place of Undo and Shortest. */
-.replay-bar { flex-direction: row; flex-shrink: 0; }
+.goal-icon.is-replay { rotate: 90deg; scale: 0.8 0.8; }
+/* A replay's player, in the row under the board in place of its buttons: as tall as they are, so the board stays put. */
+.replay-bar { flex-direction: row; align-items: center; flex-grow: 3; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 48px; margin: 0 5px; padding: 0 4px; border-width: 2px; border-color: var(--line); border-radius: 10px; background-color: var(--input); }
+.replay-track { flex-direction: row; align-items: center; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 100%; margin: 0 5px; }
+.replay-square { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; max-width: 40px; height: 32px; margin: 0 1px; border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: 6px; align-items: center; justify-content: center; opacity: 0.32; }
+.is-narrow .replay-square { border-radius: 4px; }
+.replay-square.is-played { opacity: 1; }
+.replay-square.is-current { border-color: var(--text); }
+.replay-arrow { width: 100%; max-width: 16px; height: 16px; -unity-background-scale-mode: scale-to-fit; }
+.app .replay-btn { width: 38px; height: 100%; flex-shrink: 0; margin: 0; padding: 0; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: var(--text); }
+.app .replay-btn:hover { background-color: var(--panel-hover); }
 .board-area { flex-grow: 1; margin: 10px 0; min-height: 300px; }
 .board-controls { flex-direction: row; margin: 0 -5px; }
 /* First visit only: how to move, floating over the bottom of the board until the first move. */
@@ -566,14 +575,11 @@
 .app .btn--small { height: 40px; padding: 0 14px; font-size: 15px; }
 .app .btn--square { width: 48px; padding: 0; }
 .board-controls .btn { flex-grow: 1; flex-basis: 0; margin: 0 5px; }
-/* Replay buttons keep their own widths in the row; one width for Pause / Play / Again so nothing shifts. */
-.board-controls .replay-bar .btn { flex-grow: 0; flex-basis: auto; }
 /* How to play's key list: the key on the left, what it does beside it. */
 .key-list { margin-bottom: 12px; }
 .key-row { flex-direction: row; margin-bottom: 2px; }
 .key-name { width: 100px; flex-shrink: 0; font-size: 13px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .key-what { flex-grow: 1; font-size: 13px; color: var(--muted); }
-.app #replay-pause { width: 96px; padding: 0; }
 
 /* ---- Daily result ---- */
 .stat { flex-grow: 1; flex-basis: 0; min-width: 0; align-items: center; background-color: var(--input); border-radius: 12px; padding: 10px 8px; margin-right: 8px; }
@@ -742,8 +748,8 @@
 .app.app--compact.app--tutorial-done .tutorial-card { width: auto; }
 .app--compact .board-controls { margin: 0 -4px; }
 .app--compact .board-controls .btn { height: 44px; margin: 0 4px; padding: 0 6px; font-size: 15px; }
-.app--compact #replay-pause { width: 76px; }
-.app--compact .board-controls .btn--square { width: 44px; }
+.app--compact .replay-bar { height: 44px; margin: 0 4px; }
+.app--compact .replay-btn { width: 34px; }
 .app--compact .side, .app--compact .main--home .side { width: auto; margin: 0; }
 
 /* Home's tutorial gives the board and prompt the whole play area. */
