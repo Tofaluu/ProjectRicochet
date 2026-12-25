@@ -224,12 +224,16 @@ namespace Ricochet.Client.App
                 peg.AddToClassList("tutorial-peg");
                 pegs.Add(peg);
                 _tutorialPegs.Add(peg);
-                // The done screen's crew: the four robots pop up one after another.
+            }
+            for (int i = 0; i < Robot.Count; i++)
+            {
                 VisualElement pawn = Pawn("tutorial-pawn", 40f);
-                pawn.AddToClassList("is-hidden");
                 crew.Add(pawn);
                 _tutorialPawns.Add(pawn);
             }
+            crew.RegisterCallback<ClickEvent>(_ => StartCrew());
+            foreach (string key in new[] { "key-w", "key-a", "key-s", "key-d" })
+                _tutorialKeys.Add(_root.Q(key));
             _tutorialSkip = Click("tutorial-skip", () => EndTutorial(finished: false));
             _tutorialShowMe = Click("tutorial-showme", ShowMeTutorial);
             _tutorialNext = Click("tutorial-next", NextTutorialLesson);
@@ -1879,7 +1883,7 @@ namespace Ricochet.Client.App
             UsageTracker.Track(finished ? "tutorial_finish" : "tutorial_skip");
             _tutorial.End();
             _tutorialCard.RemoveFromClassList("is-visible");
-            Scratchpad.ShowHint(null);
+            ClearTutorialHints();
             Scratchpad.PlayOffline();
             _chosen = Screen.Home;
             _scrolledFor = null;
@@ -1897,15 +1901,14 @@ namespace Ricochet.Client.App
             _tutorialShown = null;
             _tutorialHintShown = null;
             _tutorialSolvedAt = _tutorialAstrayAt = -1f;
-            Scratchpad.ShowHint(null);
+            ClearTutorialHints();
             if (_tutorial.Round != null)
-                Scratchpad.ShowTutorial(_tutorial.Round, _tutorial.BestMoves, celebrateShortest: _tutorial.Lesson == TutorialState.LessonCount);
-            // The done screen's crew pops up again each time it opens.
-            foreach (VisualElement pawn in _tutorialPawns)
-                pawn.AddToClassList("is-hidden");
+                Scratchpad.ShowTutorial(_tutorial.Round, _tutorial.BestMoves, celebrateShortest: _tutorial.IsSolo);
+            _tutorialSeconds = 0f;
+            StartCrew();
         }
 
-        // Lesson 4: back to the start, with the best solution suggested one move at a time.
+        // Back to the start, with the best solution suggested one move at a time.
         private void ShowMeTutorial()
         {
             _tutorial.ShowMe();
@@ -1925,11 +1928,18 @@ namespace Ricochet.Client.App
             if (_tutorial.IsActive && !_tutorial.IsDone && Session.Round != _tutorial.Round)
             {
                 _tutorial.End(); // another board took over (the daily, a lobby): the tutorial is over
-                Scratchpad.ShowHint(null);
+                ClearTutorialHints();
             }
         }
 
-        private float _undoPulseFrom;
+        private void ClearTutorialHints()
+        {
+            Scratchpad.ShowHint(null);
+            Scratchpad.View.ShowPick(null);
+            Scratchpad.View.ShowPointer(HintPointer.None, false);
+        }
+
+        private float _undoPulseFrom, _tutorialSeconds;
 
         private void ShowTutorial()
         {
@@ -1951,7 +1961,8 @@ namespace Ricochet.Client.App
             bool done = _tutorial.IsDone;
             if (!done)
             {
-                _tutorial.Update(Session.Robots, Session.Moves.Count, Session.IsSolved);
+                _tutorialSeconds += Time.deltaTime;
+                _tutorial.Update(Session.Robots, Session.Moves.Count, Session.IsSolved, _tutorialSeconds);
                 if (_tutorial.Solved && _tutorialSolvedAt < 0f)
                     _tutorialSolvedAt = Time.time;
                 else if (!_tutorial.Solved)
@@ -1974,7 +1985,12 @@ namespace Ricochet.Client.App
                 // The hint waits for the slide to finish, so the dot shows where the robot will stop from where it stands.
                 bool pick = _tutorial.AsksToPick(Session.Selected);
                 Scratchpad.ShowHint(Session.AcceptsInput && !pick ? _tutorial.Hint : null);
-                Scratchpad.View.ShowPick(Session.AcceptsInput && pick ? _tutorial.Hint?.Robot : null);
+                Scratchpad.View.ShowPick(Session.AcceptsInput ? _tutorial.Beckoning(Session.Selected) : null);
+                Scratchpad.View.ShowPointer(_tutorial.Hint == null ? HintPointer.None : Touch ? HintPointer.Finger : HintPointer.Mouse, _tutorial.HintIsSwipe);
+                Direction? lit = Session.AcceptsInput && !pick ? _tutorial.Hint?.Direction : null;
+                Direction[] keys = { Direction.Up, Direction.Left, Direction.Down, Direction.Right };
+                for (int i = 0; i < keys.Length; i++)
+                    _tutorialKeys[i].EnableInClassList("is-lit", lit == keys[i]);
             }
 
             // The solved line waits for the burst; until then the lesson's last line stays up.
@@ -1991,20 +2007,17 @@ namespace Ricochet.Client.App
             }
             if (!done)
                 ShowTalker(newLine);
+            else
+                ShowCrew();
+            _tutorialKeys[0].parent.parent.style.display = done || Touch || Compact ? DisplayStyle.None : DisplayStyle.Flex;
 
             for (int i = 0; i < _tutorialPegs.Count; i++)
             {
-                Color color = Theme.RobotColor((RobotColor)i);
+                Color color = Theme.RobotColor((RobotColor)(i % Robot.Count));
                 bool reached = done || i < _tutorial.Lesson;
                 Color off = Palette.Current.IsLight ? new Color(0.17f, 0.13f, 0.09f, 0.18f) : new Color(0.925f, 0.871f, 0.757f, 0.18f);
                 _tutorialPegs[i].style.backgroundColor = reached ? color : off;
                 _tutorialPegs[i].EnableInClassList("is-current", !done && i == _tutorial.Lesson - 1);
-                PaintPawn(_tutorialPawns[i], color);
-                if (done && _tutorialPawns[i].ClassListContains("is-hidden"))
-                {
-                    VisualElement pawn = _tutorialPawns[i];
-                    pawn.schedule.Execute(() => pawn.RemoveFromClassList("is-hidden")).ExecuteLater(120 + 90 * i);
-                }
             }
 
             bool solved = !done && _tutorial.Solved && !celebrating;

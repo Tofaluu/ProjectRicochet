@@ -58,8 +58,9 @@ namespace ClientLogic.Tests
         [Theory]
         [InlineData(1, 1)]
         [InlineData(2, 2)]
-        [InlineData(3, 3)]
+        [InlineData(3, 2)]
         [InlineData(4, 3)]
+        [InlineData(5, 2)]
         public void EachLesson_IsSolvedInItsBestMoves(int lesson, int best)
         {
             RoundSetup round = TutorialState.Board(lesson);
@@ -70,21 +71,45 @@ namespace ClientLogic.Tests
         }
 
         [Fact]
-        public void LessonFour_NeedsYellow_AndGreenAloneTakesSix()
+        public void OnYourOwn_OneClearIdeaEach()
         {
-            RoundSetup round = TutorialState.Board(4);
-            List<Move[]> best = Shortest(round, OnBoard(round), 4);
-            Assert.All(best, s => Assert.Contains(s, m => m.Robot == Y));
-            Assert.Equal(new[] { M(Y, Direction.Left), M(G, Direction.Down), M(G, Direction.Right) }, Assert.Single(best));
-            Assert.Equal(6, Shortest(round, new[] { G }, 8)[0].Length);
+            RoundSetup line = TutorialState.Board(3), clear = TutorialState.Board(5);
+            Assert.Equal(new[] { M(G, Direction.Left), M(G, Direction.Up) }, Assert.Single(Shortest(line, OnBoard(line), 3)));
+            // Yellow may go either way.
+            List<Move[]> ways = Shortest(clear, OnBoard(clear), 3);
+            Assert.Equal(2, ways.Count);
+            Assert.All(ways, w => Assert.Equal((Y, M(G, Direction.Right)), (w[0].Robot, w[1])));
+        }
+
+        // Wherever the player wanders, the target can still be reached.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        [InlineData(5)]
+        public void NoDeadEnds(int lesson)
+        {
+            RoundSetup round = TutorialState.Board(lesson);
+            var seen = new HashSet<RobotPositions> { round.Robots };
+            var left = new Stack<RobotPositions>(seen);
+            while (left.Count > 0)
+            {
+                RobotPositions at = left.Pop();
+                Assert.NotEmpty(Shortest(new RoundSetup(round.Grid, at, 0), OnBoard(round), 8));
+                foreach (RobotColor robot in OnBoard(round))
+                    for (int d = 0; d < 4; d++)
+                        if (GameRules.TryMove(round.Grid, at, new Move(robot, (Direction)d), out RobotPositions after)
+                            && after[G] != round.Target.Position && seen.Add(after))
+                            left.Push(after);
+            }
         }
 
         [Fact]
         public void UnusedRobots_StandOffTheBoard()
         {
             Assert.Equal(new[] { G }, OnBoard(TutorialState.Board(1)));
-            Assert.Equal(new[] { R, G }, OnBoard(TutorialState.Board(3)));
-            Assert.Equal(new[] { G, Y }, OnBoard(TutorialState.Board(4)));
+            Assert.Equal(new[] { G }, OnBoard(TutorialState.Board(3)));
+            Assert.Equal(new[] { R, G }, OnBoard(TutorialState.Board(4)));
+            Assert.Equal(new[] { G, Y }, OnBoard(TutorialState.Board(5)));
         }
 
         [Fact]
@@ -93,26 +118,53 @@ namespace ClientLogic.Tests
             var t = new TutorialState();
             t.Start();
             Assert.Equal(M(G, Direction.Right), t.Hint);
-            Assert.Equal("Tap the dot and I’ll slide!", t.Line(touch: true));
-            Assert.Equal("Click the dot and I’ll slide!", t.Line(touch: false));
+            Assert.Equal("I only stop at walls! Tap the triangle to slide me there", t.Line(touch: true));
+            Assert.Equal("I only stop at walls! Click the triangle to slide me there, or press\u00A0D", t.Line(touch: false));
 
             t.Update(After(t.Round, M(G, Direction.Right)), 1, true);
             Assert.True(t.Solved);
             Assert.Null(t.Hint);
-            Assert.Equal("No brakes! Only\u00A0walls\u00A0stop\u00A0me", t.Line(true));
+            Assert.Equal("Wheee! No\u00A0brakes!", t.Line(true));
+        }
+
+        [Fact]
+        public void LessonOne_LetsThemRoam_AndLeadsBack()
+        {
+            var t = new TutorialState();
+            t.Start();
+            RobotPositions robots = After(t.Round, M(G, Direction.Up));
+            int moves = 1;
+            t.Update(robots, moves, false);
+            Assert.False(t.WentAstray);
+            Assert.Equal("I slide until something stops me! Follow\u00A0the\u00A0dot", t.Line(true));
+            while (robots[G] != t.Round.Target.Position)
+            {
+                Assert.True(GameRules.TryMove(t.Round.Grid, robots, t.Hint.Value, out robots));
+                t.Update(robots, ++moves, robots[G] == t.Round.Target.Position);
+            }
+            Assert.InRange(moves, 2, 6);
+            Assert.True(t.Solved);
         }
 
         [Fact]
         public void AWrongMove_GoesAstray()
         {
-            var t = new TutorialState();
-            t.Start();
-            Assert.True(t.Update(After(t.Round, M(G, Direction.Down)), 1, false));
+            var t = At(2);
+            Assert.True(t.Update(After(t.Round, M(G, Direction.Right)), 1, false));
             Assert.True(t.WentAstray);
-            Assert.Equal("Oops, not that way!", t.Line(true));
+            Assert.Equal("Oops, let’s try that again", t.Line(true));
             t.Update(t.Round.Robots, 0, false); // the move is taken back
             Assert.False(t.WentAstray);
-            Assert.Equal(M(G, Direction.Right), t.Hint);
+            Assert.Equal(M(G, Direction.Down), t.Hint);
+        }
+
+        private static TutorialState At(int lesson)
+        {
+            var t = new TutorialState();
+            t.Start();
+            while (t.Lesson < lesson)
+                t.NextLesson();
+            return t;
         }
 
         [Fact]
@@ -124,18 +176,17 @@ namespace ClientLogic.Tests
             Assert.Equal(M(G, Direction.Down), t.Hint);
             t.Update(After(t.Round, M(G, Direction.Down)), 1, false);
             Assert.Equal(M(G, Direction.Right), t.Hint);
-            Assert.Equal("Now right", t.Line(true));
+            Assert.True(t.HintIsSwipe);
+            Assert.Equal("Now swipe me right", t.Line(true));
+            Assert.Equal("Now right\u00A0(D)", t.Line(false));
             t.Update(After(t.Round, M(G, Direction.Down), M(G, Direction.Right)), 2, true);
             Assert.Equal("Lined up and in!", t.Line(true));
         }
 
         [Fact]
-        public void LessonThree_MissesFirst_ThenUsesRedAsTheWall()
+        public void LessonFour_MissesFirst_ThenUsesRedAsTheWall()
         {
-            var t = new TutorialState();
-            t.Start();
-            t.NextLesson();
-            t.NextLesson();
+            var t = At(4);
             RoundSetup round = t.Round;
             Assert.Equal(M(G, Direction.Right), t.Hint);
             Assert.False(t.AsksToPick(R)); // the first one is picked for them
@@ -170,80 +221,103 @@ namespace ClientLogic.Tests
         }
 
         [Fact]
-        public void LessonThree_RedFirst_SkipsTheMiss()
+        public void LessonFour_RedFirst_SkipsTheMiss()
         {
-            var t = new TutorialState();
-            t.Start();
-            t.NextLesson();
-            t.NextLesson();
+            var t = At(4);
             t.Update(After(t.Round, M(R, Direction.Up)), 1, false);
             Assert.Equal(M(G, Direction.Right), t.Hint);
             Assert.False(t.WentAstray);
         }
 
-        [Fact]
-        public void LessonFour_NoHints_ThenShowMe_AfterFiveMoves()
+        [Theory]
+        [InlineData(0, 11f, true, false)]
+        [InlineData(2, 3f, true, false)]
+        [InlineData(0, 21f, true, true)]
+        [InlineData(3, 3f, true, true)]
+        [InlineData(1, 3f, false, false)]
+        public void OnYourOwn_ANudgeThenShowMe(int moves, float seconds, bool nudge, bool showMe)
         {
-            var t = new TutorialState();
-            t.Start();
-            for (int i = 0; i < 3; i++)
-                t.NextLesson();
-            Assert.Equal(4, t.Lesson);
-            Assert.Null(t.Hint);
-            Assert.Equal("Your turn! Best\u00A0is\u00A03\u00A0moves", t.Line(true));
-            Assert.False(t.CanShowMe);
-
-            // Wandering never counts as astray here; after 5 moves the answer is offered.
-            t.Update(t.Round.Robots, 4, false);
-            Assert.False(t.WentAstray);
-            Assert.False(t.CanShowMe);
-            t.Update(t.Round.Robots, 5, false);
-            Assert.True(t.CanShowMe);
-
-            t.ShowMe();
-            t.Update(t.Round.Robots, 0, false);
-            Assert.False(t.CanShowMe);
-            Assert.Equal(M(Y, Direction.Left), t.Hint);
-            Assert.Equal("Send me left first", t.Line(true));
-            Assert.Equal(Y, t.Speaker);
-            t.Update(After(t.Round, M(Y, Direction.Left)), 1, false);
-            Assert.Equal("Now send me down", t.Line(true));
-            t.Update(After(t.Round, M(Y, Direction.Left), M(G, Direction.Down)), 2, false);
-            Assert.Equal(M(G, Direction.Right), t.Hint);
+            foreach (int lesson in new[] { 3, 5 })
+            {
+                TutorialState t = At(lesson);
+                t.Update(t.Round.Robots, moves, false, seconds);
+                Assert.Null(t.Hint);
+                Assert.False(t.WentAstray);
+                Assert.Equal((nudge, showMe), (t.Nudging, t.CanShowMe));
+            }
         }
 
         [Fact]
-        public void LessonFour_SolvedLong_OffersShowMe_SolvedBest_DoesNot()
+        public void LessonFive_YellowAsksToBeMoved()
         {
-            var t = new TutorialState();
-            t.Start();
-            for (int i = 0; i < 3; i++)
-                t.NextLesson();
-            t.Update(t.Round.Robots, 3, true);
-            Assert.Equal("3\u00A0moves! Can’t\u00A0beat\u00A0that", t.Line(true));
+            TutorialState t = At(5);
+            Assert.Equal("Your turn! Yellow’s in my\u00A0way", t.Line(true, G));
+            Assert.Null(t.Beckoning(G));
+            t.Update(After(t.Round, M(Y, Direction.Down)), 1, false, 2f); // a quick player hears it too
+            Assert.Equal("All clear! Now me", t.Line(true, Y));
+            t.Update(t.Round.Robots, 0, false, 11f);
+            Assert.Equal((Y, Y), (t.Speaker, t.Beckoning(G)));
+            Assert.Null(t.Beckoning(Y));
+            Assert.Equal("Psst, move me out of the way", t.Line(true, G));
+            t.Update(After(t.Round, M(Y, Direction.Up)), 1, false, 12f);
+            Assert.Equal(G, t.Speaker);
+            Assert.Equal("All clear! Now me", t.Line(true, Y));
+            t.Update(After(t.Round, M(Y, Direction.Right), M(G, Direction.Up)), 2, false, 13f);
+            Assert.Equal("Tricky! Try Reset, then move me first", t.Line(true, G));
+        }
+
+        [Fact]
+        public void LessonFive_ShowMe_AsksForEachRobot()
+        {
+            TutorialState t = At(5);
+            t.ShowMe();
+            t.Update(t.Round.Robots, 0, false, 30f);
+            Assert.False(t.CanShowMe);
+            Assert.Equal(Y, t.Hint?.Robot);
+            Assert.Equal("I can help! Tap\u00A0me", t.Line(true, G));
+            Assert.StartsWith("Send me ", t.Line(true, Y));
+            t.Update(After(t.Round, M(Y, Direction.Up)), 1, false, 31f);
+            Assert.Equal(M(G, Direction.Right), t.Hint);
+            Assert.Equal("My turn! Tap\u00A0me", t.Line(true, Y));
+            Assert.Equal("Send me right\u00A0(D)", t.Line(false, G));
+        }
+
+        [Fact]
+        public void SolvedLong_OffersShowMe_SolvedBest_DoesNot()
+        {
+            TutorialState t = At(5);
+            t.Update(t.Round.Robots, 2, true, 60f);
+            Assert.Equal("2\u00A0moves! Can’t\u00A0beat\u00A0that", t.Line(true));
             Assert.False(t.CanShowMe);
             t.Update(t.Round.Robots, 4, true);
-            Assert.Equal("Solved in 4! Best\u00A0is\u00A03\u00A0moves", t.Line(true));
+            Assert.Equal("Solved in 4! Best\u00A0is\u00A02\u00A0moves", t.Line(true));
             Assert.True(t.CanShowMe);
         }
 
         [Fact]
-        public void AfterLessonFour_TheDoneScreen()
+        public void AfterTheLastLesson_TheDoneScreen()
         {
-            var t = new TutorialState();
-            t.Start();
-            for (int i = 0; i < 4; i++)
-                t.NextLesson();
+            TutorialState t = At(TutorialState.LessonCount + 1);
             Assert.True(t.IsDone);
             Assert.Null(t.Round);
             Assert.Equal("Fewest moves wins!", t.Line(true));
         }
 
         [Fact]
+        public void TheChime_ANotePerRobot_ThenAChord()
+        {
+            List<RankFanfare.Note> notes = TutorialChime.Notes();
+            Assert.Equal(notes.OrderBy(n => n.At), notes);
+            Assert.Equal(new[] { R, RobotColor.Blue, G, Y }, notes.Take(4).Select(n => n.Robot));
+            Assert.All(notes, n => Assert.InRange(n.Pitch, BoardScale.Lowest, BoardScale.Highest));
+            Assert.All(notes.Skip(4), n => Assert.True(n.At >= TutorialChime.AllHop));
+        }
+
+        [Fact]
         public void Session_NeverSelectsARobotOffTheBoard()
         {
             var board = new BoardSession();
-            board.Load(TutorialState.Board(4), practice: true);
+            board.Load(TutorialState.Board(5), practice: true);
             Assert.Equal(G, board.Selected);
             board.Select(R);
             Assert.Equal(G, board.Selected);

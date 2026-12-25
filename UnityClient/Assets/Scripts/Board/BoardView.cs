@@ -7,6 +7,9 @@ using UnityEngine;
 
 namespace Ricochet.Client.Board
 {
+    /// <summary>What acts out the tutorial's suggested move.</summary>
+    public enum HintPointer { None, Finger, Mouse }
+
     /// <summary>
     /// Draws a <see cref="RoundSetup"/> with code-drawn shapes (<see cref="ShapeSprites"/>) and animates it:
     /// robots slide, squash against walls with a puff of dust, and the target robot reaching the target
@@ -130,8 +133,15 @@ namespace Ricochet.Client.Board
         private readonly SpriteRenderer[] _hintTrail = new SpriteRenderer[24];
         private RobotColor _hintRobot;
         private GridPos? _hintStop;
-        private SpriteRenderer _pickRing;
         private RobotColor? _pick;
+        // The tutorial's finger (or mouse pointer), acting out the suggested move.
+        private const int PointerOrder = 40;
+        private const float PointerSeconds = 2.2f;
+        private SpriteRenderer _pointer;
+        private HintPointer _pointerKind;
+        private bool _pointerSwipes;
+        private float _pointerFrom;
+        private Vector3 _pointerAt;
         private int _hotDot = -1;
 
         public static Vector3 CellCenter(GridPos pos) => new Vector3(pos.X + 0.5f, pos.Y + 0.5f, 0f);
@@ -285,8 +295,8 @@ namespace Ricochet.Client.Board
                 _hintTrail[i] = CreateSprite("Hint Trail", ShapeSprites.Circle, Color.white, Vector3.zero, new Vector2(HintTrailDot, HintTrailDot), GhostOrder);
                 _hintTrail[i].enabled = false;
             }
-            _pickRing = CreateSprite("Pick Ring", ShapeSprites.Ring(0.12f), Color.white, Vector3.zero, Vector2.one, GhostOrder);
-            _pickRing.enabled = false;
+            _pointer = CreateSprite("Pointer", ShapeSprites.Hand, Color.white, Vector3.zero, Vector2.one, PointerOrder);
+            _pointer.enabled = false;
             ShowRobots(robots, instant: true);
         }
 
@@ -509,6 +519,8 @@ namespace Ricochet.Client.Board
                 dot.color = hot ? Colors.RobotColor(robot) : color;
                 if (hot)
                     _hotDot = i;
+                if (hot && stops[i] == _target.Position)
+                    dot.enabled = false; // the target itself breathes instead: a dot would hide it
             }
         }
 
@@ -519,25 +531,59 @@ namespace Ricochet.Client.Board
             _hintStop = stop;
         }
 
-        /// <summary>The robot the tutorial asks the player to pick (null = none): rings spread from it.</summary>
+        /// <summary>The robot the tutorial asks the player to pick (null = none): it hops.</summary>
         public void ShowPick(RobotColor? robot) => _pick = robot;
 
-        private void AnimatePick(float time)
+        /// <summary>What acts out the hint (or the robot to pick): a finger, a mouse pointer or nothing.</summary>
+        public void ShowPointer(HintPointer kind, bool swipes) => (_pointerKind, _pointerSwipes) = (kind, swipes);
+
+        private bool AimsAtTarget => _hotDot >= 0 && _hintStop.HasValue && _target.Position == _hintStop.Value;
+
+        private void AnimatePointer(float time)
         {
+            if (_pointer == null)
+                return;
             RobotVisual robot = null;
-            bool show = _pick is RobotColor pick && _robots.TryGetValue(pick, out robot) && !robot.Moving && !robot.Exploded;
-            if (_pickRing == null)
-                return;
-            _pickRing.enabled = show;
+            bool picks = _pick is RobotColor pick && _robots.TryGetValue(pick, out robot);
+            if (!picks && _hotDot >= 0)
+                _robots.TryGetValue(_hintRobot, out robot);
+            bool show = _pointerKind != HintPointer.None && robot != null && !robot.Moving && !robot.Exploded && (picks || _hintStop.HasValue);
+            _pointer.enabled = show;
             if (!show)
+            {
+                _pointerFrom = time;
                 return;
-            float t = time / 1.2f % 1f, size = Mathf.Lerp(0.8f, 1.7f, 1f - (1f - t) * (1f - t));
-            Color ring = robot.Color;
-            ring.a = 1f - t;
-            _pickRing.color = ring;
-            _pickRing.transform.localPosition = robot.Destination;
-            _pickRing.transform.localScale = new Vector3(size, size, 1f);
+            }
+            Vector3 from = robot.Destination, to = picks ? from : CellCenter(_hintStop.Value);
+            if (to != _pointerAt)
+                (_pointerAt, _pointerFrom) = (to, time);
+            float cycle = Viewport.ReducedMotion ? 0.5f : Mathf.Max(0f, time - _pointerFrom - 0.4f) % PointerSeconds / PointerSeconds;
+            bool finger = _pointerKind == HintPointer.Finger, press;
+            Vector3 at;
+            if (_pointerSwipes && !picks && finger)
+            {
+                at = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, (cycle - 0.25f) / 0.45f));
+                press = cycle > 0.2f && cycle < 0.75f;
+            }
+            else
+            {
+                float away = 0.7f * (1f - Mathf.Clamp01(cycle / 0.35f));
+                at = to + new Vector3(away, -away, 0f);
+                press = cycle > 0.4f && cycle < 0.62f;
+            }
+            _pointer.sprite = finger ? ShapeSprites.Hand : ShapeSprites.Cursor;
+            float size = (finger ? 1.35f : 1.05f) * (press ? 0.88f : 1f);
+            Vector2 tip = (finger ? ShapeSprites.HandTip : ShapeSprites.CursorTip) * (0.5f * size);
+            var turn = Quaternion.Euler(0f, 0f, finger ? 17f : 0f);
+            _pointer.transform.localRotation = turn;
+            _pointer.transform.localScale = new Vector3(size, size, 1f);
+            _pointer.transform.localPosition = at - turn * tip;
+            _pointer.color = new Color(1f, 1f, 1f, Mathf.Clamp01(cycle / 0.12f) * Mathf.Clamp01((1f - cycle) / 0.15f));
         }
+
+        private float PickHop(RobotVisual robot, float time) =>
+            _pick is RobotColor pick && _robots.TryGetValue(pick, out RobotVisual picked) && picked == robot && !robot.Moving && !Viewport.ReducedMotion
+                ? 0.16f * Mathf.Max(0f, Mathf.Sin(time * 2f * Mathf.PI)) : 0f;
 
         // The suggested stop dot breathes, and dots march from the robot to it.
         private void AnimateHint(float time)
@@ -624,6 +670,8 @@ namespace Ricochet.Client.Board
             float faded = 0.5f * Mathf.Clamp01((look - 0.5f) / 0.5f);
             Color tile = _targetTint;
             tile.a *= 1f - faded;
+            float aim = !AimsAtTarget || reached > 0f ? 0f : Viewport.ReducedMotion ? 0.6f : 0.6f + 0.4f * Mathf.Sin(Time.time * 4f);
+            tile.a += 0.3f * aim;
             _targetTile.color = tile;
             _targetOutline.color = Color.Lerp(_targetLine, Tile, faded);
             Color symbol = _target.Robot.HasValue ? Color.Lerp(Colors.TargetColor(_target), Tile, faded) : Color.white;
@@ -654,6 +702,7 @@ namespace Ricochet.Client.Board
                 _waveShown = waving;
             }
             float size = TargetSize * (Viewport.ReducedMotion ? 1f : 1f + 0.35f * Mathf.Sin(Mathf.Clamp01(look / 0.3f) * Mathf.PI));
+            size *= 1f + 0.12f * aim;
             _targetSymbol.transform.localScale = new Vector3(size, size, 1f);
             size *= 1f + OutlineGrow;
             _targetOutline.transform.localScale = new Vector3(size, size, 1f);
@@ -707,7 +756,7 @@ namespace Ricochet.Client.Board
             foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
                 AnimateRobot(pair.Key, pair.Value, time);
             AnimateHint(time);
-            AnimatePick(time);
+            AnimatePointer(time);
 
             if (_selectionRing != null && _robots.TryGetValue(_selected, out RobotVisual selected))
             {
@@ -1001,7 +1050,7 @@ namespace Ricochet.Client.Board
             // A hop: the body lifts off its shadow and lands.
             float hop = (time - robot.HopAt) * robot.HopSpeed / robot.HopSeconds;
             float wince = Wince(robot, time);
-            robot.Body.localPosition = (hop > 0f && hop < 1f ? new Vector3(0f, HopLift(robot, hop), 0f) : Vector3.zero)
+            robot.Body.localPosition = (hop > 0f && hop < 1f ? new Vector3(0f, HopLift(robot, hop), 0f) : new Vector3(0f, PickHop(robot, time), 0f))
                 + (Viewport.ReducedMotion ? Vector3.zero : robot.WinceAlong * (WinceNudge * wince));
 
             if (robot.Halo != null)

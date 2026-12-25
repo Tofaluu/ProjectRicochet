@@ -164,6 +164,57 @@ namespace Ricochet.Client.Board
         }
 
         /// <summary>An arrow pointing up (rotate it for the other directions): a shaft under a triangular head.</summary>
+        /// <summary>A pointing hand, white with a dark outline, the finger straight up; its tip is at <see cref="HandTip"/> (-1 to 1).</summary>
+        public static Sprite Hand => Get("hand", () => Outlined(p =>
+        {
+            float finger = BoxAt(p, new Vector2(-0.24f, 0.28f), new Vector2(0.14f, 0.54f), 0.14f);
+            float fist = BoxAt(p, new Vector2(0.1f, -0.36f), new Vector2(0.48f, 0.4f), 0.2f);
+            float thumb = BoxAt(p, new Vector2(-0.42f, -0.24f), new Vector2(0.24f, 0.14f), 0.14f);
+            return Mathf.Min(finger, Mathf.Min(fist, thumb));
+        }));
+
+        public static readonly Vector2 HandTip = new Vector2(-0.24f, 0.74f);
+
+        /// <summary>A mouse pointer, white with a dark outline; its tip is at <see cref="CursorTip"/>.</summary>
+        public static Sprite Cursor => Get("cursor", () => Outlined(p => Polygon(p, CursorPoints)));
+
+        public static readonly Vector2 CursorTip = new Vector2(-0.5f, 0.82f);
+
+        private static readonly Vector2[] CursorPoints =
+        {
+            CursorTip, new Vector2(-0.5f, -0.55f), new Vector2(-0.17f, -0.25f), new Vector2(0.05f, -0.74f),
+            new Vector2(0.29f, -0.63f), new Vector2(0.07f, -0.15f), new Vector2(0.5f, -0.12f),
+        };
+
+        private static Sprite Outlined(Func<Vector2, float> sdf) => FromColor(p =>
+        {
+            const float pixel = 2f / Size, line = 0.09f;
+            float distance = sdf(p);
+            Color colour = Color.Lerp(new Color32(0x2b, 0x1a, 0x0e, 0xff), Color.white, Mathf.Clamp01(0.5f - distance / pixel));
+            colour.a = Mathf.Clamp01(0.5f - (distance - line) / pixel);
+            return colour;
+        });
+
+        private static float BoxAt(Vector2 p, Vector2 centre, Vector2 half, float radius)
+        {
+            var q = new Vector2(Mathf.Abs(p.x - centre.x) - half.x + radius, Mathf.Abs(p.y - centre.y) - half.y + radius);
+            return new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - radius;
+        }
+
+        private static float Polygon(Vector2 p, Vector2[] points)
+        {
+            float nearest = float.MaxValue;
+            bool inside = false;
+            for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+            {
+                Vector2 a = points[i], edge = points[j] - a, w = p - a;
+                nearest = Mathf.Min(nearest, (w - edge * Mathf.Clamp01(Vector2.Dot(w, edge) / edge.sqrMagnitude)).sqrMagnitude);
+                if (a.y > p.y != points[j].y > p.y && p.x < edge.x * (p.y - a.y) / edge.y + a.x)
+                    inside = !inside;
+            }
+            return Mathf.Sqrt(nearest) * (inside ? -1f : 1f);
+        }
+
         public static Sprite Arrow => Get("arrow", () => FromSdf(ArrowShape));
 
         /// <summary>

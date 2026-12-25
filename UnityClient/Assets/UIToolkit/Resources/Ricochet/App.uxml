@@ -47,6 +47,14 @@
                         <ui:Label name="tutorial-line" text="" class="tutorial-line" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement class="tutorial-keys" picking-mode="Ignore">
+                    <ui:VisualElement class="tutorial-key-row"><ui:Label name="key-w" text="W" class="tutorial-key" /></ui:VisualElement>
+                    <ui:VisualElement class="tutorial-key-row">
+                        <ui:Label name="key-a" text="A" class="tutorial-key" />
+                        <ui:Label name="key-s" text="S" class="tutorial-key" />
+                        <ui:Label name="key-d" text="D" class="tutorial-key" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
                 <ui:VisualElement class="tutorial-foot">
                     <ui:Button name="tutorial-showme" text="Show me" class="btn" />
                     <ui:Button name="tutorial-next" text="Next" class="btn btn--primary tutorial-next" />

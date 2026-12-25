@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Ricochet.Client.Game;
 using SharedLogic;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -10,6 +12,38 @@ namespace Ricochet.Client.App
         private TalkingRobot _tutorialFace;
         private VisualElement _tutorialBubble;
         private float _talkFrom;
+        private readonly List<VisualElement> _tutorialKeys = new List<VisualElement>(); // W A S D
+        private List<RankFanfare.Note> _crewNotes;
+        private float _crewTime;
+        private int _crewNote;
+
+        // The done screen's four robots, from the start.
+        private void StartCrew()
+        {
+            _crewNotes = _crewNotes ?? TutorialChime.Notes();
+            _crewTime = 0f;
+            _crewNote = 0;
+            foreach (VisualElement pawn in _tutorialPawns)
+                pawn.AddToClassList("is-hidden");
+        }
+
+        private void ShowCrew()
+        {
+            _crewTime += Time.deltaTime;
+            float hop = Mathf.Clamp01((_crewTime - TutorialChime.AllHop) / TutorialChime.HopSeconds);
+            for (int i = 0; i < _tutorialPawns.Count; i++)
+            {
+                PaintPawn(_tutorialPawns[i], Theme.RobotColor((RobotColor)i));
+                _tutorialPawns[i].EnableInClassList("is-hidden", _crewTime < TutorialChime.ArrivesAt(i));
+                _tutorialPawns[i].style.top = _still ? 0f : -16f * Mathf.Sin(hop * Mathf.PI);
+            }
+            for (; _crewNote < _crewNotes.Count && _crewNotes[_crewNote].At <= _crewTime; _crewNote++)
+            {
+                RankFanfare.Note note = _crewNotes[_crewNote];
+                if (_crewTime - note.At < 0.25f)
+                    Scratchpad.View.PlayNote(note.Pitch, note.Robot, note.Volume);
+            }
+        }
 
         private void ShowTalker(bool newLine)
         {
