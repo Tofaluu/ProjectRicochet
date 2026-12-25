@@ -470,7 +470,6 @@ namespace Ricochet.Client.App
         private string _shownRatedSquares;
         private float _giveUpAskedUntil;
         private long _ratedBoardSeen, _ratedResultSeen, _ratedLevelSeen;
-        private float _ratedSheetAt = -1f;
 
         private Label _homeDailyFreeze;
         private VisualElement _homeSaved, _homeSavedDays;
@@ -512,7 +511,7 @@ namespace Ricochet.Client.App
             _ratedWatch = Click("rated-watch", () =>
             {
                 _rated.WatchShortest();
-                _ratedSheetAt = -1f;
+                _ratedResultSeen = _rated.State.BoardId;
                 _sheetTarget = 0f;
             });
             Click("rated-done", DoneForToday);
@@ -739,17 +738,11 @@ namespace Ricochet.Client.App
             {
                 _ratedBoardSeen = rated.BoardId;
                 _giveUpAskedUntil = 0f;
-                _ratedSheetAt = -1f;
                 _sheetTarget = 0f;
             }
-            if (rated.Stage == RatedStage.Done && _ratedResultSeen != rated.BoardId && (rated.Result.Moves > 0 || Session.ReplayFinished) && !pending)
+            if (rated.Stage == RatedStage.Done && _ratedResultSeen != rated.BoardId && (rated.Result.Moves > 0 || Session.ReplayFinished) && !pending && BurstOver())
             {
                 _ratedResultSeen = rated.BoardId;
-                _ratedSheetAt = Time.time + (BigRankMove(rated) ? 0f : 1f);
-            }
-            if (_ratedSheetAt > 0f && Time.time >= _ratedSheetAt)
-            {
-                _ratedSheetAt = -1f;
                 _sheetTarget = 1f;
             }
         }

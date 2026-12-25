@@ -39,6 +39,22 @@ namespace Ricochet.Client.App
 
         private VisualElement _stage, _stageHead, _boardControls, _sheetHead;
         private Label _sheetSummary, _sheetToggle;
+        private int _burstFrame = -2;
+        private float _burstAskedAt, _burstEnds;
+
+        /// <summary>
+        /// Asked every frame after a solve: whether the board is done celebrating it, so the result can slide up over it.
+        /// The end is remembered, as the board may go back to its start before the last tiles have faded.
+        /// </summary>
+        private bool BurstOver()
+        {
+            if (Time.frameCount > _burstFrame + 1)
+                (_burstAskedAt, _burstEnds) = (Time.time, 0f);
+            _burstFrame = Time.frameCount;
+            _burstEnds = Mathf.Max(_burstEnds, Scratchpad.View.CelebrationEnds);
+            return Time.time >= (_burstEnds > 0f ? _burstEnds : _burstAskedAt + 1f); // no burst (yet): the robot may still be sliding in
+        }
+
         private float _sheetT = 1f, _sheetTarget = 1f, _sheetRange = 1f; // 0 = down (board shown), 1 = up (panel shown)
         private Screen? _sheetScreen;
         private bool _sheetDragging, _sheetMoved, _wasReplaying;

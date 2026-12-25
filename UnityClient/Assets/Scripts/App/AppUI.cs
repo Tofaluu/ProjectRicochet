@@ -1013,21 +1013,20 @@ namespace Ricochet.Client.App
             _dailyStats.style.display = loading || error ? DisplayStyle.None : DisplayStyle.Flex;
             // A new best (seen by this screen): the result moment - moves count up one per move, then the shortest
             // lands beside them, the streak pops if it grew, and the robots on the board hop.
-            if (daily.Stage == DailyStage.Playing && daily.Number > 0)
+            // Compact: all of it waits for the board's burst, then slides up over it.
+            bool newBest = solved && _momentNumber == daily.Number && daily.BestMoves != _momentBest && !_still;
+            if (newBest && Compact && !BurstOver())
+                _momentAt = float.PositiveInfinity;
+            else if (daily.Stage == DailyStage.Playing && daily.Number > 0)
             {
                 long flareAfter = 0;
                 if (_momentNumber == daily.Number && !_still)
                 {
-                    if (solved && daily.BestMoves != _momentBest)
+                    if (newBest)
                     {
-                        // Compact: the result slides up over the board once the burst is done.
-                        _momentAt = now + (Compact ? 1f : 0f);
+                        _momentAt = now;
                         if (Compact)
-                            _side.schedule.Execute(() =>
-                            {
-                                if (Current == Screen.Daily)
-                                    _sheetTarget = 1f;
-                            }).ExecuteLater(900);
+                            _sheetTarget = 1f;
                         Pop(_dailyMoves, "is-pop", (long)((_momentAt - now + CountDelay + CountStep * daily.BestMoves) * 1000), 320);
                     }
                     flareAfter = (long)((_momentAt - now + CountDelay + CountStep * daily.BestMoves + 0.3f) * 1000);
