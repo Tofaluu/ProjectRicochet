@@ -166,6 +166,12 @@ namespace Ricochet.Client.App
             // button, then into a text field, where the board stops taking keys) is off; Tab only hops between the name and
             // code fields while typing in one.
             _root.RegisterCallback<NavigationMoveEvent>(OnNavigationMove, TrickleDown.TrickleDown);
+            // Enter must not press a button that kept the focus: replaying the tutorial, it hit Skip.
+            _root.RegisterCallback<NavigationSubmitEvent>(e =>
+            {
+                if (e.target is Button)
+                    e.StopPropagation();
+            }, TrickleDown.TrickleDown);
 
             Bind();
             _root.Query<Button>(className: "btn").ForEach(AddShadow);
