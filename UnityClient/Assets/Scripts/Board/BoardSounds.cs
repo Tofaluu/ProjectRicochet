@@ -77,15 +77,16 @@ namespace Ricochet.Client.Board
             return reversed;
         }
 
-        // Wooden bars, by RobotColor: how fast they fade, a higher partial and its strength, the knock of the mallet.
-        private static (float Decay, float Partial, float Strength, float Knock) Wood(RobotColor robot)
+        // Wooden bars, by RobotColor: how fast they fade, a higher partial and its strength, the knock of the mallet, and a level
+        // that makes them equally loud.
+        private static (float Decay, float Partial, float Strength, float Knock, float Level) Wood(RobotColor robot)
         {
             switch (robot)
             {
-                case RobotColor.Red: return (9f, 3f, 0.45f, 0.22f);
-                case RobotColor.Blue: return (4f, 2f, 0.4f, 0.1f);
-                case RobotColor.Green: return (13f, 5.4f, 0.3f, 0.3f);
-                default: return (5f, 4f, 0.3f, 0.16f);
+                case RobotColor.Red: return (9f, 3f, 0.45f, 0.22f, 1.1f);
+                case RobotColor.Blue: return (4f, 2f, 0.4f, 0.1f, 0.85f);
+                case RobotColor.Green: return (13f, 5.4f, 0.3f, 0.3f, 1.4f);
+                default: return (5f, 4f, 0.3f, 0.16f, 0.9f);
             }
         }
 
@@ -99,8 +100,10 @@ namespace Ricochet.Client.Board
             if (NoteClips[index] != null)
                 return NoteClips[index];
             float frequency = (float)BoardScale.Frequency(note);
-            (float decay, float partial, float strength, float knock) = Wood(robot);
-            return NoteClips[index] = Create("Note " + note + " " + robot, 0.7f, t => 0.42f * (
+            (float decay, float partial, float strength, float knock, float level) = Wood(robot);
+            // High notes sound much louder than low ones at the same strength (at most what still doesn't distort).
+            level = 0.42f * Mathf.Min(1.6f, level * Mathf.Max(0.58f, 0.83f * Mathf.Pow(392f / frequency, 0.75f)));
+            return NoteClips[index] = Create("Note " + note + " " + robot, 0.7f, t => level * (
                 Mathf.Sin(2f * Mathf.PI * frequency * t) * Mathf.Exp(-t * decay * (0.8f + frequency / 900f))
                 + strength * Mathf.Sin(2f * Mathf.PI * frequency * partial * t) * Mathf.Exp(-t * 32f)
                 + knock * (Random.value * 2f - 1f) * Mathf.Exp(-t * 260f)

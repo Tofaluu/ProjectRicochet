@@ -72,7 +72,7 @@ namespace Ricochet.Client.Board
         [SerializeField] private GameTheme _theme;
         [Tooltip("Sound effects volume (0 = silent).")]
         [Range(0f, 1f)]
-        [SerializeField] private float _volume = 0.5f;
+        [SerializeField] private float _volume = 0.25f;
 
         private readonly Dictionary<RobotColor, RobotVisual> _robots = new Dictionary<RobotColor, RobotVisual>();
         private readonly List<Particle> _particles = new List<Particle>();
@@ -1050,6 +1050,8 @@ namespace Ricochet.Client.Board
                             robot.Look = robot.LookAfterRewind.Value;
                         robot.LookAfterRewind = null;
                         robot.LastRewind = null;
+                        if (!PlayerSettings.MusicalBoard)
+                            PlayTile(WorldToCell(robot.Destination), color, SoftNote, 0f);
                     }
                 }
             }
@@ -1145,7 +1147,10 @@ namespace Ricochet.Client.Board
                 Play(BoardSounds.Thud, 0.25f);
             }
             else
+            {
                 Play(BoardSounds.Thud, 0.8f);
+                PlayTile(WorldToCell(robot.Destination), color, SoftNote, 0f);
+            }
             Bump(robot);
 
             if (WorldToCell(robot.Destination) == _target.Position && _target.AcceptsRobot(color))
@@ -1218,7 +1223,7 @@ namespace Ricochet.Client.Board
                 (robot.HopAt, robot.HopSpeed, robot.HopSeconds, robot.HopBack) = (hopAt, 1f, GrandHopSeconds, false);
             }
             Play(BoardSounds.Boom, 0.5f);
-            Play(BoardSounds.Success, 0.7f);
+            Play(BoardSounds.Success, 0.5f);
         }
 
         private void ShowRankWave(float time)
@@ -1379,6 +1384,7 @@ namespace Ricochet.Client.Board
 
         // ---- The board as an instrument: a solve's tune, and with PlayerSettings.MusicalBoard every move ----
 
+        private const float SoftNote = 0.22f; // under a landing's thud
         private const float LitSeconds = 0.5f;
         // Tiles lit by the note they just played, and the notes still to come after a solve.
         private readonly List<(SpriteRenderer Tile, float At, Color Color)> _lit = new List<(SpriteRenderer, float, Color)>();
@@ -1488,10 +1494,10 @@ namespace Ricochet.Client.Board
         }
 
         /// <summary>A countdown second (3, 2, 1).</summary>
-        public void PlayTick() => Play(BoardSounds.Tick, 0.8f);
+        public void PlayTick() => Play(BoardSounds.Tick, 0.6f);
 
         /// <summary>The board arrived after a countdown.</summary>
-        public void PlayStart() => Play(BoardSounds.Start, 0.8f);
+        public void PlayStart() => Play(BoardSounds.Start, 0.45f);
 
         // ---- Short-lived effect sprites ----
 
@@ -1772,7 +1778,7 @@ namespace Ricochet.Client.Board
         }
 
         /// <summary>Another player locked in a new best solution.</summary>
-        public void PlayOpponentSolved() => Play(BoardSounds.OpponentSolved, 0.8f);
+        public void PlayOpponentSolved() => Play(BoardSounds.OpponentSolved, 0.5f);
 
         /// <summary>A skip/done vote, or the board was skipped.</summary>
         public void PlaySkip() => Play(BoardSounds.Skip, 0.8f);

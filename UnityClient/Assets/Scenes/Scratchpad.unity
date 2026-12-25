@@ -245,7 +245,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Ricochet.Client::Ricochet.Client.Board.BoardView
   _slideSpeed: 50
   _theme: {fileID: 11400000, guid: ad578699253788146b9792d34401d227, type: 2}
-  _volume: 0.5
+  _volume: 0.25
 --- !u!4 &208475586
 Transform:
   m_ObjectHideFlags: 0
