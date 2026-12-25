@@ -54,6 +54,9 @@ namespace BackendServer.Services
         public double Rating { get; set; }
         public double Deviation { get; set; }
         public double Best { get; set; }
+
+        /// <summary>The rank they hold, as the rating it starts at (<see cref="RatingRules.RankAt"/>); 0 = by the rating alone.</summary>
+        public int RankFrom { get; set; }
         public int Played { get; set; }
         public DateTime? LastPlayedUtc { get; set; }
 
@@ -87,6 +90,7 @@ namespace BackendServer.Services
         /// <summary>0 = from another device's rating, before the two were merged: left out of the history.</summary>
         public double RatingAfter { get; set; }
         public double BestBefore { get; set; }
+        public int RankBefore { get; set; }
         public int SpeedPoints { get; set; }
     }
 }

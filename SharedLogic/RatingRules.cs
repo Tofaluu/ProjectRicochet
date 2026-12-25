@@ -146,6 +146,20 @@ namespace SharedLogic
             return LevelOf(rating).Name + (division > 0 ? " " + division : "");
         }
 
+        // How far below their rank's start a player keeps it, so one bad board right after a new rank doesn't take it away.
+        private const int RankCushion = 30;
+
+        /// <summary>
+        /// The rank a player holds at a rating, as the rating it starts at (1100 = "Skilled 2").
+        /// <paramref name="held"/> is the one they had; 0 = none yet.
+        /// </summary>
+        public static int RankAt(int rating, int held = 0)
+        {
+            RatingLevel level = LevelOf(rating);
+            int from = level.Index == LevelCount - 1 ? level.From : DivisionFrom(level, DivisionOf(rating));
+            return from < held && rating >= held - RankCushion ? held : from;
+        }
+
         public static Rating NewPlayer => new Rating(StartRating, StartDeviation);
 
         public static RatedOutcome Outcome(int moves, int shortest)

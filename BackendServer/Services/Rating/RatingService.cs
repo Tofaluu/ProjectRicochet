@@ -165,7 +165,7 @@ namespace BackendServer.Services
                 {
                     // Equal ratings, as shown, share a place.
                     Rank = entries.Count > 0 && entries[^1].Rating == Shown(player.Rating) ? entries[^1].Rank : entries.Count + 1,
-                    Name = await _daily.ListedNameAsync(player.GuestId), Rating = Shown(player.Rating), Best = Shown(player.Best),
+                    Name = await _daily.ListedNameAsync(player.GuestId), Rating = Shown(player.Rating), RankFrom = RankOf(player),
                     IsMe = player.GuestId == guestId,
                 });
             return new RatingLeaderboard
@@ -204,6 +204,7 @@ namespace BackendServer.Services
                     Seconds = play.Seconds,
                     BoardRating = Shown(play.BoardRating),
                     BestBefore = Shown(play.BestBefore),
+                    RankBefore = play.RankBefore,
                     Status = await StatusAsync(guestId, player),
                 };
             }
@@ -223,9 +224,10 @@ namespace BackendServer.Services
             var play = new RatedPlayRecord
             {
                 GuestId = player.GuestId, BoardId = board.Id, AtUtc = now, Moves = moves, Solution = moves > 0 ? moveData : null,
-                RatingBefore = mine.Value, RatingAfter = after.Value, BestBefore = player.Best,
+                RatingBefore = mine.Value, RatingAfter = after.Value, BestBefore = player.Best, RankBefore = RankOf(player),
                 Seconds = seconds, BoardRating = its.Value, SpeedPoints = after.Shown - RatingRules.After(mine, its, outcome, 0, player.Played).Shown,
             };
+            player.RankFrom = RatingRules.RankAt(after.Shown, play.RankBefore);
             player.Rating = after.Value;
             player.Deviation = after.Deviation;
             player.Best = Math.Max(player.Best, after.Value);
@@ -266,10 +268,13 @@ namespace BackendServer.Services
 
         private static int Shown(double rating) => new Rating(rating, 0).Shown;
 
+        private static int RankOf(RatedPlayerRecord player) => RatingRules.RankAt(Shown(player.Rating), player.RankFrom);
+
         private async Task<RatingStatus> StatusAsync(string guestId, RatedPlayerRecord? player) => new()
         {
             Rating = Shown(player?.Rating ?? RatingRules.StartRating),
             Best = Shown(player?.Best ?? RatingRules.StartRating),
+            RankFrom = player == null ? RatingRules.RankAt((int)RatingRules.StartRating) : RankOf(player),
             Played = player?.Played ?? 0,
             Waiting = player?.BoardId != null,
             History = player == null || player.Played == 0 ? Array.Empty<int>() : await HistoryAsync(guestId),

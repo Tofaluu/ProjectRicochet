@@ -321,6 +321,9 @@ namespace BackendServer.Migrations
                     b.Property<int>("Moves")
                         .HasColumnType("integer");
 
+                    b.Property<int>("RankBefore")
+                        .HasColumnType("integer");
+
                     b.Property<double>("RatingAfter")
                         .HasColumnType("double precision");
 
@@ -369,6 +372,9 @@ namespace BackendServer.Migrations
 
                     b.Property<double>("PlayedSeconds")
                         .HasColumnType("double precision");
+
+                    b.Property<int>("RankFrom")
+                        .HasColumnType("integer");
 
                     b.Property<double>("Rating")
                         .HasColumnType("double precision");

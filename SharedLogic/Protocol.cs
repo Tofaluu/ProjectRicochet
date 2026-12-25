@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 20;
+        public const int ProtocolVersion = 21;
 
         // Client -> server
 
@@ -446,8 +446,11 @@ namespace SharedLogic
     {
         public int Rating { get; set; }
 
-        /// <summary>The highest so far: it sets the player's level, which is never lost.</summary>
+        /// <summary>The highest so far.</summary>
         public int Best { get; set; }
+
+        /// <summary>The rank they hold now, as the rating it starts at (<see cref="RatingRules.RankAt"/>).</summary>
+        public int RankFrom { get; set; }
 
         /// <summary>Rated boards finished.</summary>
         public int Played { get; set; }
@@ -499,8 +502,8 @@ namespace SharedLogic
         public string Name { get; set; }
         public int Rating { get; set; }
 
-        /// <summary>The highest so far: it sets the level.</summary>
-        public int Best { get; set; }
+        /// <summary>As in <see cref="RatingStatus.RankFrom"/>.</summary>
+        public int RankFrom { get; set; }
         public bool IsMe { get; set; }
     }
 
@@ -525,8 +528,11 @@ namespace SharedLogic
         /// <summary>The board's rating when it was played.</summary>
         public int BoardRating { get; set; }
 
-        /// <summary>The highest rating before this board (to tell a new level).</summary>
+        /// <summary>The highest rating before this board (to tell a rank reached for the first time).</summary>
         public int BestBefore { get; set; }
+
+        /// <summary>The rank held before this board, as in <see cref="RatingStatus.RankFrom"/>.</summary>
+        public int RankBefore { get; set; }
 
         public RatingStatus Status { get; set; }
     }

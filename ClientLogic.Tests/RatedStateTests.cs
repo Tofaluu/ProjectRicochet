@@ -19,11 +19,11 @@ namespace ClientLogic.Tests
             return state;
         }
 
-        private static RatingStatus Status(int rating, int best) => new RatingStatus { Rating = rating, Best = best, Played = 5, History = new[] { 1180, rating } };
+        private static RatingStatus Status(int rating, int best, int held = 0) => new RatingStatus { Rating = rating, Best = best, RankFrom = RatingRules.RankAt(rating, held), Played = 5, History = new[] { 1180, rating } };
 
-        private static RatedResult Result(int moves, int rating, int best, int bestBefore) => new RatedResult
+        private static RatedResult Result(int moves, int rating, int best, int bestBefore, int held = 1250) => new RatedResult
         {
-            Id = 7, Moves = moves, Shortest = MoveCodec.Encode(Best), Change = 9, SpeedPoints = moves == Best.Length ? 4 : 0, Seconds = 42, BoardRating = 1180, BestBefore = bestBefore, Status = Status(rating, best),
+            Id = 7, Moves = moves, Shortest = MoveCodec.Encode(Best), Change = 9, SpeedPoints = moves == Best.Length ? 4 : 0, Seconds = 42, BoardRating = 1180, BestBefore = bestBefore, RankBefore = held, Status = Status(rating, best, held),
         };
 
         [Fact]
@@ -84,6 +84,35 @@ namespace ClientLogic.Tests
             state.Finish(Best, 30f);
             state.OnResult(Result(Best.Length, 1403, 1410, 1410)); // been there before
             Assert.Null(state.NewLevel);
+            Assert.Equal(1, state.RankMove);
+            Assert.Equal("You're Expert 1 now!", state.Detail);
+        }
+
+        [Fact]
+        public void ARankIsLost_ALittleBelowItsStart()
+        {
+            RatedState state = Playing();
+            state.Finish(new Move[0], 30f);
+            state.OnResult(Result(0, 1371, 1410, 1410, held: 1400));
+            Assert.Equal(0, state.RankMove);
+            Assert.Equal("Expert 1 \u00b7 162 to go", RatedState.LevelLine(state.Status));
+            Assert.Equal("", RatedState.BestLine(state.Status));
+            state = Playing();
+            state.Finish(new Move[0], 30f);
+            state.OnResult(Result(0, 1369, 1410, 1410, held: 1400));
+            Assert.Equal(-1, state.RankMove);
+            Assert.Null(state.NewLevel);
+            Assert.Equal($"The shortest was {Best.Length}.", state.Detail);
+            Assert.Equal("Skilled 3 \u00b7 31 to Expert", RatedState.LevelLine(state.Status));
+            Assert.Equal("Best: Expert 1", RatedState.BestLine(state.Status));
+        }
+
+        [Fact]
+        public void AStatusFromBeforeRanksCouldBeLost_GetsOne()
+        {
+            var state = new RatedState();
+            state.OnStatus(new RatingStatus { Rating = 1120, Best = 1500 });
+            Assert.Equal(1100, state.Status.RankFrom);
         }
 
         [Fact]
@@ -105,16 +134,16 @@ namespace ClientLogic.Tests
             Assert.Equal("Board rated 1,180 · 0:42 · +4 for speed", state.Facts);
 
             Assert.Equal("Skilled 3 · 148 to Expert", RatedState.LevelLine(Status(1252, 1252)));
-            Assert.Equal("Skilled 2 · 170 to go", RatedState.LevelLine(Status(1080, 1120))); // the rank stays
+            Assert.Equal("Skilled 2 · 170 to go", RatedState.LevelLine(Status(1080, 1120, 1100))); // the rank stays
             Assert.Equal("Grandmaster", RatedState.LevelLine(Status(2210, 2210)));
-            Assert.Equal(0.5f, RatedState.Progress(1325, 1325), 2);
-            Assert.Equal(0f, RatedState.Progress(1080, 1120));
-            Assert.Equal(1f, RatedState.Progress(2180, 2210));
+            Assert.Equal(0.5f, RatedState.Progress(1325, 1250), 2);
+            Assert.Equal(0f, RatedState.Progress(1080, 1100));
+            Assert.Equal(1f, RatedState.Progress(2180, 2200));
             Assert.Equal("1,240", RatedState.Number(1240));
 
             state = Playing();
             state.Finish(Best, 30f);
-            state.OnResult(Result(Best.Length + 1, 1255, 1255, 1245)); // a new division: no new level, but said
+            state.OnResult(Result(Best.Length + 1, 1255, 1255, 1245, held: 1100)); // a new division: no new level, but said
             Assert.Null(state.NewLevel);
             Assert.Equal("You're Skilled 3 now!", state.Detail);
             Assert.Equal(new[] { "+3", "\u22128", "0" }, new[] { 3, -8, 0 }.Select(RatedState.Signed));

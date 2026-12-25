@@ -42,7 +42,7 @@ namespace BackendServer.Services
             RatedPlayerRecord waiting = into?.BoardId != null ? into : from;
             return (new RatedPlayerRecord
             {
-                GuestId = guestId, Rating = kept.Rating, Deviation = kept.Deviation, Best = kept.Best,
+                GuestId = guestId, Rating = kept.Rating, Deviation = kept.Deviation, Best = kept.Best, RankFrom = kept.RankFrom,
                 Played = from.Played + (into?.Played ?? 0), LastPlayedUtc = kept.LastPlayedUtc,
                 BoardId = waiting.BoardId, PlayedSeconds = waiting.PlayedSeconds, ClockSinceUtc = waiting.ClockSinceUtc,
             }, fromWins);
@@ -51,7 +51,7 @@ namespace BackendServer.Services
         public static RatedPlayRecord Move(RatedPlayRecord play, string guestId, bool counts) => new()
         {
             GuestId = guestId, BoardId = play.BoardId, AtUtc = play.AtUtc, Moves = play.Moves, Solution = play.Solution,
-            RatingBefore = play.RatingBefore, RatingAfter = counts ? play.RatingAfter : 0, BestBefore = play.BestBefore,
+            RatingBefore = play.RatingBefore, RatingAfter = counts ? play.RatingAfter : 0, BestBefore = play.BestBefore, RankBefore = play.RankBefore,
             Seconds = play.Seconds, BoardRating = play.BoardRating, SpeedPoints = play.SpeedPoints,
         };
     }
@@ -188,7 +188,7 @@ namespace BackendServer.Services
 
         private static RatedPlayerRecord Copy(RatedPlayerRecord p) => new()
         {
-            GuestId = p.GuestId, Rating = p.Rating, Deviation = p.Deviation, Best = p.Best, Played = p.Played,
+            GuestId = p.GuestId, Rating = p.Rating, Deviation = p.Deviation, Best = p.Best, RankFrom = p.RankFrom, Played = p.Played,
             LastPlayedUtc = p.LastPlayedUtc, BoardId = p.BoardId, PlayedSeconds = p.PlayedSeconds, ClockSinceUtc = p.ClockSinceUtc,
         };
 

@@ -86,6 +86,23 @@ public class RatingTests
     });
 
     [Fact]
+    public Task ARank_IsLostALittleBelowItsStart() => OnBothAsync(async store =>
+    {
+        var (rating, _, _, _) = await CreateAsync(store);
+        async Task<RatedResult> GiveUpAt(double at, int held)
+        {
+            await store.SavePlayerAsync(new RatedPlayerRecord { GuestId = Alice, Rating = at, Deviation = 60, Best = 460, RankFrom = held, Played = 40 });
+            return await rating.FinishAsync(Alice, (await rating.GetBoardAsync(Alice)).Id, Array.Empty<byte>());
+        }
+        RatedResult kept = await GiveUpAt(401, 400), lost = await GiveUpAt(370.6, 400);
+        Assert.True(kept.Status.Rating < 400 && lost.Status.Rating < 370);
+        Assert.Equal((400, 400), (kept.RankBefore, kept.Status.RankFrom));
+        Assert.Equal((400, 300), (lost.RankBefore, lost.Status.RankFrom));
+        Assert.Equal(300, (await rating.GetStatusAsync(Alice)).RankFrom);
+        Assert.Equal(300, Assert.Single((await rating.GetLeaderboardAsync(Alice)).Top).RankFrom);
+    });
+
+    [Fact]
     public Task GivingUp_Loses_AndTheBestStays() => OnBothAsync(async store =>
     {
         var (rating, _, _, time) = await CreateAsync(store);

@@ -52,15 +52,21 @@ namespace Ricochet.Client.Game
         /// <summary>The level this board brought them to for the first time, else null.</summary>
         public RatingLevel NewLevel { get; private set; }
 
+        /// <summary>1 = this board brought them up a rank or division, -1 = down, 0 = neither.</summary>
+        public int RankMove => Result == null || Result.RankBefore == 0 ? 0 : Math.Sign(Result.Status.RankFrom - Result.RankBefore);
+
         public static RatingStatus NewPlayer() => new RatingStatus
         {
-            Rating = (int)RatingRules.StartRating, Best = (int)RatingRules.StartRating, History = new int[0],
+            Rating = (int)RatingRules.StartRating, Best = (int)RatingRules.StartRating, RankFrom = RatingRules.RankAt((int)RatingRules.StartRating), History = new int[0],
         };
 
         public void OnStatus(RatingStatus status)
         {
-            if (status != null && status.Rating > 0)
-                Status = status;
+            if (status == null || status.Rating <= 0)
+                return;
+            if (status.RankFrom == 0) // remembered from before ranks could be lost
+                status.RankFrom = RatingRules.RankAt(status.Rating);
+            Status = status;
         }
 
         public void BeginLoading()
@@ -124,7 +130,7 @@ namespace Ricochet.Client.Game
                 return;
             Result = result;
             Shortest = MoveCodec.Decode(result.Shortest ?? new byte[0]);
-            RatingLevel level = RatingRules.LevelOf(result.Status.Best);
+            RatingLevel level = RatingRules.LevelOf(result.Status.RankFrom);
             NewLevel = level.Index > RatingRules.LevelOf(result.BestBefore).Index ? level : null;
             Stage = RatedStage.Done;
             Error = null;
@@ -164,8 +170,7 @@ namespace Ricochet.Client.Game
             get
             {
                 if (Result == null) return "";
-                string rank = RatingRules.RankName(Result.Status.Best);
-                if (RatingRules.RankName(Result.BestBefore) != rank) return $"You're {rank} now!";
+                if (RankMove > 0) return $"You're {RatingRules.RankName(Result.Status.RankFrom)} now!";
                 int over = Result.Moves - Shortest.Length;
                 if (Result.Moves == 0) return $"The shortest was {Shortest.Length}.";
                 return over <= 0 ? "" : over == 1 ? $"The shortest was {Shortest.Length}. So close." : $"The shortest was {Shortest.Length}.";
@@ -177,7 +182,7 @@ namespace Ricochet.Client.Game
             + (Result.Moves > 0 ? $" · {DailyState.Clock(Result.Seconds)}" : "")
             + (Result.SpeedPoints > 0 ? $" · {Signed(Result.SpeedPoints)} for speed" : "");
 
-        public string ShareText(string link) => $"I made {RatingRules.LevelOf(Status.Best).Name} on Ricochet: {Number(Status.Rating)}\n{link}";
+        public string ShareText(string link) => $"I made {RatingRules.LevelOf(Status.RankFrom).Name} on Ricochet: {Number(Status.Rating)}\n{link}";
 
         /// <summary>"1,240".</summary>
         public static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
@@ -188,20 +193,24 @@ namespace Ricochet.Client.Game
         /// <summary>"Skilled 2 · 60 to go", "Skilled 3 · 60 to Expert"; the top level is just its name.</summary>
         public static string LevelLine(RatingStatus status)
         {
-            RatingLevel level = RatingRules.LevelOf(status.Best);
-            int division = RatingRules.DivisionOf(status.Best);
+            RatingLevel level = RatingRules.LevelOf(status.RankFrom);
+            int division = RatingRules.DivisionOf(status.RankFrom);
             if (division == 0)
                 return level.Name;
             int next = RatingRules.DivisionFrom(level, division + 1);
             string goal = division < RatingRules.Divisions ? "go" : RatingRules.LevelOf(next).Name;
-            return $"{RatingRules.RankName(status.Best)} · {next - status.Rating} to {goal}";
+            return $"{RatingRules.RankName(status.RankFrom)} · {next - status.Rating} to {goal}";
         }
 
+        /// <summary>"Best: Expert 2" for someone who was higher once, else empty.</summary>
+        public static string BestLine(RatingStatus status) =>
+            RatingRules.RankAt(status.Best) > status.RankFrom ? "Best: " + RatingRules.RankName(status.Best) : "";
+
         /// <summary>How far a rating is through its player's division, 0-1 (the top level is always full).</summary>
-        public static float Progress(int rating, int best)
+        public static float Progress(int rating, int rankFrom)
         {
-            RatingLevel level = RatingRules.LevelOf(best);
-            int division = RatingRules.DivisionOf(best);
+            RatingLevel level = RatingRules.LevelOf(rankFrom);
+            int division = RatingRules.DivisionOf(rankFrom);
             if (division == 0)
                 return 1f;
             float from = RatingRules.DivisionFrom(level, division), to = RatingRules.DivisionFrom(level, division + 1);

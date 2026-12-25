@@ -82,6 +82,25 @@ public class RatingRulesTests
         Assert.True(RatingRules.After(new Rating(949, 60), new Rating(949, 120), RatedOutcome.OneOver).Shown >= 950); // not the early ones
     }
 
+    [Theory]
+    [InlineData(300, 0, 300)]
+    [InlineData(120, 0, 300)] // below every rank
+    [InlineData(399, 0, 300)]
+    [InlineData(400, 300, 400)]
+    [InlineData(370, 400, 400)]
+    [InlineData(369, 400, 300)]
+    [InlineData(1370, 1400, 1400)]
+    [InlineData(1369, 1400, 1250)]
+    [InlineData(1369, 0, 1250)]
+    [InlineData(2170, 2200, 2200)]
+    [InlineData(2169, 2200, 2066)]
+    [InlineData(2900, 1250, 2200)]
+    public void ARank_IsKeptALittleBelowItsStart(int rating, int held, int rank)
+    {
+        Assert.Equal(rank, RatingRules.RankAt(rating, held));
+        Assert.Equal(rank, RatingRules.RankAt(rank)); // a rank's start is in that rank
+    }
+
     [Fact]
     public void NearALine_BoardsOfBothLevelsAreDealt()
     {
