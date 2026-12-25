@@ -566,6 +566,7 @@ namespace Ricochet.Client.Scratchpad
             StopReplay();
             Session.Load(round, practice, seed);
             _boardView.ShowHint(RobotColor.Green, null);
+            _boardView.ShowPick(null);
             _boardView.Build(round, Session.Robots);
             if (deal && !Ricochet.Client.App.Viewport.ReducedMotion)
                 _boardView.DealIn();

@@ -139,6 +139,7 @@ namespace ClientLogic.Tests
             t.NextLesson();
             RoundSetup round = t.Round;
             Assert.Equal(M(G, Direction.Right), t.Hint);
+            Assert.False(t.AsksToPick(R)); // the first one is picked for them
 
             t.Update(After(round, M(G, Direction.Right)), 1, false);
             Assert.True(t.Overshooting);
@@ -148,10 +149,16 @@ namespace ClientLogic.Tests
 
             t.Update(round.Robots, 0, false); // undo
             Assert.Equal(M(R, Direction.Up), t.Hint);
-            Assert.Equal("Move red up first.", t.Line(true));
+            Assert.True(t.AsksToPick(G)); // green is still selected
+            Assert.Equal("Now tap red.", t.Line(true, G));
+            Assert.Equal("Now click red.", t.Line(false, G));
+            Assert.False(t.AsksToPick(R));
+            Assert.Equal("Move red up first.", t.Line(true, R));
 
             t.Update(After(round, M(R, Direction.Up)), 1, false);
             Assert.Equal(M(G, Direction.Right), t.Hint);
+            Assert.Equal("Now tap green.", t.Line(true, R));
+            Assert.Equal("Now green right.", t.Line(true, G));
             t.Update(After(round, M(R, Direction.Up), M(G, Direction.Right)), 2, false);
             Assert.Equal(M(G, Direction.Down), t.Hint);
             Assert.Equal("Now down.", t.Line(true));

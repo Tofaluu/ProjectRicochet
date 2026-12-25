@@ -1955,16 +1955,18 @@ namespace Ricochet.Client.App
                 if (!Equals(_tutorial.Hint, _tutorialHintShown))
                 {
                     _tutorialHintShown = _tutorial.Hint;
-                    if (_tutorial.RobotToSelect is RobotColor robot && Session.AcceptsInput)
+                    if (_tutorial.RobotToSelect is RobotColor robot && Session.AcceptsInput && !_tutorial.AsksToPick(Session.Selected))
                         Scratchpad.SelectRobot(robot);
                 }
                 // The hint waits for the slide to finish, so the dot shows where the robot will stop from where it stands.
-                Scratchpad.ShowHint(Session.AcceptsInput ? _tutorial.Hint : null);
+                bool pick = _tutorial.AsksToPick(Session.Selected);
+                Scratchpad.ShowHint(Session.AcceptsInput && !pick ? _tutorial.Hint : null);
+                Scratchpad.View.ShowPick(Session.AcceptsInput && pick ? _tutorial.Hint?.Robot : null);
             }
 
             // The solved line waits for the burst; until then the lesson's last line stays up.
             bool celebrating = _tutorial.Solved && Time.time - _tutorialSolvedAt <= 1.2f;
-            string line = done ? "Fewest moves wins." : celebrating ? _tutorialLine.text : _tutorial.Line(Touch || Compact);
+            string line = done ? "Fewest moves wins." : celebrating ? _tutorialLine.text : _tutorial.Line(Touch || Compact, Session.Selected);
             if (line != _tutorialShown)
             {
                 _tutorialShown = line;

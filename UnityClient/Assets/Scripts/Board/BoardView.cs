@@ -128,6 +128,8 @@ namespace Ricochet.Client.Board
         private readonly SpriteRenderer[] _hintTrail = new SpriteRenderer[24];
         private RobotColor _hintRobot;
         private GridPos? _hintStop;
+        private SpriteRenderer _pickRing;
+        private RobotColor? _pick;
         private int _hotDot = -1;
 
         public static Vector3 CellCenter(GridPos pos) => new Vector3(pos.X + 0.5f, pos.Y + 0.5f, 0f);
@@ -289,6 +291,8 @@ namespace Ricochet.Client.Board
                 _hintTrail[i] = CreateSprite("Hint Trail", ShapeSprites.Circle, Color.white, Vector3.zero, new Vector2(HintTrailDot, HintTrailDot), GhostOrder);
                 _hintTrail[i].enabled = false;
             }
+            _pickRing = CreateSprite("Pick Ring", ShapeSprites.Ring(0.12f), Color.white, Vector3.zero, Vector2.one, GhostOrder);
+            _pickRing.enabled = false;
             ShowRobots(robots, instant: true);
         }
 
@@ -447,6 +451,26 @@ namespace Ricochet.Client.Board
         {
             _hintRobot = robot;
             _hintStop = stop;
+        }
+
+        /// <summary>The robot the tutorial asks the player to pick (null = none): rings spread from it.</summary>
+        public void ShowPick(RobotColor? robot) => _pick = robot;
+
+        private void AnimatePick(float time)
+        {
+            RobotVisual robot = null;
+            bool show = _pick is RobotColor pick && _robots.TryGetValue(pick, out robot) && !robot.Moving && !robot.Exploded;
+            if (_pickRing == null)
+                return;
+            _pickRing.enabled = show;
+            if (!show)
+                return;
+            float t = time / 1.2f % 1f, size = Mathf.Lerp(0.8f, 1.7f, 1f - (1f - t) * (1f - t));
+            Color ring = robot.Color;
+            ring.a = 1f - t;
+            _pickRing.color = ring;
+            _pickRing.transform.localPosition = robot.Destination;
+            _pickRing.transform.localScale = new Vector3(size, size, 1f);
         }
 
         // The suggested stop dot breathes, and dots march from the robot to it.
@@ -632,6 +656,7 @@ namespace Ricochet.Client.Board
             foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
                 AnimateRobot(pair.Key, pair.Value, time);
             AnimateHint(time);
+            AnimatePick(time);
 
             if (_selectionRing != null && _robots.TryGetValue(_selected, out RobotVisual selected))
             {

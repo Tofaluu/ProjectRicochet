@@ -55,6 +55,10 @@ namespace Ricochet.Client.Game
 
         public int Moves { get; private set; }
 
+        /// <summary>Lesson 3 uses two robots: from its second move on, the player picks the next one themselves.</summary>
+        public bool AsksToPick(RobotColor selected) =>
+            Lesson == 3 && (Moves > 0 || _overshot) && Hint is Move next && next.Robot != selected;
+
         /// <summary>The robot to select for the player (the hint's, else the lesson's target robot).</summary>
         public RobotColor? RobotToSelect => Hint?.Robot ?? Round?.Target.Robot;
 
@@ -143,8 +147,10 @@ namespace Ricochet.Client.Game
         public string Kicker => IsDone ? "" : $"Lesson {Lesson} of {LessonCount} · {LessonTitle}";
 
         /// <summary>The one line for the player, worded for a touch screen or a mouse.</summary>
-        public string Line(bool touch)
+        public string Line(bool touch, RobotColor? selected = null)
         {
+            if (selected is RobotColor current && AsksToPick(current))
+                return $"Now {(touch ? "tap" : "click")} {Hint.Value.Robot.ToString().ToLowerInvariant()}.";
             if (WentAstray)
                 return "Not that way.";
             if (Overshooting)
