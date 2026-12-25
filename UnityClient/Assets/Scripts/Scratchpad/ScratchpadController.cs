@@ -185,10 +185,18 @@ namespace Ricochet.Client.Scratchpad
                     continue;
                 }
                 Session.ReplayNextMove();
+                MarkPerfectEnd();
                 _boardView.ShowSelection(Session.Selected);
                 _boardView.ShowRobots(Session.Robots, instant: false);
                 yield return Wait(segment.StepSeconds);
             }
+        }
+
+        // The last move of the player's own shortest solve gets the full celebration again.
+        private void MarkPerfectEnd()
+        {
+            if (Session.CurrentReplay.IsPerfect && Session.ReplayStep == Session.CurrentReplay.Moves.Count)
+                _boardView.MarkShortest();
         }
 
         // Like WaitForSeconds, but the clock stops while the replay is paused.
@@ -240,6 +248,8 @@ namespace Ricochet.Client.Scratchpad
             Session.SetReplayPaused(true);
             if (direction > 0 ? Session.ReplayStepForward() : Session.ReplayStepBack())
             {
+                if (direction > 0)
+                    MarkPerfectEnd();
                 _boardView.ShowSelection(Session.Selected);
                 // Forward slides like the replay; back slides back along the same path, without the bump.
                 _boardView.ShowRobots(Session.Robots, instant: false, quiet: direction < 0);
@@ -599,8 +609,8 @@ namespace Ricochet.Client.Scratchpad
             }
         }
 
-        // Nobody could solve the board in fewer moves. The search is usually about a millisecond; a rare hard board
-        // that takes longer gets the normal celebration.
+        // Nobody could solve the board in fewer moves. The search is quick up to about 9 moves; a harder board that takes
+        // too long gets the normal celebration, unless whoever is listening to Solved knows better (the daily does).
         private bool IsShortest(int moves)
         {
             if (_tutorial)
