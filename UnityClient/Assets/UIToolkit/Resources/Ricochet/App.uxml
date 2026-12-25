@@ -40,9 +40,13 @@
                     <ui:VisualElement name="tutorial-pegs" class="tutorial-pegs" />
                     <ui:Button name="tutorial-skip" text="Skip" class="tutorial-skip" />
                 </ui:VisualElement>
-                <ui:Label name="tutorial-kicker" text="" class="tutorial-kicker" />
                 <ui:VisualElement name="tutorial-crew" class="tutorial-crew" />
-                <ui:Label name="tutorial-line" text="" class="tutorial-line" />
+                <ui:VisualElement name="tutorial-talk" class="tutorial-talk">
+                    <ui:VisualElement name="tutorial-bubble" class="tutorial-bubble">
+                        <ui:VisualElement class="tutorial-tail" />
+                        <ui:Label name="tutorial-line" text="" class="tutorial-line" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
                 <ui:VisualElement class="tutorial-foot">
                     <ui:Button name="tutorial-showme" text="Show me" class="btn" />
                     <ui:Button name="tutorial-next" text="Next" class="btn btn--primary tutorial-next" />

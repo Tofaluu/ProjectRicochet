@@ -322,8 +322,8 @@
 /* First visit only: how to move, floating over the bottom of the board until the first move. */
 .board-tip { position: absolute; display: none; padding: 4px 16px; border-radius: 10px; background-color: rgba(18, 20, 31, 0.88); color: #ecebf5; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); -unity-text-align: middle-center; }
 .board-tip.is-visible { display: flex; }
-/* The tutorial's card: lesson pegs + Skip, the lesson, one big line, then Show me / Next (the done screen: crew, line, two buttons). */
-.tutorial-card { display: none; width: 340px; flex-shrink: 0; margin-left: 24px; padding: 14px 18px 18px; border-radius: 18px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); }
+/* The tutorial's card: lesson pegs + Skip, the robot and what it says, then Show me / Next (the done screen: crew, line, two buttons). */
+.tutorial-card { display: none; width: 390px; flex-shrink: 0; margin-left: 24px; padding: 14px 18px 18px; border-radius: 18px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); }
 .tutorial-card.is-visible { display: flex; }
 .tutorial-head { flex-direction: row; align-items: center; justify-content: space-between; }
 .tutorial-pegs { flex-direction: row; align-items: center; }
@@ -332,12 +332,14 @@
 .tutorial-peg.is-current { width: 36px; height: 16px; border-radius: 5px; border-width: 3px; border-color: var(--bg); margin-left: -3px; margin-right: 5px; }
 .app .tutorial-skip { height: 36px; padding: 0 4px 0 12px; margin: 0; background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--muted); font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .tutorial-skip:hover { color: var(--text); }
-.tutorial-kicker { margin-top: 6px; font-size: 12px; letter-spacing: 1px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-/* One line, big; the same room whatever it says, so the card never jumps. */
-.tutorial-line { margin-top: 8px; min-height: 64px; font-size: 24px; white-space: normal; color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); transition-property: opacity, translate; transition-duration: 0.18s; transition-timing-function: ease-out; }
-.tutorial-line.is-warning { color: var(--daily-text); }
-/* A new line rises in (is-fresh is set for one frame). */
-.tutorial-line.is-fresh { opacity: 0; translate: 0 6px; transition-duration: 0s; }
+/* The same room whatever is said, so the card never jumps. */
+.tutorial-talk { flex-direction: row; align-items: center; margin-top: 8px; min-height: 92px; }
+.tutorial-face { flex-shrink: 0; }
+.tutorial-bubble { flex-shrink: 1; margin-left: 20px; padding: 10px 14px; border-radius: 10px; background-color: var(--text); transform-origin: left center; transition-property: opacity, scale; transition-duration: 0.18s; transition-timing-function: ease-out; }
+.tutorial-tail { position: absolute; left: -6px; top: 50%; width: 14px; height: 14px; margin-top: -7px; rotate: 45deg; background-color: var(--text); }
+.tutorial-line { font-size: 21px; white-space: normal; color: var(--panel); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+/* A new line pops out (is-fresh is set for one frame). */
+.tutorial-bubble.is-fresh { opacity: 0; scale: 0.92 0.92; transition-duration: 0s; }
 .tutorial-sub { display: none; margin-top: 10px; font-size: 17px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); -unity-text-align: middle-center; }
 .tutorial-crew { display: none; flex-direction: row; justify-content: center; margin: 18px 0 26px; }
 .tutorial-pawn { margin: 0 7px; transition-property: translate, opacity; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
@@ -348,7 +350,10 @@
 .app .tutorial-foot .tutorial-next { flex-grow: 1; margin-right: 0; }
 .app .tutorial-foot .tutorial-wide { flex-grow: 1; margin: 12px 0 0 0; }
 /* The done screen: no board, the card in the middle. */
-.tutorial-card.is-done .tutorial-line { min-height: 0; margin-top: 0; font-size: 34px; -unity-text-align: middle-center; }
+.tutorial-card.is-done .tutorial-face, .tutorial-card.is-done .tutorial-tail { display: none; }
+.tutorial-card.is-done .tutorial-talk { min-height: 0; margin: 0; justify-content: center; }
+.tutorial-card.is-done .tutorial-bubble { margin: 0; padding: 0; background-color: rgba(0, 0, 0, 0); }
+.tutorial-card.is-done .tutorial-line { font-size: 34px; color: var(--text); -unity-text-align: middle-center; }
 .tutorial-card.is-done .tutorial-sub, .tutorial-card.is-done .tutorial-crew { display: flex; }
 .tutorial-card.is-done .tutorial-foot { flex-direction: column; margin-top: 22px; }
 .tutorial-card.is-done .tutorial-head { display: none; }
@@ -538,7 +543,7 @@
 .screen { transition-property: opacity, translate; transition-duration: 0.18s; transition-timing-function: ease-out; }
 .screen.is-entering { opacity: 0; translate: 0 8px; transition-duration: 0s; }
 /* Reduced motion (the browser's setting): no movement anywhere. */
-.app--still .screen, .app--still .home-bar, .app--still .home-pawn, .app--still .home-daily-streak, .app--still .tutorial-line, .app--still .tutorial-pawn, .app--still .rating-fill, .app--still .rating-gain { transition-duration: 0s; }
+.app--still .screen, .app--still .home-bar, .app--still .home-pawn, .app--still .home-daily-streak, .app--still .tutorial-bubble, .app--still .tutorial-pawn, .app--still .rating-fill, .app--still .rating-gain { transition-duration: 0s; }
 .pill { padding: 5px 12px; border-radius: 8px; font-size: 14px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .pill--daily { background-color: var(--daily-soft); color: var(--daily-text); }
 .row { flex-direction: row; align-items: center; }
@@ -731,7 +736,8 @@
 .app--compact .board-area { flex-grow: 0; min-height: 0; margin: 6px 0; }
 .app--compact .board-tip { white-space: normal; }
 .app--compact .tutorial-card { padding: 10px 14px 12px; }
-.app--compact .tutorial-line { font-size: 20px; min-height: 52px; margin-top: 4px; }
+.app--compact .tutorial-talk { margin-top: 2px; min-height: 88px; }
+.app--compact .tutorial-line { font-size: 20px; }
 .app.app--compact .tutorial-foot .btn { height: 46px; font-size: 16px; }
 .app.app--compact.app--tutorial-done .tutorial-card { width: auto; }
 .app--compact .board-controls { margin: 0 -4px; }

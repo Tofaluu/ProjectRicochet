@@ -54,7 +54,7 @@ namespace Ricochet.Client.App
         private VisualElement _tutorialCard;
         private readonly List<VisualElement> _tutorialPegs = new List<VisualElement>();
         private readonly List<VisualElement> _tutorialPawns = new List<VisualElement>();
-        private Label _tutorialKicker, _tutorialLine;
+        private Label _tutorialLine;
         private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialPuzzle, _tutorialHome;
         private const string TutorialDoneKey = "Ricochet.TutorialDone";
 
@@ -220,7 +220,10 @@ namespace Ricochet.Client.App
             _banner = _root.Q<Label>("banner");
             _boardTip = _root.Q<Label>("board-tip");
             _tutorialCard = _root.Q("tutorial-card");
-            _tutorialKicker = _root.Q<Label>("tutorial-kicker");
+            _tutorialFace = new TalkingRobot();
+            _tutorialFace.AddToClassList("tutorial-face");
+            _root.Q("tutorial-talk").Insert(0, _tutorialFace);
+            _tutorialBubble = _root.Q("tutorial-bubble");
             _tutorialLine = _root.Q<Label>("tutorial-line");
             VisualElement pegs = _root.Q("tutorial-pegs"), crew = _root.Q("tutorial-crew");
             for (int i = 0; i < TutorialState.LessonCount; i++)
@@ -2018,17 +2021,17 @@ namespace Ricochet.Client.App
             // The solved line waits for the burst; until then the lesson's last line stays up.
             bool celebrating = _tutorial.Solved && Time.time - _tutorialSolvedAt <= 1.2f;
             string line = done ? "Fewest moves wins!" : celebrating ? _tutorialLine.text : _tutorial.Line(Touch || Compact, Session.Selected);
-            if (line != _tutorialShown)
+            bool newLine = line != _tutorialShown;
+            if (newLine)
             {
                 _tutorialShown = line;
                 _tutorialLine.text = line;
-                // Rise in: start hidden for a frame, then let the transition bring it up.
-                _tutorialLine.AddToClassList("is-fresh");
-                _tutorialLine.schedule.Execute(() => _tutorialLine.RemoveFromClassList("is-fresh")).ExecuteLater(16);
+                // Pop out: start hidden for a frame, then let the transition bring it up.
+                _tutorialBubble.AddToClassList("is-fresh");
+                _tutorialBubble.schedule.Execute(() => _tutorialBubble.RemoveFromClassList("is-fresh")).ExecuteLater(16);
             }
-            _tutorialLine.EnableInClassList("is-warning", !done && (_tutorial.WentAstray || _tutorial.Overshooting));
-            _tutorialKicker.text = _tutorial.Kicker.ToUpperInvariant();
-            _tutorialKicker.style.display = done ? DisplayStyle.None : DisplayStyle.Flex;
+            if (!done)
+                ShowTalker(newLine);
 
             for (int i = 0; i < _tutorialPegs.Count; i++)
             {

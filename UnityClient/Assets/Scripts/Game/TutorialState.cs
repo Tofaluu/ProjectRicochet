@@ -19,7 +19,6 @@ namespace Ricochet.Client.Game
         // Lesson 4 offers the answer after this many moves without solving it.
         private const int ShowMeAfter = 5;
 
-        private static readonly string[] Titles = { "Sliding", "Lining up", "Blockers", "On your own" };
         private static readonly int[] Best = { 1, 2, 3, 3 };
 
         private bool _overshot;
@@ -35,10 +34,12 @@ namespace Ricochet.Client.Game
         public RoundSetup Round { get; private set; }
 
         public int BestMoves => Lesson >= 1 && Lesson <= LessonCount ? Best[Lesson - 1] : 0;
-        public string LessonTitle => Lesson >= 1 && Lesson <= LessonCount ? Titles[Lesson - 1] : "";
 
         /// <summary>The move to suggest now (its stop dot pulses), or null.</summary>
         public Move? Hint { get; private set; }
+
+        /// <summary>The robot saying the line: the one to move next, else the target robot.</summary>
+        public RobotColor Speaker { get; private set; }
 
         /// <summary>The robots are off the lesson's path: say so, then take the move back.</summary>
         public bool WentAstray { get; private set; }
@@ -86,6 +87,7 @@ namespace Ricochet.Client.Game
             _overshot = false;
             ShowingMe = false;
             Hint = null;
+            Speaker = RobotColor.Green;
             WentAstray = Overshooting = Solved = CanShowMe = false;
             Moves = 0;
             if (Round != null)
@@ -137,20 +139,23 @@ namespace Ricochet.Client.Game
                         break;
                 }
             }
+            // A wrong move's "oops" stays with whoever was talking.
+            if (!WentAstray)
+                Speaker = Hint?.Robot ?? RobotColor.Green;
             CanShowMe = Lesson == LessonCount && !ShowingMe && (solved ? moves > BestMoves : moves >= ShowMeAfter);
 
             return !Equals(Hint, hintBefore) || WentAstray != astrayBefore || Overshooting != overBefore || Solved != solvedBefore
                 || CanShowMe != showBefore || Moves != movesBefore;
         }
 
-        /// <summary>"Lesson 3 of 4 · Blockers".</summary>
-        public string Kicker => IsDone ? "" : $"Lesson {Lesson} of {LessonCount} · {LessonTitle}";
-
-        /// <summary>The one line for the player, worded for a touch screen or a mouse.</summary>
+        /// <summary>What the <see cref="Speaker"/> says, worded for a touch screen or a mouse.</summary>
         public string Line(bool touch, RobotColor? selected = null)
         {
             if (selected is RobotColor current && AsksToPick(current))
-                return $"Now {(touch ? "tap" : "click")} {Hint.Value.Robot.ToString().ToLowerInvariant()}";
+            {
+                string tapMe = touch ? "Tap\u00A0me" : "Click\u00A0me";
+                return (Hint.Value.Robot == RobotColor.Red ? "I can help! " : "My turn! ") + tapMe;
+            }
             if (WentAstray)
                 return "Oops, not that way!";
             if (Overshooting)
@@ -158,18 +163,18 @@ namespace Ricochet.Client.Game
             switch (Lesson)
             {
                 case 1:
-                    return Solved ? "No brakes! Only a wall stops it" : (touch ? "Tap the dot to slide green" : "Click the dot to slide green");
+                    return Solved ? "No brakes! Only\u00A0walls\u00A0stop\u00A0me" : (touch ? "Tap the dot and I’ll slide!" : "Click the dot and I’ll slide!");
                 case 2:
-                    return Solved ? "Lined up and in!" : Moves == 0 ? "Send green down" : "Now right";
+                    return Solved ? "Lined up and in!" : Moves == 0 ? "Send me down" : "Now right";
                 case 3:
                     if (Solved) return "Robots make good walls too!";
-                    if (Moves == 0) return _overshot ? "Send red up first" : "Slide green right";
-                    return Hint is Move m && m.Direction == Direction.Down ? "Now down" : "Now green right";
+                    if (Moves == 0) return _overshot ? "Now send me up" : "Slide me right";
+                    return Hint is Move m && m.Direction == Direction.Down ? "Now down" : "Thanks, Red! Now right";
                 case 4:
-                    if (Solved) return Moves <= BestMoves ? "3 moves! Can’t beat that" : $"Solved in {Moves}! Best is {BestMoves} moves";
+                    if (Solved) return Moves <= BestMoves ? "3\u00A0moves! Can’t\u00A0beat\u00A0that" : $"Solved in {Moves}! Best\u00A0is\u00A0{BestMoves}\u00A0moves";
                     if (Hint is Move hint)
-                        return hint.Robot == RobotColor.Yellow ? "Yellow left first" : hint.Direction == Direction.Down ? "Now green down" : "Now right";
-                    return $"Your turn! Best is {BestMoves} moves";
+                        return hint.Robot == RobotColor.Yellow ? "Send me left first" : hint.Direction == Direction.Down ? "Now send me down" : "Now right";
+                    return $"Your turn! Best\u00A0is\u00A0{BestMoves}\u00A0moves";
                 default:
                     return "Fewest moves wins!";
             }
