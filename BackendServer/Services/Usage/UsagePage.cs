@@ -1,71 +1,193 @@
+using System.Net;
 using System.Text;
 
 namespace BackendServer.Services
 {
-    /// <summary>The private stats page (<c>/api/stats?key=...</c>): a plain table, no scripts or outside resources.</summary>
+    /// <summary>The private stats page (<c>/api/stats?key=...</c>): plain HTML, no scripts or outside resources.</summary>
     public static class UsagePage
     {
-        public static string Render(UsageSummary summary)
+        public static string Render(UsageSummary summary, IReadOnlyList<FeedbackRecord>? feedback = null, TimeZoneInfo? zone = null)
         {
             IReadOnlyList<UsageDay> days = summary.Days;
+            UsageDay today = days[0];
+            UsageDay? yesterday = days.Count > 1 ? days[1] : null;
             var html = new StringBuilder();
             html.Append("""
                 <!doctype html><html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
                 <title>Ricochet usage</title>
                 <style>
-                  body { font-family: system-ui, sans-serif; margin: 24px 16px; background: #1b1d2a; color: #e8e6f0; }
-                  h1 { font-size: 20px; } p { color: #a9a6b8; font-size: 14px; }
-                  table { border-collapse: collapse; font-size: 14px; }
-                  th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid #343748; }
-                  th:first-child, td:first-child { text-align: left; }
-                  th { color: #a9a6b8; font-weight: 600; }
+                  :root { color-scheme: dark; --bg: #1f1914; --panel: #2b231c; --track: #382e25; --line: #4a3d31; --text: #fbf0d9; --muted: #c8b697; --new: #4a80ec; --back: #bd8a10; }
+                  * { box-sizing: border-box; }
+                  body { font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1080px; padding: 24px 16px 48px; background: var(--bg); color: var(--text); }
+                  h1 { font-size: 24px; margin: 0 0 16px; } h2 { font-size: 17px; margin: 0 0 2px; }
+                  p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+                  section { background: var(--panel); border-radius: 10px; padding: 18px; margin-top: 16px; min-width: 0; }
+                  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+                  .tiles section { margin: 0; padding: 14px 18px; }
+                  .tiles b { display: block; font-size: 34px; line-height: 1.15; }
+                  .tiles small { color: var(--muted); font-size: 13px; }
+                  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+                  .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 6px 0 0; } .key + span { margin-right: 14px; }
+                  .new { background: var(--new); } .back { background: var(--back); }
+                  .chart { display: flex; align-items: flex-end; height: 190px; border-bottom: 1px solid var(--line); }
+                  .chart div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+                  .chart div:hover { background: var(--track); }
+                  .chart i { display: block; width: 60%; max-width: 24px; } .chart i + i { margin-top: 2px; }
+                  .chart i:first-of-type { border-radius: 4px 4px 0 0; }
+                  .chart b { font-size: 13px; margin-bottom: 3px; }
+                  .days { display: flex; color: var(--muted); font-size: 12px; margin-top: 5px; } .days span { flex: 1; text-align: center; min-width: 0; }
+                  .bar { display: grid; grid-template-columns: 124px 1fr 34px; gap: 10px; align-items: center; margin: 9px 0; }
+                  .bar .track { height: 16px; } .bar i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--new); }
+                  .bar b { text-align: right; } .bar small { grid-column: 2 / 4; margin-top: -8px; color: var(--muted); }
+                  .big { display: flex; gap: 32px; margin-bottom: 8px; } .big b { display: block; font-size: 28px; line-height: 1.2; }
+                  .big small { color: var(--muted); font-size: 13px; }
+                  .message { background: var(--track); border-radius: 8px; padding: 10px 14px; margin-top: 10px; } .message div { white-space: pre-wrap; overflow-wrap: anywhere; }
+                  .message small { color: var(--muted); }
+                  table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+                  th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+                  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
+                  th { color: var(--muted); font-weight: 600; white-space: normal; vertical-align: bottom; }
                   tr.total td, tr.all td { font-weight: 700; }
-                  tr.total td { border-top: 2px solid #4a4e66; }
                   .wrap { overflow-x: auto; }
-                  .online { font-size: 16px; color: #e8e6f0; }
+                  @media (max-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; gap: 12px; } .pair { grid-template-columns: 1fr; } .days span:nth-child(even) { visibility: hidden; } }
                 </style></head><body>
                 <h1>Ricochet usage</h1>
+
                 """);
-            html.Append("<p class=\"online\">Online now: <b>").Append(summary.OnlineNow).Append("</b></p>\n");
+
+            html.Append("<div class=\"tiles\">");
+            Tile(html, "Online now", summary.OnlineNow, today.PeakOnline > 0 ? $"most today: {today.PeakOnline}" : "");
+            Tile(html, "Players today", today.Players, Was(yesterday?.Players));
+            Tile(html, "New today", today.NewPlayers, Was(yesterday?.NewPlayers));
+            Tile(html, "Daily solves today", today.DailySolves, Was(yesterday?.DailySolves));
+            html.Append("</div>\n");
+
+            html.Append("<section><h2>Players per day</h2><p><i class=\"key back\"></i><span>Returning</span><i class=\"key new\"></i><span>New</span></p>");
+            PlayersChart(html, days);
+            html.Append("</section>\n<div class=\"pair\">");
+
+            html.Append("<section><h2>Do new players come back?</h2>");
+            html.Append("<p>Players who were new in the last ").Append(days.Count).Append(" days, once the time was up.</p><div class=\"big\">");
+            Back(html, "the next day", days, d => d.BackNextDay);
+            Back(html, "within a week", days, d => d.BackWithinWeek);
+            html.Append("</div></section>\n");
+
+            html.Append("<section><h2>Daily reminders</h2><p>Last ").Append(days.Count).Append(" days.</p><div class=\"big\">");
+            Big(html, summary.RemindersOn.Players.ToString(), "players turned them on");
+            Big(html, summary.ReminderOpens.Times.ToString(), $"visits from one, by {Count(summary.ReminderOpens.Players, "player")}");
+            html.Append("</div></section>\n");
+
+            html.Append("<section><h2>What they play</h2><p>Different players in the last ").Append(days.Count).Append(" days.</p>");
+            string[] units = { "solve", "puzzle", "lobby join", "solve" };
+            int most = Math.Max(1, summary.Modes.Select(m => m.Players).DefaultIfEmpty(0).Max());
+            for (int i = 0; i < summary.Modes.Count; i++)
+                Bar(html, summary.Modes[i], most, Count(summary.Modes[i].Times, units[i]));
+            html.Append("</section>\n");
+
+            html.Append("<section><h2>Where new players stop</h2><p>Players who started the tutorial in the last ").Append(days.Count).Append(" days.</p>");
+            int started = Math.Max(1, summary.Tutorial.Select(t => t.Players).DefaultIfEmpty(0).First());
+            foreach (UsageShare step in summary.Tutorial)
+                Bar(html, step, started, null);
+            html.Append("</section></div>\n");
+
+            Feedback(html, feedback ?? Array.Empty<FeedbackRecord>(), zone ?? TimeZoneInfo.FindSystemTimeZoneById("America/Toronto"));
+
             html.Append("""
-                <p>Days in Toronto time, newest first. Devices marked internal (?internal=1) are left out.
-                Players = different devices; new = first seen that day. Online = the game open and visible in the last
-                2 minutes; peak = the most at once that day (blank before it was tracked). Sign-ins = signing in to an
-                account that already existed (new accounts are counted on their own). In the totals, players = different
-                devices over the whole span (someone back on 5 days counts once) and peak = the busiest day's.</p>
+                <section><h2>Every day</h2>
+                <p>Toronto time. Your own devices (?internal=1) are left out. A player is a device. Online = the game open and visible in the
+                last 2 minutes. In the totals, someone back on 5 days counts once, and peak is the busiest day's.</p>
                 <div class="wrap"><table>
-                <tr><th>Day</th><th>Peak online</th><th>Players</th><th>New</th><th>Returning</th><th>Visits</th><th>Practice solves</th>
-                <th>Lobby joins</th><th>Daily opened</th><th>Daily solved</th>
-                <th>Tutorial started</th><th>Tutorial finished</th><th>Tutorial skipped</th><th>New accounts</th><th>Sign-ins</th></tr>
+                <tr><th>Day</th><th>Peak online</th><th>Players</th><th>New</th><th>Returning</th><th>Visits</th>
+                <th>Daily opened</th><th>Daily solved</th><th>Puzzles</th><th>Practice solves</th><th>Lobby joins</th>
+                <th>Tutorial started</th><th>Tutorial finished</th><th>Tutorial skipped</th>
+                <th>Reminders on</th><th>From a reminder</th><th>New accounts</th><th>Sign-ins</th></tr>
+
                 """);
             foreach (UsageDay d in days)
-                Row(html, d.Day.ToString("ddd MMM d"), d.PeakOnline > 0 ? d.PeakOnline : null, d.Players, d.NewPlayers, d.ReturningPlayers, d.Visits, d.PracticeSolves,
-                    d.LobbyJoins, d.DailyOpens, d.DailySolves, d.TutorialStarts, d.TutorialFinishes, d.TutorialSkips,
-                    d.NewAccounts, d.SignIns);
+                Row(html, "", d.Day.ToString("ddd MMM d"), d.PeakOnline > 0 ? d.PeakOnline : null, d.Players, d.NewPlayers, d.ReturningPlayers, d.Visits,
+                    d.DailyOpens, d.DailySolves, d.RatedBoards, d.PracticeSolves, d.LobbyJoins, d.TutorialStarts, d.TutorialFinishes, d.TutorialSkips,
+                    d.RemindersOn, d.ReminderOpens, d.NewAccounts, d.SignIns);
             Total(html, $"Last {days.Count} days", summary.Recent, "total");
             Total(html, "All time", summary.AllTime, "all");
-            html.Append("</table></div></body></html>");
+            html.Append("</table></div></section></body></html>");
             return html.ToString();
         }
 
-        private static void Total(StringBuilder html, string label, UsageTotals t, string cssClass)
+        // Written by strangers: always encoded.
+        private static void Feedback(StringBuilder html, IReadOnlyList<FeedbackRecord> feedback, TimeZoneInfo zone)
         {
-            html.Append("<tr class=\"").Append(cssClass).Append("\">");
-            Row(html, label, t.PeakOnline > 0 ? t.PeakOnline : null, t.Players, t.NewPlayers, null, t.Visits, t.PracticeSolves,
-                t.LobbyJoins, t.DailyOpens, t.DailySolves, t.TutorialStarts, t.TutorialFinishes, t.TutorialSkips,
-                t.NewAccounts, t.SignIns, open: false);
+            html.Append("<section><h2>Feedback</h2>");
+            if (feedback.Count == 0)
+                html.Append("<p>No messages yet.</p>");
+            foreach (FeedbackRecord f in feedback)
+            {
+                DateTime at = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(f.AtUtc, DateTimeKind.Utc), zone);
+                string from = string.Join(" · ", new[] { at.ToString("ddd MMM d, h:mm tt"), f.Device, f.Internal ? "your device" : "", f.Email ?? "" }.Where(s => s.Length > 0));
+                html.Append("<div class=\"message\"><small>").Append(WebUtility.HtmlEncode(from)).Append("</small><div>")
+                    .Append(WebUtility.HtmlEncode(f.Text)).Append("</div></div>");
+            }
+            html.Append("</section>\n");
         }
 
-        private static void Row(StringBuilder html, string label, int? peak, int? players, int? newPlayers, int? returning, int visits,
-            int practice, int lobbies, int dailyOpens, int dailySolves, int tutorialStarts, int tutorialFinishes, int tutorialSkips,
-            int newAccounts, int signIns, bool open = true)
+        private static string Count(int n, string unit) => $"{n} {unit}{(n == 1 ? "" : "s")}";
+
+        private static string Was(int? yesterday) => yesterday is int n ? $"yesterday: {n}" : "";
+
+        private static void Tile(StringBuilder html, string label, int value, string note) =>
+            html.Append("<section><small>").Append(label).Append("</small><b>").Append(value).Append("</b><small>").Append(note).Append("</small></section>");
+
+        // Oldest first, returning on top of new.
+        private static void PlayersChart(StringBuilder html, IReadOnlyList<UsageDay> days)
         {
-            if (open)
-                html.Append("<tr>");
-            html.Append("<td>").Append(label).Append("</td>");
-            foreach (int? v in new[] { peak, players, newPlayers, returning, visits, practice, lobbies, dailyOpens, dailySolves, tutorialStarts,
-                tutorialFinishes, tutorialSkips, newAccounts, signIns })
+            int top = Math.Max(1, days.Max(d => d.Players));
+            html.Append("<div class=\"chart\">");
+            foreach (UsageDay d in days.Reverse())
+            {
+                html.Append($"<div title=\"{d.Day:ddd MMM d}: {Count(d.Players, "player")}, {d.NewPlayers} new, {d.ReturningPlayers} returning\">");
+                if (d.Players > 0)
+                    html.Append("<b>").Append(d.Players).Append("</b>");
+                foreach ((int n, string css) in new[] { (d.ReturningPlayers, "back"), (d.NewPlayers, "new") })
+                    if (n > 0)
+                        html.Append($"<i class=\"{css}\" style=\"height:{150 * n / top}px\"></i>");
+                html.Append("</div>");
+            }
+            html.Append("</div><div class=\"days\">");
+            foreach (UsageDay d in days.Reverse())
+                html.Append("<span>").Append(d.Day.ToString("MMM d")).Append("</span>");
+            html.Append("</div>");
+        }
+
+        private static void Back(StringBuilder html, string when, IReadOnlyList<UsageDay> days, Func<UsageDay, int?> back)
+        {
+            List<UsageDay> over = days.Where(d => back(d) != null).ToList();
+            int came = over.Sum(d => back(d)!.Value), of = over.Sum(d => d.NewPlayers);
+            Big(html, of > 0 ? $"{Math.Round(100.0 * came / of)}%" : "–", of > 0 ? $"{when} ({came} of {of})" : $"{when} (no data yet)");
+        }
+
+        private static void Big(StringBuilder html, string value, string label) =>
+            html.Append("<div><b>").Append(value).Append("</b><small>").Append(label).Append("</small></div>");
+
+        private static void Bar(StringBuilder html, UsageShare share, int top, string? note)
+        {
+            html.Append("<div class=\"bar\"><span>").Append(share.Label).Append("</span><div class=\"track\">");
+            if (share.Players > 0)
+                html.Append($"<i style=\"width:{Math.Min(100, 100 * share.Players / top)}%\"></i>");
+            html.Append("</div><b>").Append(share.Players).Append("</b>");
+            if (note != null)
+                html.Append("<small>").Append(note).Append("</small>");
+            html.Append("</div>");
+        }
+
+        private static void Total(StringBuilder html, string label, UsageTotals t, string cssClass) =>
+            Row(html, cssClass, label, t.PeakOnline > 0 ? t.PeakOnline : null, t.Players, t.NewPlayers, null, t.Visits,
+                t.DailyOpens, t.DailySolves, t.RatedBoards, t.PracticeSolves, t.LobbyJoins, t.TutorialStarts, t.TutorialFinishes, t.TutorialSkips,
+                t.RemindersOn, t.ReminderOpens, t.NewAccounts, t.SignIns);
+
+        private static void Row(StringBuilder html, string cssClass, string label, params int?[] values)
+        {
+            html.Append("<tr class=\"").Append(cssClass).Append("\"><td>").Append(label).Append("</td>");
+            foreach (int? v in values)
                 html.Append("<td>").Append(v?.ToString() ?? "").Append("</td>");
             html.Append("</tr>\n");
         }

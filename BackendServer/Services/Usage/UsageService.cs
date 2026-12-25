@@ -60,26 +60,46 @@ namespace BackendServer.Services
     /// <summary>One day on the stats page (non-internal players only). <c>PeakOnline</c> is 0 for days before it was tracked.</summary>
     public sealed record UsageDay(DateOnly Day, int Players, int NewPlayers, int ReturningPlayers, int Visits,
         int PracticeSolves, int LobbyJoins, int DailyOpens, int DailySolves, int TutorialStarts, int TutorialFinishes,
-        int TutorialSkips, int PeakOnline, int NewAccounts, int SignIns);
+        int TutorialSkips, int PeakOnline, int NewAccounts, int SignIns, int RatedBoards = 0, int RemindersOn = 0, int ReminderOpens = 0)
+    {
+        /// <summary>How many of the day's new players came back: null while the time isn't up yet.</summary>
+        public int? BackNextDay { get; init; }
+        public int? BackWithinWeek { get; init; }
+    }
+
+    /// <summary>Different players over the page's days who did something, and how often.</summary>
+    public sealed record UsageShare(string Label, int Players, int Times);
 
     /// <summary>
     /// Totals over a span of days: <c>Players</c> = different devices over the whole span (a player back on 5 days counts
     /// once), <c>NewPlayers</c> = first seen within it, <c>PeakOnline</c> = the highest day's peak.
     /// </summary>
     public sealed record UsageTotals(int Players, int NewPlayers, int Visits, int PracticeSolves, int LobbyJoins, int DailyOpens,
-        int DailySolves, int TutorialStarts, int TutorialFinishes, int TutorialSkips, int PeakOnline, int NewAccounts, int SignIns)
+        int DailySolves, int TutorialStarts, int TutorialFinishes, int TutorialSkips, int PeakOnline, int NewAccounts, int SignIns,
+        int RatedBoards = 0, int RemindersOn = 0, int ReminderOpens = 0)
     {
         public static UsageTotals From(int players, int newPlayers, Func<string, int> count, int peak) =>
             new(players, newPlayers, count("visit"), count("practice_solve"), count("lobby_join"), count("daily_open"),
                 count("daily_solve"), count("tutorial_start"), count("tutorial_finish"), count("tutorial_skip"), peak,
-                count(UsageService.AccountNew), count(UsageService.SignIn));
+                count(UsageService.AccountNew), count(UsageService.SignIn), count("rated_board"), count("reminder_on"), count("reminder_open"));
     }
 
     /// <summary>Every non-internal event ever, counted by the store: different players, events per kind, the highest daily peak.</summary>
     public sealed record UsageCounts(int Players, IReadOnlyDictionary<string, int> Kinds, int PeakOnline);
 
     /// <summary>The stats page's data: players online right now, the last days, their totals and the all-time totals.</summary>
-    public sealed record UsageSummary(int OnlineNow, IReadOnlyList<UsageDay> Days, UsageTotals Recent, UsageTotals AllTime);
+    public sealed record UsageSummary(int OnlineNow, IReadOnlyList<UsageDay> Days, UsageTotals Recent, UsageTotals AllTime)
+    {
+        /// <summary>What they play.</summary>
+        public IReadOnlyList<UsageShare> Modes { get; init; } = Array.Empty<UsageShare>();
+
+        /// <summary>The tutorial step by step, for players who started it within the page's days.</summary>
+        public IReadOnlyList<UsageShare> Tutorial { get; init; } = Array.Empty<UsageShare>();
+
+        /// <summary>Turning the daily reminder on, and opening the game from one.</summary>
+        public UsageShare RemindersOn { get; init; } = new("", 0, 0);
+        public UsageShare ReminderOpens { get; init; } = new("", 0, 0);
+    }
 
     public interface IUsageStore
     {
@@ -251,6 +271,8 @@ namespace BackendServer.Services
             IReadOnlyDictionary<string, DateTime> firstSeen = await _store.GetFirstSeenAsync(events.Select(e => e.GuestId).Distinct().ToList());
             IReadOnlyDictionary<DateOnly, int> peaks = await _store.GetPeaksAsync(first);
 
+            Dictionary<string, HashSet<DateOnly>> playedOn = events.Where(e => !IsAccountKind(e.Kind))
+                .GroupBy(e => e.GuestId).ToDictionary(g => g.Key, g => g.Select(e => DayOf(e.AtUtc)).ToHashSet());
             var days = new List<UsageDay>();
             var recentPlayers = new HashSet<string>();
             for (DateOnly day = today; day >= first; day = day.AddDays(-1))
@@ -258,19 +280,46 @@ namespace BackendServer.Services
                 List<UsageEventRecord> on = events.Where(e => DayOf(e.AtUtc) == day).ToList();
                 List<string> players = on.Where(e => !IsAccountKind(e.Kind)).Select(e => e.GuestId).Distinct().ToList();
                 recentPlayers.UnionWith(players);
-                int newPlayers = players.Count(g => DayOf(firstSeen[g]) == day);
+                List<string> newcomers = players.Where(g => DayOf(firstSeen[g]) == day).ToList();
+                int newPlayers = newcomers.Count;
+                // Counted once the last of those days is over: before that, more could still come back.
+                int? Back(int within) => day.AddDays(within) >= today ? null
+                    : newcomers.Count(g => playedOn[g].Any(d => d > day && d <= day.AddDays(within)));
                 int Count(string kind) => on.Count(e => e.Kind == kind);
                 days.Add(new UsageDay(day, players.Count, newPlayers, players.Count - newPlayers, Count("visit"),
                     Count("practice_solve"), Count("lobby_join"), Count("daily_open"), Count("daily_solve"),
                     Count("tutorial_start"), Count("tutorial_finish"), Count("tutorial_skip"), peaks.GetValueOrDefault(day),
-                    Count(AccountNew), Count(SignIn)));
+                    Count(AccountNew), Count(SignIn), Count("rated_board"), Count("reminder_on"), Count("reminder_open"))
+                { BackNextDay = Back(1), BackWithinWeek = Back(7) });
             }
             UsageTotals recent = UsageTotals.From(recentPlayers.Count, days.Sum(d => d.NewPlayers),
                 kind => events.Count(e => e.Kind == kind), days.Max(d => d.PeakOnline));
 
             UsageCounts all = await _store.GetAllTimeAsync();
             UsageTotals allTime = UsageTotals.From(all.Players, all.Players, kind => all.Kinds.GetValueOrDefault(kind), all.PeakOnline);
-            return new UsageSummary(OnlineNow(now), days, recent, allTime);
+
+            UsageShare Share(string label, string kind, HashSet<string>? among = null)
+            {
+                List<UsageEventRecord> did = events.Where(e => e.Kind == kind && (among == null || among.Contains(e.GuestId))).ToList();
+                return new UsageShare(label, did.Select(e => e.GuestId).Distinct().Count(), did.Count);
+            }
+            HashSet<string> started = events.Where(e => e.Kind == "tutorial_start").Select(e => e.GuestId).ToHashSet();
+            return new UsageSummary(OnlineNow(now), days, recent, allTime)
+            {
+                Modes = new[]
+                {
+                    Share("Daily puzzle", "daily_solve"), Share("Puzzles", "rated_board"),
+                    Share("Play with friends", "lobby_join"), Share("Practice", "practice_solve"),
+                },
+                Tutorial = new[]
+                {
+                    Share("Started", "tutorial_start"), Share("Lesson 1", "tutorial_lesson_1", started),
+                    Share("Lesson 2", "tutorial_lesson_2", started), Share("Lesson 3", "tutorial_lesson_3", started),
+                    Share("Lesson 4", "tutorial_lesson_4", started), Share("Finished", "tutorial_finish", started),
+                },
+                RemindersOn = Share("Turned on", "reminder_on"),
+                ReminderOpens = Share("Opened from one", "reminder_open"),
+            };
         }
 
         /// <summary>Events the server writes for accounts: not a sign of someone playing, so left out of player counts.</summary>

@@ -112,7 +112,7 @@ public class UsageTests
         Assert.Equal(0, summary.OnlineNow);
         Assert.Equal(0, summary.Days[0].PeakOnline);
         Assert.Equal(2, summary.Days[1].PeakOnline);
-        Assert.Contains("Online now: <b>0</b>", UsagePage.Render(summary));
+        Assert.Contains("<small>Online now</small><b>0</b>", UsagePage.Render(summary));
     }
 
     // Yesterday: Alice visits and solves in practice. Today: Alice comes back, Bob is new and opens + solves the daily,
@@ -143,7 +143,7 @@ public class UsageTests
         Assert.Equal(3, days.Count); // StatsDays, newest first
         Assert.Equal(new DateOnly(2026, 10, 19), days[0].Day);
         Assert.Equal(new UsageDay(new DateOnly(2026, 10, 19), 2, 1, 1, 2, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0), days[0]);
-        Assert.Equal(new UsageDay(new DateOnly(2026, 10, 18), 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0), days[1]);
+        Assert.Equal(new UsageDay(new DateOnly(2026, 10, 18), 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0), days[1]); // back today: not counted until today is over
         Assert.Equal(0, days[2].Players);
         // Alice played on 2 days but is one player; Carol only counts all time; the developer's device never
         Assert.Equal(new UsageTotals(2, 2, 3, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0), summary.Recent);
@@ -155,6 +155,38 @@ public class UsageTests
         Assert.Contains("Last 3 days", page);
         Assert.Contains("All time", page);
         Assert.DoesNotContain(Me, page); // no ids on the page
+    }
+
+    // Alice, Bob and Carol are new on day 1; Alice is back the next day, Bob 5 days later, Carol never.
+    [Fact]
+    public async Task NewPlayersWhoComeBack_CountOnceTheTimeIsUp()
+    {
+        var time = new FakeTimeProvider(Noon);
+        var usage = new UsageService(new InMemoryUsageStore(), Options.Create(new UsageOptions { StatsDays = 14 }), Options.Create(new DailyOptions()), time);
+        foreach (string guest in new[] { Alice, Bob, Carol })
+            await usage.RecordAsync(E(guest, "tutorial_start"));
+        await usage.RecordAsync(E(Alice, "tutorial_lesson_1"));
+        await usage.RecordAsync(E(Bob, "tutorial_lesson_1"));
+        await usage.RecordAsync(E(Bob, "tutorial_finish"));
+        time.Advance(TimeSpan.FromDays(1));
+        await usage.RecordAsync(E(Alice, "rated_board"));
+        await usage.RecordAsync(E(Alice, "rated_board"));
+        Assert.Null((await usage.SummaryAsync()).Days[1].BackNextDay);
+
+        time.Advance(TimeSpan.FromDays(4));
+        await usage.RecordAsync(E(Bob, "reminder_open"));
+        UsageSummary summary = await usage.SummaryAsync();
+        Assert.Equal(1, summary.Days[5].BackNextDay);
+        Assert.Null(summary.Days[5].BackWithinWeek);
+
+        time.Advance(TimeSpan.FromDays(3));
+        summary = await usage.SummaryAsync();
+        Assert.Equal(1, summary.Days[8].BackNextDay);
+        Assert.Equal(2, summary.Days[8].BackWithinWeek);
+        Assert.Equal(new[] { 3, 2, 0, 0, 0, 1 }, summary.Tutorial.Select(t => t.Players));
+        Assert.Equal(new UsageShare("Puzzles", 1, 2), summary.Modes[1]);
+        Assert.Contains("33%", UsagePage.Render(summary));
+        Assert.Contains("within a week (2 of 3)", UsagePage.Render(summary));
     }
 
     private sealed class Factory : IDbContextFactory<DailyDbContext>
