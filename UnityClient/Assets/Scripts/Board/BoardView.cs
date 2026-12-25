@@ -104,6 +104,10 @@ namespace Ricochet.Client.Board
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
         private static readonly Color WaveGold = new Color(0.85f, 0.64f, 0f); // the robot's yellow gets lost on the wood
         private bool _waveShown;
+        // A new rank: waves in its colours from the middle of the board, the later ones RankWaveGap after each other.
+        private const float RankWaveStagger = 0.085f, RankTileSeconds = 0.7f, RankWaveGap = 0.85f, RankBand = 1.9f;
+        private Color[][] _rankWaves;
+        private float _rankWaveAt;
         private Color _waveColor;
         // The number on the centre block (null = the board has none).
         private TextMesh _counter, _counterShadow;
@@ -174,6 +178,7 @@ namespace Ricochet.Client.Board
             _reachedAt = _leftAt = float.PositiveInfinity;
             _wave.Clear();
             _waveShown = false;
+            _rankWaves = null;
             _round = round;
 
             if (Camera.main != null)
@@ -723,6 +728,7 @@ namespace Ricochet.Client.Board
                     counterSize *= 2f / _counter.text.Length; // 100 and up still fit the block
                 _counter.transform.localScale = _counterShadow.transform.localScale = new Vector3(counterSize, counterSize, 1f);
             }
+            ShowRankWave(time);
             UpdateParticles(time);
             for (int i = _pendingSounds.Count - 1; i >= 0; i--)
             {
@@ -1090,6 +1096,57 @@ namespace Ricochet.Client.Board
             if (robot.HopSeconds <= HopSeconds)
                 return HopHeight * Mathf.Sin(hop * Mathf.PI);
             return (hop < 0.5f ? 0.5f : HopHeight) * Mathf.Abs(Mathf.Sin(hop * 2f * Mathf.PI));
+        }
+
+        /// <summary>When the board is done celebrating the solve on it; 0 = there's none (yet).</summary>
+        public float CelebrationEnds => float.IsInfinity(_reachedAt) ? 0f : _reachedAt + _reachSeconds;
+
+        private float FromMiddle(Vector3 at) => Vector2.Distance(at, new Vector2(_round.Grid.Width, _round.Grid.Height) / 2f);
+
+        /// <summary>A new rank: each wave is one or more bands of colour, and the robots smile and hop with the last one.</summary>
+        public void PlayRankWave(Color[][] waves)
+        {
+            _rankWaves = waves;
+            _rankWaveAt = Time.time;
+            foreach (RobotVisual robot in _robots.Values)
+            {
+                if (robot.Exploded || !robot.Root.gameObject.activeSelf)
+                    continue;
+                float hopAt = Time.time + RankWaveGap * (waves.Length - 1) + RankWaveStagger * FromMiddle(robot.Destination);
+                robot.Smile(hopAt);
+                (robot.HopAt, robot.HopSpeed, robot.HopSeconds) = (hopAt, 1f, GrandHopSeconds);
+            }
+            Play(BoardSounds.Boom, 0.5f);
+            Play(BoardSounds.Success, 0.7f);
+        }
+
+        private void ShowRankWave(float time)
+        {
+            if (_rankWaves == null)
+                return;
+            bool going = false;
+            foreach ((SpriteRenderer tile, _, _) in _wave)
+            {
+                float distance = FromMiddle(tile.transform.localPosition);
+                tile.enabled = false;
+                for (int i = 0; i < _rankWaves.Length; i++)
+                {
+                    float t = (time - _rankWaveAt - RankWaveGap * i - RankWaveStagger * distance) / RankTileSeconds;
+                    going |= t < 1f;
+                    if (t <= 0f || t >= 1f)
+                        continue;
+                    float on = Mathf.Clamp01(t / 0.2f), side = 0.96f * Mathf.Lerp(0.55f, 1f, on * (2f - on));
+                    Color colour = _rankWaves[i][(int)(distance / RankBand) % _rankWaves[i].Length];
+                    if (colour == Colors.RobotColor(RobotColor.Yellow))
+                        colour = WaveGold;
+                    colour.a = 0.88f * on * Mathf.Clamp01((1f - t) / 0.65f);
+                    tile.color = colour;
+                    tile.size = new Vector2(side, side);
+                    tile.enabled = true;
+                }
+            }
+            if (!going)
+                _rankWaves = null;
         }
 
         private float GrandSeconds()

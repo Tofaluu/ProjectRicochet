@@ -198,6 +198,8 @@ namespace Ricochet.Client.Game
             if (division == 0)
                 return level.Name;
             int next = RatingRules.DivisionFrom(level, division + 1);
+            if (next <= status.Rating) // the next one is about to be shown
+                return RatingRules.RankName(status.RankFrom);
             string goal = division < RatingRules.Divisions ? "go" : RatingRules.LevelOf(next).Name;
             return $"{RatingRules.RankName(status.RankFrom)} · {next - status.Rating} to {goal}";
         }

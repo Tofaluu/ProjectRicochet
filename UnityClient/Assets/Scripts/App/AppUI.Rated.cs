@@ -13,18 +13,23 @@ namespace Ricochet.Client.App
     // The rating (Home, the daily result), the Puzzles screen, the rated board's screen, and the daily reminder and streak freeze.
     public partial class AppUI
     {
-        /// <summary>A rank's badge: the board's robot on walnut, with stars, then a crown. The first rank's is unpainted.</summary>
+        /// <summary>A rank's badge: the board's robot on walnut, its colour the rank (the first is unpainted, the top two crowned), its stars the division.</summary>
         private sealed class RankBadge : VisualElement
         {
-            private static readonly Color Gold = new Color32(0xff, 0xcf, 0x5c, 255), Silver = new Color32(0xe4, 0xe8, 0xee, 255),
+            public static readonly Color Gold = new Color32(0xff, 0xcf, 0x5c, 255);
+            private static readonly Color Silver = new Color32(0xe4, 0xe8, 0xee, 255),
                 Walnut = new Color32(0x5a, 0x38, 0x20, 255), Edge = new Color32(0xec, 0xde, 0xc1, 255), Ink = new Color32(0x2b, 0x1a, 0x0e, 255),
                 Unpainted = new Color32(0xcf, 0xa5, 0x6e, 255), Purple = new Color32(0x96, 0x64, 0xe0, 255);
 
             private readonly float _size;
             private readonly GameTheme _theme;
             private readonly VisualElement _over = new VisualElement { pickingMode = PickingMode.Ignore };
+            private readonly VisualElement _lids = new VisualElement { pickingMode = PickingMode.Ignore };
             private VisualElement _pawn;
-            private int _level = -1;
+            private bool _closed;
+            private int _level = -1, _stars;
+            private float _lastStar = 1f;
+            private float? _crown = 0f;
 
             public static Color RobotColorOf(GameTheme theme, int level) => level switch
             {
@@ -47,30 +52,108 @@ namespace Ricochet.Client.App
                 _over.style.position = Position.Absolute;
                 _over.style.left = _over.style.top = _over.style.right = _over.style.bottom = 0f;
                 _over.generateVisualContent += DrawMarks;
+                _lids.style.position = Position.Absolute;
+                _lids.style.left = _lids.style.top = _lids.style.right = _lids.style.bottom = 0f;
+                _lids.generateVisualContent += DrawLids;
                 Level = level;
             }
 
             private bool Crowned => _level >= 4;
 
+            /// <summary>The rank by itself, no stars.</summary>
             public int Level
+            {
+                set => Set(value, 0);
+            }
+
+            /// <summary>The rank and division, as the rating they start at.</summary>
+            public int RankFrom
+            {
+                set => Set(RatingRules.LevelOf(value).Index, RatingRules.DivisionOf(value));
+            }
+
+            /// <summary>How big the last star is: a new one pops in.</summary>
+            public float LastStar
             {
                 set
                 {
-                    if (_level == value)
+                    if (_lastStar == value)
                         return;
-                    _level = value;
-                    float across = _size * (_level == 0 ? 0.72f : 0.62f), middle = _size * (Crowned ? 0.575f : _level > 0 ? 0.42f : 0.49f);
-                    Clear();
-                    _pawn = Pawn("rank-pawn", across);
-                    _pawn.style.position = Position.Absolute;
-                    _pawn.style.left = (_size - across) / 2f;
-                    _pawn.style.top = middle - across / 2f;
-                    PaintPawn(_pawn, RobotColorOf(_theme, _level));
-                    Add(_pawn);
-                    Add(_over);
-                    MarkDirtyRepaint();
+                    _lastStar = value;
                     _over.MarkDirtyRepaint();
                 }
+            }
+
+            private void Set(int level, int stars)
+            {
+                if (_level == level && _stars == stars)
+                    return;
+                (_level, _stars) = (level, stars);
+                bool starred = _stars > 0;
+                float across = _size * (!starred ? (Crowned ? 0.62f : 0.72f) : Crowned ? 0.5f : 0.62f);
+                float middle = _size * (Crowned ? (starred ? 0.52f : 0.575f) : starred ? 0.42f : 0.49f);
+                Clear();
+                _pawn = Pawn("rank-pawn", across);
+                _pawn.style.position = Position.Absolute;
+                _pawn.style.left = (_size - across) / 2f;
+                _pawn.style.top = middle - across / 2f;
+                PaintPawn(_pawn, RobotColorOf(_theme, _level));
+                _pawn.Add(_lids);
+                _closed = false;
+                _lids.MarkDirtyRepaint();
+                Add(_pawn);
+                Add(_over);
+                MarkDirtyRepaint();
+                _over.MarkDirtyRepaint();
+            }
+
+            /// <summary>How far the crown is from the head, in the badge's 40 units (above is negative); null = not there yet.</summary>
+            public void Crown(float? away)
+            {
+                if (_crown == away)
+                    return;
+                _crown = away;
+                _over.MarkDirtyRepaint();
+            }
+
+            /// <summary>The robot smiles with its eyes closed (or, <paramref name="blink"/>, just closes them), squashed by 0 to 1 and lifted by a hop.</summary>
+            public void Face(bool closed, float squash, float hop = 0f, bool blink = false)
+            {
+                _pawn.style.scale = new Scale(new Vector3(1f + 0.25f * squash, 1f - 0.3f * squash, 1f));
+                _pawn.style.translate = new Translate(0f, -hop * _size / 40f);
+                if (_closed == closed)
+                    return;
+                _closed = closed;
+                _blink = blink;
+                _pawn.Query(className: "pawn-eye").ForEach(eye => eye.style.visibility = closed ? Visibility.Hidden : Visibility.Visible);
+                _lids.MarkDirtyRepaint();
+            }
+
+            private bool _blink;
+
+            private void DrawLids(MeshGenerationContext context)
+            {
+                if (!_closed)
+                    return;
+                float d = _pawn.style.width.value.value;
+                Painter2D painter = context.painter2D;
+                painter.strokeColor = new Color32(0x29, 0x17, 0x08, 255);
+                painter.lineWidth = d * 0.05f;
+                painter.lineCap = LineCap.Round;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    painter.BeginPath();
+                    if (_blink)
+                        painter.Arc(new Vector2(d * (0.5f + side * 0.128f), d * 0.41f), d * 0.085f, 20f, 160f);
+                    else
+                        painter.Arc(new Vector2(d * (0.5f + side * 0.128f), d * 0.48f), d * 0.078f, 198f, 342f);
+                    painter.Stroke();
+                }
+                if (_blink)
+                    return;
+                painter.BeginPath();
+                painter.Arc(new Vector2(d * 0.5f, d * 0.54f), d * 0.1f, 15f, 165f);
+                painter.Stroke();
             }
 
             private void DrawTile(MeshGenerationContext context)
@@ -97,21 +180,20 @@ namespace Ricochet.Client.App
                 float k = _size / 40f;
                 Painter2D painter = context.painter2D;
                 painter.lineJoin = LineJoin.Round;
-                if (Crowned)
+                if (Crowned && _crown is float y)
                 {
                     painter.fillColor = _level == RatingRules.LevelCount - 1 ? Gold : Silver;
-                    Shape(new Vector2(12.5f, 14.5f), new Vector2(11f, 5.5f), new Vector2(16f, 9.5f), new Vector2(20f, 4.5f),
-                        new Vector2(24f, 9.5f), new Vector2(29f, 5.5f), new Vector2(27.5f, 14.5f));
-                    return;
+                    Shape(new Vector2(12.5f, y + 14.5f), new Vector2(11f, y + 5.5f), new Vector2(16f, y + 9.5f), new Vector2(20f, y + 4.5f),
+                        new Vector2(24f, y + 9.5f), new Vector2(29f, y + 5.5f), new Vector2(27.5f, y + 14.5f));
                 }
                 painter.fillColor = Gold;
-                for (int i = 0; i < _level; i++)
+                for (int i = 0; i < _stars; i++)
                 {
-                    float x = 20f + (i - (_level - 1) / 2f) * 10.5f;
+                    float x = 20f + (i - (_stars - 1) / 2f) * 10.5f, big = i == _stars - 1 ? _lastStar : 1f;
                     var star = new Vector2[10];
                     for (int p = 0; p < 10; p++)
                     {
-                        float turn = Mathf.PI * p / 5f, reach = p % 2 == 0 ? 4.8f : 2.2f;
+                        float turn = Mathf.PI * p / 5f, reach = (p % 2 == 0 ? 4.8f : 2.2f) * big;
                         star[p] = new Vector2(x + Mathf.Sin(turn) * reach, 32.5f - Mathf.Cos(turn) * reach);
                     }
                     Shape(star);
@@ -188,12 +270,16 @@ namespace Ricochet.Client.App
         {
             private readonly GameTheme _theme;
             private readonly RankBadge _tile;
-            private readonly Label _number = new Label(), _change = new Label(), _level = new Label(), _recent = new Label();
-            private readonly VisualElement _fill = new VisualElement(), _gain = new VisualElement();
+            private readonly Label _number = new Label(), _change = new Label(), _level = new Label(), _recent = new Label(), _best;
+            private readonly VisualElement _fill = new VisualElement(), _gain = new VisualElement(), _flash = new VisualElement();
+            private readonly StarBurst _stars = new StarBurst(12);
             private readonly RatingLine _line;
+            private readonly float _size;
+            private bool _posed;
 
-            public RatingView(GameTheme theme, VisualElement slot, bool line = false, float size = 44f)
+            public RatingView(GameTheme theme, VisualElement slot, bool line = false, float size = 44f, bool best = false)
             {
+                _size = size;
                 var row = new VisualElement();
                 row.AddToClassList("rating-row");
                 _theme = theme;
@@ -210,6 +296,12 @@ namespace Ricochet.Client.App
                 top.Add(_change);
                 text.Add(top);
                 text.Add(_level);
+                if (best)
+                {
+                    _best = new Label();
+                    _best.AddToClassList("rating-level");
+                    text.Add(_best);
+                }
                 row.Add(text);
                 slot.Add(row);
                 if (line)
@@ -229,15 +321,116 @@ namespace Ricochet.Client.App
                 _gain.AddToClassList("rating-gain");
                 bar.Add(_fill);
                 bar.Add(_gain);
+                _flash.AddToClassList("rating-flash");
+                bar.Add(_flash);
                 slot.Add(bar);
+            }
+
+            /// <summary>
+            /// The rank changing, <paramref name="t"/> seconds into it (<see cref="AppUI._rankTime"/>). Until then the card
+            /// still says the old one.
+            /// </summary>
+            public void Pose(RatingStatus status, int change, int rankBefore, RankKind kind, float t)
+            {
+                if (kind == RankKind.Waiting || t < 0f)
+                {
+                    Show(new RatingStatus { Rating = status.Rating, Best = status.Best, RankFrom = rankBefore }, change);
+                    return;
+                }
+                Fill(status, change);
+                if (!_posed)
+                {
+                    _posed = true;
+                    _fill.style.transitionDuration = _gain.style.transitionDuration = new List<TimeValue> { new TimeValue(0f) };
+                    _level.style.transformOrigin = new TransformOrigin(0f, Length.Percent(50f));
+                    _level.style.alignSelf = Align.FlexStart; // only as wide as its text: popping wouldn't fit the card
+                }
+                bool drop = kind == RankKind.Drop;
+                float swap = kind == RankKind.Rank ? RankPop : drop ? DropSwap : StepSwap, p = t - swap;
+                bool done = p >= 0f;
+                int held = done ? status.RankFrom : rankBefore, level = RatingRules.LevelOf(held).Index;
+                Color color = RankBadge.RobotColorOf(_theme, level);
+                _tile.RankFrom = held;
+                if (_stars.parent == null)
+                    _tile.Add(_stars); // a changed badge starts over
+                if (!done)
+                    _level.text = RatingRules.RankName(rankBefore);
+
+                float progress = RatedState.Progress(status.Rating, status.RankFrom);
+                float shown = !done ? (drop ? 0f : 1f) : progress * EaseOut(drop ? (p - 0.15f) / 0.7f : (p - 0.1f) / 0.5f);
+                _fill.style.width = Length.Percent(shown * 100f);
+                _fill.style.backgroundColor = color;
+                _gain.style.width = 0f;
+                _flash.style.opacity = drop ? 0f : 1f - Mathf.Clamp01(t / 0.35f);
+
+                float scale = 1f, wide = 1f, turn = 0f, hop = 0f, sink = 0f;
+                if (drop)
+                {
+                    // Quiet: it sinks and, for another rank, turns over like a coin, with the eyes closed for a moment.
+                    sink = Mathf.SmoothStep(0f, 1f, t / swap) * (1f - Mathf.SmoothStep(0f, 1f, p / 0.45f));
+                    if (RatingRules.LevelOf(rankBefore).Index != RatingRules.LevelOf(status.RankFrom).Index)
+                        wide = Mathf.Max(0.04f, Mathf.Abs(Mathf.Cos(Mathf.PI / 2f * (done ? 1f - Mathf.SmoothStep(0f, 1f, p / 0.38f) : Mathf.SmoothStep(0f, 1f, t / swap)))));
+                    _level.style.opacity = done ? Mathf.Clamp01(p / 0.3f) : 1f - Mathf.Clamp01((t - 0.12f) / 0.3f);
+                    _level.style.translate = new Translate(0f, done ? -9f * (1f - EaseOut(p / 0.35f)) : 9f * Mathf.Clamp01((t - 0.12f) / 0.3f));
+                    _tile.Face(t > 0.12f && p < 0.38f, 0f, 0f, blink: true);
+                }
+                else
+                {
+                    if (kind == RankKind.Step)
+                        hop = done && p < 0.68f ? Mathf.Abs(Mathf.Sin(p / 0.45f * Mathf.PI)) * (p < 0.45f ? 7f : 3f) : 0f;
+                    else if (done)
+                        scale = 0.55f + 0.45f * Settle(p / 0.38f);
+                    else
+                        (turn, scale) = (Mathf.Sin(t * 46f) * 7.5f * t / swap, 1f + 0.12f * t / swap);
+                    float pop = done ? 1.35f - 0.35f * Settle(p / 0.35f) : 1f;
+                    _level.style.scale = new Scale(new Vector3(pop, pop, 1f));
+                    _level.style.color = done ? new StyleColor(Color.Lerp(color, Color.white, 0.3f)) : StyleKeyword.Null;
+                    _tile.Face(done && p < 1.3f, 0f, hop);
+                    _tile.LastStar = kind == RankKind.Step && done ? Settle(p / 0.35f) : 1f;
+                    _stars.Show(p, color, _size * 0.45f, _size * (kind == RankKind.Rank ? 0.9f : 0.5f), _size * 0.06f);
+                }
+                scale *= 1f - 0.05f * sink;
+                _tile.style.scale = new Scale(new Vector3(scale * wide, scale, 1f));
+                _tile.style.rotate = new Rotate(turn);
+                _tile.style.translate = new Translate(0f, 4f * sink);
+                _tile.style.opacity = 1f - 0.3f * sink;
+            }
+
+            private void Rest()
+            {
+                if (!_posed)
+                    return;
+                _posed = false;
+                _stars.RemoveFromHierarchy();
+                _fill.style.transitionDuration = _gain.style.transitionDuration = StyleKeyword.Null;
+                _flash.style.opacity = 0f;
+                _level.style.scale = _tile.style.scale = StyleKeyword.Null;
+                _level.style.translate = _tile.style.translate = StyleKeyword.Null;
+                _level.style.opacity = _tile.style.opacity = StyleKeyword.Null;
+                _level.style.color = StyleKeyword.Null;
+                _level.style.alignSelf = StyleKeyword.Null;
+                _tile.style.rotate = StyleKeyword.Null;
+                _tile.Face(false, 0f);
+                _tile.LastStar = 1f;
             }
 
             public void Show(RatingStatus status, int? change = null)
             {
-                int level = RatingRules.LevelOf(status.Best).Index;
-                _tile.Level = level;
+                Rest();
+                Fill(status, change);
+            }
+
+            private void Fill(RatingStatus status, int? change)
+            {
+                int level = RatingRules.LevelOf(status.RankFrom).Index;
+                _tile.RankFrom = status.RankFrom;
                 _number.text = RatedState.Number(status.Rating);
                 _level.text = RatedState.LevelLine(status);
+                if (_best != null)
+                {
+                    _best.text = RatedState.BestLine(status);
+                    _best.style.display = _best.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                }
                 _change.style.display = change.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
                 if (change is int by)
                 {
@@ -253,8 +446,8 @@ namespace Ricochet.Client.App
                     _recent.EnableInClassList("is-loss", recent < 0);
                     return;
                 }
-                float now = RatedState.Progress(status.Rating, status.Best);
-                float before = Math.Min(now, RatedState.Progress(status.Rating - Math.Max(0, change ?? 0), status.Best));
+                float now = RatedState.Progress(status.Rating, status.RankFrom);
+                float before = Math.Min(now, RatedState.Progress(status.Rating - Math.Max(0, change ?? 0), status.RankFrom));
                 _fill.style.width = Length.Percent(before * 100f);
                 _fill.style.backgroundColor = RankBadge.RobotColorOf(_theme, level);
                 _gain.style.width = Length.Percent((now - before) * 100f);
@@ -327,6 +520,8 @@ namespace Ricochet.Client.App
             _ratedNotice = _root.Q<Label>("rated-notice");
             _ratedRetry = Click("rated-retry", _rated.Retry);
 
+            _rankMoment = new RankMoment(Theme, () => _rankMoveAt = Mathf.Min(_rankMoveAt, Time.time - RankOver));
+            _boardOverlay.parent.Insert(_boardOverlay.parent.IndexOf(_boardOverlay), _rankMoment);
             _ratedLevelTile = new RankBadge(Theme, 104f);
             _root.Q("rated-level-tile").Add(_ratedLevelTile);
             _ratedLevelTitle = _root.Q<Label>("rated-level-title");
@@ -368,7 +563,7 @@ namespace Ricochet.Client.App
         private void BindPuzzles()
         {
             _screens[Screen.Puzzles] = _root.Q("screen-puzzles");
-            _puzzlesRating = new RatingView(Theme, _root.Q("puzzles-rating-slot"), size: 76f);
+            _puzzlesRating = new RatingView(Theme, _root.Q("puzzles-rating-slot"), size: 76f, best: true);
             _puzzlesLine = new RatingLine();
             _root.Q("puzzles-line-slot").Add(_puzzlesLine);
             _puzzlesRecent = _root.Q<Label>("puzzles-recent");
@@ -404,7 +599,7 @@ namespace Ricochet.Client.App
             int recent = RatedState.RecentChange(status);
             _puzzlesRecent.text = recent == 0 ? "Last 30 days" : $"{RatedState.Signed(recent)} this month";
             _puzzlesPlay.text = PuzzleWaiting ? "Back to your puzzle" : "Play";
-            int rank = RatingRules.LevelOf(status.Best).Index;
+            int rank = RatingRules.LevelOf(status.RankFrom).Index;
             for (int i = 0; i < _ranks.Count; i++)
                 _ranks[i].EnableInClassList("is-me", i == rank);
 
@@ -420,15 +615,15 @@ namespace Ricochet.Client.App
                 _shownRatingBoard = board;
                 _puzzlesRows.Clear();
                 foreach (RatingEntry entry in board.Top)
-                    _puzzlesRows.Add(RatingRow(entry.Rank, entry.IsMe ? "You" : entry.Name, entry.Rating, entry.Best, entry.IsMe));
+                    _puzzlesRows.Add(RatingRow(entry.Rank, entry.IsMe ? "You" : entry.Name, entry.Rating, entry.RankFrom, entry.IsMe));
                 if (board.MyRank > 0 && !Array.Exists(board.Top, e => e.IsMe))
-                    _puzzlesRows.Add(RatingRow(board.MyRank, "You", status.Rating, status.Best, true));
+                    _puzzlesRows.Add(RatingRow(board.MyRank, "You", status.Rating, status.RankFrom, true));
                 _puzzlesBoardNote.text = board.Needed > 0 ? "Finish a puzzle to get on it." : "";
             }
             Display(_puzzlesBoardNote, _puzzlesBoardNote.text.Length > 0);
         }
 
-        private VisualElement RatingRow(int place, string name, int rating, int best, bool me)
+        private VisualElement RatingRow(int place, string name, int rating, int rankFrom, bool me)
         {
             var row = new VisualElement();
             row.AddToClassList("lb-row");
@@ -437,7 +632,7 @@ namespace Ricochet.Client.App
             rank.AddToClassList("lb-rank");
             if (place <= 3)
                 rank.AddToClassList($"lb-rank--{place}");
-            var badge = new RankBadge(Theme, 26f, RatingRules.LevelOf(best).Index);
+            var badge = new RankBadge(Theme, 26f) { RankFrom = rankFrom };
             badge.AddToClassList("lb-badge");
             var who = new Label(name);
             who.AddToClassList("lb-name");
@@ -486,7 +681,9 @@ namespace Ricochet.Client.App
             RatingStatus status = _rated.State.Status;
             if ((screen == Screen.Home && !_tutorial.IsActive) || screen == Screen.Puzzles || screen == Screen.Daily)
                 _rated.RefreshStatus();
-            _profileTile.Level = RatingRules.LevelOf(status.Best).Index;
+            if (screen != Screen.Rated)
+                _rankMoment.Hide();
+            _profileTile.RankFrom = screen == Screen.Rated && RankPending(_rated.State) ? _rated.State.Result.RankBefore : status.RankFrom;
             Display(_profileTile, status.Played > 0 && _game.PlayerName.Length > 0); // no room next to "Add your name"
             Display(_sheetSpeed, screen == Screen.Rated && _rated.State.Stage == RatedStage.Playing);
             if (screen == Screen.Home)
@@ -504,7 +701,8 @@ namespace Ricochet.Client.App
         {
             RatedState rated = _rated.State;
             bool result = rated.Result != null, sending = rated.Stage == RatedStage.Sending, loading = rated.Stage == RatedStage.Loading;
-            bool level = result && rated.NewLevel != null;
+            ShowRankMove(rated);
+            bool pending = RankPending(rated), level = result && rated.NewLevel != null && !pending;
             bool board = rated.Stage == RatedStage.Playing || sending;
             Display(_ratedNowCard, !result && !(Compact && board));
             Display(_ratedBoardCard, board);
@@ -544,10 +742,10 @@ namespace Ricochet.Client.App
                 _ratedSheetAt = -1f;
                 _sheetTarget = 0f;
             }
-            if (rated.Stage == RatedStage.Done && _ratedResultSeen != rated.BoardId && (rated.Result.Moves > 0 || Session.ReplayFinished))
+            if (rated.Stage == RatedStage.Done && _ratedResultSeen != rated.BoardId && (rated.Result.Moves > 0 || Session.ReplayFinished) && !pending)
             {
                 _ratedResultSeen = rated.BoardId;
-                _ratedSheetAt = Time.time + 1f;
+                _ratedSheetAt = Time.time + (BigRankMove(rated) ? 0f : 1f);
             }
             if (_ratedSheetAt > 0f && Time.time >= _ratedSheetAt)
             {
@@ -561,7 +759,9 @@ namespace Ricochet.Client.App
             RatedResult result = rated.Result;
             if (level)
             {
-                _ratedLevelTile.Level = rated.NewLevel.Index;
+                _ratedLevelTile.RankFrom = result.Status.RankFrom;
+                float pop = 1.35f - 0.35f * Settle((_rankTime - RankOver) / 0.35f);
+                _ratedLevelTile.style.scale = new Scale(new Vector3(pop, pop, 1f));
                 _ratedLevelTitle.text = $"You made {rated.NewLevel.Name}";
                 _ratedLevelNumber.text = RatedState.Number(result.Status.Rating);
                 _ratedLevelChange.text = RatedState.Signed(result.Change);
@@ -583,10 +783,16 @@ namespace Ricochet.Client.App
                 return;
             }
             _ratedHeadline.text = rated.Headline;
-            _ratedDetail.text = rated.Detail;
-            Display(_ratedDetail, rated.Detail.Length > 0);
+            _ratedDetail.text = RankPending(rated) ? "" : rated.Detail;
+            Display(_ratedDetail, _ratedDetail.text.Length > 0);
+            // "You're Skilled 2 now!" comes with the badge, not before it.
+            bool early = !_still && rated.RankMove > 0 && _rankTime < (KindOf(rated) == RankKind.Rank ? RankPop : StepSwap);
+            _ratedDetail.style.visibility = early ? Visibility.Hidden : Visibility.Visible;
             _ratedFacts.text = rated.Facts;
-            _ratedAfter.Show(result.Status, result.Change);
+            if (rated.RankMove != 0 && !_still)
+                _ratedAfter.Pose(result.Status, result.Change, result.RankBefore, KindOf(rated), _rankTime);
+            else
+                _ratedAfter.Show(result.Status, result.Change);
             Display(_ratedWatch, result.Moves != rated.Shortest.Length);
             FillSquares(_ratedSquares, rated.Moves ?? new Move[0], ref _shownRatedSquares);
         }

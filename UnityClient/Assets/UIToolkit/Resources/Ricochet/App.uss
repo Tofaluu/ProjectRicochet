@@ -464,6 +464,11 @@
 .rating-bar { flex-direction: row; height: 10px; margin-top: 12px; border-radius: 3px; overflow: hidden; background-color: var(--input); }
 .rating-fill, .rating-gain { height: 100%; transition-property: width; transition-duration: 0.45s; transition-timing-function: ease-out; }
 .rating-gain { background-color: var(--good); }
+.rating-flash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; background-color: #ffffff; }
+/* A new rank, big over the board. Sizes come from the board's. */
+.rank-moment-plate { position: absolute; padding: 6px 10px 10px; border-radius: 10px; background-color: rgba(31, 20, 10, 0.86); }
+.rank-moment-name, .rank-moment-line { margin: 0; padding: 0; white-space: nowrap; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.rank-moment-line { color: #fbf0d9; }
 .app .btn.rating-play { margin-top: 14px; }
 .daily-rating { border-top-width: 1px; border-color: var(--line); padding-top: 14px; margin-bottom: 16px; }
 .app .btn.daily-one-more { flex-grow: 1.4; flex-basis: 0; padding: 0 8px; }
