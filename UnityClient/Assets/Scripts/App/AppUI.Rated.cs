@@ -460,7 +460,7 @@ namespace Ricochet.Client.App
         private Button _homeRated, _puzzlesPlay, _ratedGiveUp, _ratedNext, _ratedWatch, _ratedRetry, _ratedShare, _ratedNextLevel;
         private VisualElement _ratedNowCard, _ratedBoardCard, _ratedResultCard, _ratedLevelCard, _ratedSquares, _dailyRatedSlot;
         private Label _speedGone, _ratedHeadline, _ratedDetail, _ratedFacts, _ratedNotice, _ratedLevelTitle, _ratedLevelNumber, _ratedLevelChange;
-        private VisualElement _speedFill, _sheetSpeed, _sheetSpeedFill, _puzzlesRows;
+        private VisualElement _speedFill, _sheetBar, _sheetBarFill, _puzzlesRows;
         private RatingLine _puzzlesLine;
         private Label _puzzlesRecent, _puzzlesBoardNote;
         private readonly List<VisualElement> _ranks = new List<VisualElement>();
@@ -500,8 +500,8 @@ namespace Ricochet.Client.App
             _ratedLevelCard = _root.Q("rated-level");
             _speedFill = _root.Q("rated-speed-fill");
             _speedGone = _root.Q<Label>("rated-speed-gone");
-            _sheetSpeed = _root.Q("sheet-speed");
-            _sheetSpeedFill = _root.Q("sheet-speed-fill");
+            _sheetBar = _root.Q("sheet-bar");
+            _sheetBarFill = _root.Q("sheet-bar-fill");
             _ratedGiveUp = Click("rated-give-up", GiveUpRated);
             _ratedHeadline = _root.Q<Label>("rated-headline");
             _ratedDetail = _root.Q<Label>("rated-detail");
@@ -687,7 +687,7 @@ namespace Ricochet.Client.App
             _profileTile.RankFrom = _topbarTile.RankFrom = screen == Screen.Rated && RankPending(_rated.State) ? _rated.State.Result.RankBefore : status.RankFrom;
             foreach (VisualElement avatar in new[] { _profileAvatar, _topbarAvatar })
                 avatar.EnableInClassList("is-ranked", status.Played > 0);
-            Display(_sheetSpeed, screen == Screen.Rated && _rated.State.Stage == RatedStage.Playing);
+            Display(_sheetBar, screen == Screen.Rated && _rated.State.Stage == RatedStage.Playing);
             if (screen == Screen.Home)
             {
                 _homeRating.Show(status);
@@ -697,6 +697,19 @@ namespace Ricochet.Client.App
                 ShowPuzzles();
             else if (screen == Screen.Daily)
                 _dailyRating.Show(status);
+        }
+
+        private bool _speedInView;
+
+        // The sheet's head while playing: how far to the next rank. The speed bonus takes its place only where the phone is
+        // too short to show the card's own bar.
+        private void ShowSheetBar(RatingStatus status, float speedLeft)
+        {
+            VisualElement bar = _speedFill.parent;
+            _speedInView = bar.worldBound.yMax <= _side.worldBound.yMax;
+            _sheetBarFill.style.width = Length.Percent((_speedInView ? RatedState.Progress(status.Rating, status.RankFrom) : speedLeft) * 100f);
+            _sheetBarFill.style.backgroundColor = _speedInView
+                ? RankBadge.RobotColorOf(Theme, RatingRules.LevelOf(status.RankFrom).Index) : new StyleColor(StyleKeyword.Null);
         }
 
         private void ShowRated()
@@ -720,7 +733,8 @@ namespace Ricochet.Client.App
             if (board)
             {
                 float left = rated.SpeedLeft(Time.time);
-                _speedFill.style.width = _sheetSpeedFill.style.width = Length.Percent(left * 100f);
+                _speedFill.style.width = Length.Percent(left * 100f);
+                ShowSheetBar(rated.Status, left);
                 _speedGone.text = left > 0f ? "" : "Gone";
                 _ratedGiveUp.text = Time.time < _giveUpAskedUntil
                     ? $"Sure? {(Touch ? "Tap" : "Click")} again to give up" : "Give up and see the shortest";

@@ -334,6 +334,8 @@ namespace Ricochet.Client.App
                     return BoardCounter(named: true) ?? "Practice";
                 case Screen.Rated:
                     RatedState rated = _rated.State;
+                    if (rated.Stage == RatedStage.Playing && _speedInView)
+                        return RatedState.LevelLine(rated.Status);
                     return rated.Result != null ? BoardCounter(named: true) ?? "Puzzle"
                         : Join("Puzzle", rated.Stage == RatedStage.Playing ? BoardCounter(named: false) : null);
                 case Screen.Daily:

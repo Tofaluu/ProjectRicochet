@@ -438,7 +438,7 @@
                 <ui:VisualElement class="sheet-handle" picking-mode="Ignore" />
                 <ui:VisualElement class="sheet-row" picking-mode="Ignore">
                     <ui:Label name="sheet-summary" text="" class="sheet-summary" picking-mode="Ignore" />
-                    <ui:VisualElement name="sheet-speed" class="sheet-speed"><ui:VisualElement name="sheet-speed-fill" class="speed-fill" /></ui:VisualElement>
+                    <ui:VisualElement name="sheet-bar" class="sheet-bar"><ui:VisualElement name="sheet-bar-fill" class="speed-fill" /></ui:VisualElement>
                     <ui:Label name="sheet-toggle" text="More" class="sheet-toggle" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>

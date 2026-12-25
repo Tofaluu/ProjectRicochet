@@ -483,7 +483,7 @@
 .speed-fill { height: 100%; background-color: var(--daily); }
 .rated-note { white-space: normal; }
 .rated-facts { margin-top: 12px; white-space: normal; }
-.sheet-speed { display: none; width: 72px; height: 10px; flex-shrink: 0; margin: 4px 0 0 10px; border-radius: 3px; overflow: hidden; background-color: var(--input); }
+.sheet-bar { display: none; width: 72px; height: 10px; flex-shrink: 0; margin: 4px 0 0 10px; border-radius: 3px; overflow: hidden; background-color: var(--input); }
 
 /* ---- The Puzzles tab: no board, so the panel takes its room ---- */
 .main--puzzles .stage { display: none; }
