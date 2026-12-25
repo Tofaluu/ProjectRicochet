@@ -7,7 +7,7 @@ namespace BackendServer.Services
 {
     /// <summary>
     /// Rated boards: deals each player boards around their rating from a stored pool, checks their first solution and moves
-    /// both ratings (<see cref="RatingRules"/>). The clock runs while the board is in sight; an unfinished board waits. The
+    /// their rating (<see cref="RatingRules"/>). The clock runs while the board is in sight; an unfinished board waits. The
     /// daily puzzle isn't rated.
     /// </summary>
     public class RatingService
@@ -89,9 +89,9 @@ namespace BackendServer.Services
 
         private async Task<RatedBoardRecord> PickAsync(RatedPlayerRecord player)
         {
-            RatingLevel level = RatingRules.LevelOf(Shown(player.Rating));
+            (int minMoves, int maxMoves) = RatingRules.DealMoves(player.Rating);
             double wanted = RatingRules.Deal(player.Rating, _random.NextDouble());
-            IReadOnlyList<(long Id, double Rating)> near = await _store.NearestAsync(player.GuestId, wanted, Choices, level.MinMoves, level.MaxMoves);
+            IReadOnlyList<(long Id, double Rating)> near = await _store.NearestAsync(player.GuestId, wanted, Choices, minMoves, maxMoves);
             if (near.Count < Choices || Math.Abs(near[^1].Rating - wanted) > Near)
                 _pool.Request(wanted);
             List<(long Id, double Rating)> close = near.Where(b => Math.Abs(b.Rating - wanted) <= Near).ToList();
@@ -100,7 +100,7 @@ namespace BackendServer.Services
                 // Nothing left at their level: the closest of any length, rather than a wait of minutes for a long one.
                 if (near.Count == 0)
                     near = await _store.NearestAsync(player.GuestId, wanted, 1, RatedBoardPool.MinLength, RatedBoardPool.MaxLength);
-                if (near.Count > 0 && (Math.Abs(near[0].Rating - player.Rating) <= RatingRules.Reach || level.MinMoves > RatedBoardPool.MaxQuickLength))
+                if (near.Count > 0 && (Math.Abs(near[0].Rating - player.Rating) <= RatingRules.Reach || minMoves > RatedBoardPool.MaxQuickLength))
                     close.Add(near[0]);
             }
             if (close.Count > 0 && await _store.GetBoardAsync(close[_random.Next(close.Count)].Id) is { } picked)
@@ -219,7 +219,7 @@ namespace BackendServer.Services
             Rating mine = RatingOf(player), its = new Rating(board.Rating, board.Deviation);
             DateTime now = UtcNow;
             double seconds = player.SecondsAt(now), speed = RatingRules.SpeedLeft(Shown(player.Rating), seconds);
-            Rating after = RatingRules.After(mine, its, outcome, speed, player.Played), itsAfter = RatingRules.BoardAfter(its, mine, outcome, speed, player.Played);
+            Rating after = RatingRules.After(mine, its, outcome, speed, player.Played);
             var play = new RatedPlayRecord
             {
                 GuestId = player.GuestId, BoardId = board.Id, AtUtc = now, Moves = moves, Solution = moves > 0 ? moveData : null,
@@ -234,8 +234,6 @@ namespace BackendServer.Services
             player.BoardId = null;
             player.PlayedSeconds = 0;
             player.ClockSinceUtc = null;
-            board.Rating = itsAfter.Value;
-            board.Deviation = itsAfter.Deviation;
             board.Plays++;
             await _store.FinishAsync(play, player, board);
             return play;

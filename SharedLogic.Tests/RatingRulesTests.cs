@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 using Xunit.Abstractions;
@@ -22,30 +21,40 @@ public class RatingRulesTests
     [Theory]
     [InlineData(0, 6, RatedOutcome.GaveUp)]
     [InlineData(6, 6, RatedOutcome.Shortest)]
-    [InlineData(7, 6, RatedOutcome.Close)]
-    [InlineData(8, 6, RatedOutcome.Close)]
+    [InlineData(7, 6, RatedOutcome.OneOver)]
+    [InlineData(8, 6, RatedOutcome.TwoOver)]
     [InlineData(9, 6, RatedOutcome.Long)]
     public void Outcomes(int moves, int shortest, RatedOutcome expected) => Assert.Equal(expected, RatingRules.Outcome(moves, shortest));
 
-    [Fact]
-    public void AnEvenBoard_ShortestGains_CloseHolds_LongAndGivingUpLose()
+    // Fast shortest, slow shortest, 1 over, 2 over, 3+, gave up.
+    [Theory]
+    [InlineData(700, 10, 7, 3, 1, -5, -10)]
+    [InlineData(1100, 10, 5, 1, -2, -5, -10)]
+    [InlineData(1500, 10, 3, 1, -3, -6, -10)]
+    [InlineData(2000, 10, 3, -1, -4, -7, -10)]
+    [InlineData(2500, 10, 3, -1, -4, -7, -10)]
+    public void AnEvenBoard(int rating, int fast, int slow, int oneOver, int twoOver, int longer, int gaveUp)
     {
-        var player = new Rating(900, RatingRules.MinPlayerDeviation);
-        var board = new Rating(900, 60);
-        int Change(RatedOutcome o) => RatingRules.After(player, board, o).Shown - player.Shown;
-        Assert.InRange(Change(RatedOutcome.Shortest), 8, 12);
-        Assert.InRange(Change(RatedOutcome.Close), -1, 1);
-        Assert.InRange(Change(RatedOutcome.Long), -7, -2);
-        Assert.InRange(Change(RatedOutcome.GaveUp), -12, -8);
-        // Early boards count for more, but no rank is skipped in a few.
+        int Change(int board, RatedOutcome o, double speed = 1) =>
+            RatingRules.After(new Rating(rating, RatingRules.MinPlayerDeviation), new Rating(board, RatingRules.BoardDeviation), o, speed).Shown - rating;
+        Assert.Equal(new[] { fast, slow, oneOver, twoOver, longer, gaveUp }, new[]
+        {
+            Change(rating, RatedOutcome.Shortest), Change(rating, RatedOutcome.Shortest, 0), Change(rating, RatedOutcome.OneOver),
+            Change(rating, RatedOutcome.TwoOver), Change(rating, RatedOutcome.Long), Change(rating, RatedOutcome.GaveUp),
+        });
+        // Harder boards give more and take less; however easy, the shortest gives something.
+        Assert.True(Change(rating + 200, RatedOutcome.Shortest) > fast && Change(rating + 200, RatedOutcome.GaveUp) > gaveUp);
+        Assert.True(Change(rating - 200, RatedOutcome.Shortest) < fast && Change(rating - 200, RatedOutcome.GaveUp) < gaveUp);
+        Assert.True(Change(100, RatedOutcome.Shortest, 0) >= 1);
+    }
+
+    [Fact]
+    public void EarlyBoardsCountForMore_ButSkipNoRank()
+    {
         Rating climber = RatingRules.NewPlayer;
         for (int i = 0; i < 5; i++)
             climber = RatingRules.After(climber, new Rating(climber.Value, RatingRules.BoardDeviation), RatedOutcome.Shortest, 1, i);
         Assert.InRange(climber.Shown, 480, 600);
-        // What the player takes, the board gives - unless they're still climbing.
-        Assert.Equal(board, RatingRules.BoardAfter(board, player, RatedOutcome.Shortest, played: 5));
-        Assert.True(RatingRules.BoardAfter(board, player, RatedOutcome.Shortest).Value < board.Value);
-        Assert.True(RatingRules.BoardAfter(board, player, RatedOutcome.GaveUp).Value > board.Value);
     }
 
     [Fact]
@@ -62,16 +71,26 @@ public class RatingRulesTests
     }
 
     [Fact]
-    public void FromExpertUp_MissingTheShortestAlwaysCosts()
+    public void ExpertAndUp_AreEnteredWithAShortestSolution()
     {
-        foreach (int rating in new[] { 1400, 1800, 2200, 2600 })
-            for (int board = 1000; board <= 2600; board += 200)
-            {
-                Rating player = new Rating(rating, RatingRules.MinPlayerDeviation), its = new Rating(board, RatingRules.BoardDeviation);
-                double close = RatingRules.After(player, its, RatedOutcome.Close).Value, longer = RatingRules.After(player, its, RatedOutcome.Long).Value;
-                double slow = RatingRules.After(player, its, RatedOutcome.Shortest, 0).Value;
-                Assert.True(slow > player.Value && player.Value > close && close > longer && longer > RatingRules.After(player, its, RatedOutcome.GaveUp).Value);
-            }
+        foreach (int line in new[] { 1400, 1800, 2200 })
+        {
+            Rating player = new Rating(line - 1.4, 130), hard = new Rating(line + 300, RatingRules.BoardDeviation);
+            Assert.True(RatingRules.After(player, hard, RatedOutcome.OneOver, 1, 0).Shown < line);
+            Assert.True(RatingRules.After(player, hard, RatedOutcome.Shortest, 0, 0).Shown >= line);
+        }
+        Assert.True(RatingRules.After(new Rating(949, 60), new Rating(949, 120), RatedOutcome.OneOver).Shown >= 950); // not the early ones
+    }
+
+    [Fact]
+    public void NearALine_BoardsOfBothLevelsAreDealt()
+    {
+        Assert.Equal((2, 3), RatingRules.DealMoves(300));
+        Assert.Equal((5, 8), RatingRules.DealMoves(1200));
+        Assert.Equal((5, 12), RatingRules.DealMoves(1399));
+        Assert.Equal((5, 12), RatingRules.DealMoves(1400));
+        Assert.Equal((12, 17), RatingRules.DealMoves(2200));
+        Assert.Equal((15, 17), RatingRules.DealMoves(2350));
     }
 
     [Fact]
@@ -96,13 +115,15 @@ public class RatingRulesTests
         Assert.Equal(0.5, RatingRules.SpeedLeft(1000, 100), 6);
         Assert.Equal(0, RatingRules.SpeedLeft(1000, 5000));
         foreach (double deviation in new[] { 60.0, 250 })
-            for (int board = 100; board <= 2000; board += 100)
+        foreach (int rating in new[] { 700, 1000, 1500, 2000, 2400 })
+            for (int board = 100; board <= 2700; board += 100)
             {
-                Rating player = new Rating(1000, deviation), its = new Rating(board, RatingRules.BoardDeviation);
+                Rating player = new Rating(rating, deviation), its = new Rating(board, RatingRules.BoardDeviation);
                 double fast = RatingRules.After(player, its, RatedOutcome.Shortest, 1).Value, slow = RatingRules.After(player, its, RatedOutcome.Shortest, 0).Value;
-                Assert.True(fast > slow && slow > player.Value);
-                Assert.True(slow >= RatingRules.After(player, its, RatedOutcome.Close, 1).Value);
-                Assert.Equal(RatingRules.After(player, its, RatedOutcome.Close, 1).Value, RatingRules.After(player, its, RatedOutcome.Close, 0).Value);
+                Assert.True(fast >= slow && slow > player.Value);
+                Assert.True(fast > slow || board < rating - RatingRules.Reach); // far easier boards give the least there is either way
+                Assert.True(slow >= RatingRules.After(player, its, RatedOutcome.OneOver, 1).Value);
+                Assert.Equal(RatingRules.After(player, its, RatedOutcome.OneOver, 1).Value, RatingRules.After(player, its, RatedOutcome.OneOver, 0).Value);
             }
     }
 
@@ -116,70 +137,48 @@ public class RatingRulesTests
     }
 
     /// <summary>
-    /// Simulated players of fixed strength on a pool whose estimates are off: their ratings settle by strength and then stay
-    /// put, so a rating that rises means getting better, not just playing more.
+    /// Simulated players, by the length they find the shortest of half the time: they end up in the rank meant for them and then
+    /// stay put, so a rating that rises means getting better, not just playing more.
     /// </summary>
     [Fact]
-    public void SimulatedPlayers_SettleByStrength_AndDontDrift()
+    public void SimulatedPlayers_ReachTheirRank_AndDontDrift()
     {
-        var random = new Random(11);
-        var truth = new List<double>();
-        var lengths = new List<int>();
-        var boards = new List<Rating>();
-        for (int length = 2; length <= 17; length++)
-            for (int i = 0; i < 120; i++)
-            {
-                lengths.Add(length);
-                Rating start = RatingRules.Estimate(length, random.Next(1, 4));
-                boards.Add(start);
-                truth.Add(start.Value + 100 * Gaussian(random)); // the estimate is about 100 off
-            }
-        double startMean = boards.Average(b => b.Value);
-
-        double[] skills = Enumerable.Range(0, 60).Select(i => 400 + 1800.0 * i / 59).ToArray();
-        Rating[] players = skills.Select(_ => RatingRules.NewPlayer).ToArray();
-        var played = skills.Select(_ => new HashSet<int>()).ToArray();
-        double[] early = new double[skills.Length], late = new double[skills.Length];
-        const int Plays = 1000, Settled = 600;
-        var history = new double[skills.Length, Plays];
-        for (int play = 0; play < Plays; play++)
-            for (int p = 0; p < skills.Length; p++)
-            {
-                RatingLevel level = RatingRules.LevelOf(players[p].Shown);
-                double wanted = RatingRules.Deal(players[p].Value, random.NextDouble());
-                int[] near = Enumerable.Range(0, boards.Count).Where(b => lengths[b] >= level.MinMoves && lengths[b] <= level.MaxMoves)
-                    .OrderBy(b => played[p].Contains(b)).ThenBy(b => Math.Abs(boards[b].Value - wanted)).Take(6).ToArray();
-                int board = near[random.Next(near.Length)];
-                played[p].Add(board);
-                // The further above the board, by skill or luck, the closer to the shortest (against an even board: half the points).
-                double u = random.NextDouble(), form = skills[p] - truth[board] + 400 / Math.Log(10) * Math.Log(u / (1 - u));
-                RatedOutcome outcome = form > 135 ? RatedOutcome.Shortest : form > -35 ? RatedOutcome.Close
-                    : form > -155 ? RatedOutcome.Long : RatedOutcome.GaveUp;
-                double speed = random.NextDouble();
-                (players[p], boards[board]) = (RatingRules.After(players[p], boards[board], outcome, speed, play),
-                    RatingRules.BoardAfter(boards[board], players[p], outcome, speed, play));
-                history[p, play] = players[p].Value;
-                if (play >= Settled && play < Settled + 100) early[p] += players[p].Value / 100;
-                if (play >= Plays - 100) late[p] += players[p].Value / 100;
-            }
-
-        double drift = late.Average() - early.Average(), boardDrift = boards.Average(b => b.Value) - startMean;
-        // Boards until within 100 of where they settle.
-        int[] climb = skills.Select((_, p) => 1 + Enumerable.Range(0, Plays).First(play => history[p, play] > late[p] - 100)).ToArray();
-        double error = skills.Zip(late, (s, r) => r - s).Select(e => e - (late.Average() - skills.Average())).Select(Math.Abs).Average();
-        _output.WriteLine($"players drift {drift:0.0}, boards drift {boardDrift:0.0}, offset {late.Average() - skills.Average():0.0}, spread error {error:0.0}");
-        foreach (int p in new[] { 0, 20, 40, 59 })
-            _output.WriteLine($"strength {skills[p]:0}: early {early[p]:0}, late {late[p]:0}, there after {climb[p]}");
-        _output.WriteLine($"climb {climb.Average():0} on average, {climb.Max()} at most");
-        Assert.InRange(late.Average() - skills.Average(), -190, 40); // slow solves and misses cost more from Expert up, so those players sit lower than their strength
-        Assert.InRange(drift, -40, 40);
-        Assert.InRange(boardDrift, -60, 40);
-        Assert.InRange(error, 0, 90);
-        Assert.True(climb.Average() < 200 && climb.Max() < Settled, // slow on purpose: ranks should feel earned
-            $"climb {climb.Average():0} on average, {climb.Max()} at most");
-        Assert.True(late.Skip(40).Average() > late.Take(20).Average() + 300);
+        double previous = 0;
+        foreach ((int skill, string rank) in new[] { (5, "Skilled"), (9, "Expert"), (13, "Master"), (16, "Grandmaster") })
+        {
+            double[] early = new double[40], late = new double[40];
+            for (int i = 0; i < 40; i++)
+                (early[i], late[i]) = Simulate(skill, null, i);
+            _output.WriteLine($"{skill} moves: {early.Average():0}, later {late.Average():0}");
+            Assert.Equal(rank, RatingRules.LevelOf((int)late.Average()).Name);
+            Assert.InRange(late.Average() - early.Average(), -25, 25);
+            Assert.True(late.Average() > previous + 100);
+            previous = late.Average();
+        }
+        Assert.InRange(Simulate(0, RatedOutcome.OneOver, 1).Late, 1300, 1399.5); // never the shortest: never an Expert
+        Assert.True(Simulate(0, RatedOutcome.TwoOver, 1).Late < 1000);
     }
 
-    private static double Gaussian(Random random) =>
-        Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
+    // The average rating over plays 1000-1500 and 2500-3000.
+    private static (double Early, double Late) Simulate(int skill, RatedOutcome? always, int seed)
+    {
+        var random = new Random(seed);
+        double Chance(double x) => 1 / (1 + Math.Exp(-x));
+        Rating player = RatingRules.NewPlayer;
+        double early = 0, late = 0;
+        for (int play = 0; play < 3000; play++)
+        {
+            (int min, int max) = RatingRules.DealMoves(player.Value);
+            double wanted = RatingRules.Deal(player.Value, random.NextDouble());
+            (int length, double rating) = Enumerable.Range(min, max - min + 1)
+                .Select(l => (l, RatingRules.Estimate(l, random.Next(1, 4)).Value)).MinBy(b => Math.Abs(b.Value - wanted));
+            RatedOutcome outcome = always ?? (random.NextDouble() < Chance((skill - length) / 1.3) ? RatedOutcome.Shortest
+                : random.NextDouble() > Chance((skill + 4 - length) / 1.5) ? RatedOutcome.GaveUp
+                : random.NextDouble() switch { < 0.4 => RatedOutcome.OneOver, < 0.65 => RatedOutcome.TwoOver, _ => RatedOutcome.Long });
+            player = RatingRules.After(player, new Rating(rating, RatingRules.BoardDeviation), outcome, random.NextDouble(), play);
+            if (play >= 1000 && play < 1500) early += player.Value / 500;
+            if (play >= 2500) late += player.Value / 500;
+        }
+        return (early, late);
+    }
 }

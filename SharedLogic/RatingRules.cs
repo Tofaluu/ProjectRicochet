@@ -8,12 +8,12 @@ namespace SharedLogic
         GaveUp = 0,
         /// <summary>3 or more moves over the shortest.</summary>
         Long = 1,
-        /// <summary>1 or 2 moves over the shortest.</summary>
-        Close = 2,
-        Shortest = 3,
+        TwoOver = 2,
+        OneOver = 3,
+        Shortest = 4,
     }
 
-    /// <summary>A Glicko rating: the estimate, and how unsure it is (the deviation shrinks with every result).</summary>
+    /// <summary>A rating: the estimate, and how unsure it is (the deviation; a surer rating moves less).</summary>
     public readonly struct Rating : IEquatable<Rating>
     {
         public double Value { get; }
@@ -55,24 +55,25 @@ namespace SharedLogic
     }
 
     /// <summary>
-    /// Rated boards: a play is a game between the player and the board. The shortest solution wins it, giving up loses it,
-    /// anything between counts in part, and both ratings move (Glicko: http://www.glicko.net/glicko/glicko.pdf).
+    /// Rated boards. A play moves the player by what they'd be expected to do against the board's rating (Glicko's curve:
+    /// http://www.glicko.net/glicko/glicko.pdf), how close to the shortest they came, and how fast. Boards keep the rating the
+    /// solver gave them: moving both let everyone's ratings creep up together.
     /// </summary>
     public static class RatingRules
     {
         // A first shortest solution is worth about 50 points: strong players climb quicker, without skipping ranks.
-        public const double StartRating = 300, StartDeviation = 140;
+        public const double StartRating = 300, StartDeviation = 130;
         /// <summary>Boards are dealt from this far below to this far above the player: the shortest length can't be guessed.</summary>
         public const double Reach = 300;
+        private const double Blend = 150;
         // A settled player still moves by about 10 points a board, so progress shows.
         public const double MinPlayerDeviation = 60;
-        private const double NewPlayerDeviation = 130;
-        private const int BoardsToSettle = 30, BoardsToTrust = 60;
+        private const int BoardsToSettle = 30;
 
         // The first boards keep counting for more: everyone starts at the bottom, however good they are.
         private static double LeastDeviation(int played) => played >= BoardsToSettle ? MinPlayerDeviation
-            : NewPlayerDeviation + (MinPlayerDeviation - NewPlayerDeviation) * played / BoardsToSettle;
-        public const double BoardDeviation = 120, MinBoardDeviation = 35;
+            : StartDeviation + (MinPlayerDeviation - StartDeviation) * played / BoardsToSettle;
+        public const double BoardDeviation = 120;
         public const double MinRating = 100, MaxRating = 3000;
         // Unsureness gained per day away: about 40 days bring a settled player back to 80.
         private const double DriftPerDay = 8;
@@ -102,13 +103,19 @@ namespace SharedLogic
         }
 
         /// <summary>
-        /// The rating of the next board: anywhere within reach that the player's level has boards, not the closest (at one
-        /// rating every board would have the same length). <paramref name="roll"/> is 0 to 1.
+        /// The lengths dealt at a rating: the level's, and near a line the next one's too, so a new rank isn't a cliff.
+        /// </summary>
+        public static (int Min, int Max) DealMoves(double rating) =>
+            (LevelOf(new Rating(rating - Blend, 0).Shown).MinMoves, LevelOf(new Rating(rating + Blend, 0).Shown).MaxMoves);
+
+        /// <summary>
+        /// The rating of the next board: anywhere within reach that has those lengths, not the closest (at one rating every
+        /// board would have the same length). <paramref name="roll"/> is 0 to 1.
         /// </summary>
         public static double Deal(double rating, double roll)
         {
-            RatingLevel level = LevelOf(new Rating(rating, 0).Shown);
-            double easiest = Estimate(level.MinMoves, 1).Value, hardest = Estimate(level.MaxMoves, 2).Value;
+            (int min, int max) = DealMoves(rating);
+            double easiest = Estimate(min, 1).Value, hardest = Estimate(max, 2).Value;
             double middle = Math.Max(easiest, Math.Min(hardest, rating));
             double from = Math.Max(easiest, middle - Reach), to = Math.Min(hardest, middle + Reach);
             return from + (to - from) * roll;
@@ -145,7 +152,7 @@ namespace SharedLogic
         {
             if (moves <= 0) return RatedOutcome.GaveUp;
             if (moves <= shortest) return RatedOutcome.Shortest;
-            return moves <= shortest + 2 ? RatedOutcome.Close : RatedOutcome.Long;
+            return moves == shortest + 1 ? RatedOutcome.OneOver : moves == shortest + 2 ? RatedOutcome.TwoOver : RatedOutcome.Long;
         }
 
         private const double StrictFrom = 950, StrictAt = 1400;
@@ -153,19 +160,25 @@ namespace SharedLogic
         // 0 up to Skilled, 1 from Expert.
         private static double Strictness(Rating player) => Math.Max(0, Math.Min(1, (player.Value - StrictFrom) / (StrictAt - StrictFrom)));
 
-        // The share of the win for a longer solution. Low ranks: half for a close one. By Expert it's always less than expected
-        // of them, so missing the shortest costs points there, whatever the board.
-        private static double LongerScore(Rating player, double expected, RatedOutcome outcome)
+        // What a board at the player's own rating gives for the shortest, or takes for giving up.
+        private const double EvenPoints = 10;
+        private const int FirstEarnedLevel = 3;
+
+        // The part of what the board could take (below 0) or give, by level: gave up, 3+ over, 2 over, 1 over, the shortest (before
+        // the speed bonus). Harder boards give more and take less.
+        private static readonly double[][] Shares =
         {
-            if (outcome == RatedOutcome.GaveUp)
-                return 0;
-            (double easy, double hard) = outcome == RatedOutcome.Close ? (0.5, 0.5 * expected) : (0.25, 0.2 * expected);
-            return easy + (hard - easy) * Strictness(player);
-        }
+            new[] { -1, -0.5, 0.1, 0.3, 1 },
+            new[] { -1, -0.5, 0.1, 0.3, 1 },
+            new[] { -1, -0.5, -0.2, 0.1, 1 },
+            new[] { -1, -0.6, -0.3, 0.1, 1 },
+            new[] { -1, -0.7, -0.4, -0.1, 1 },
+            new[] { -1, -0.7, -0.4, -0.1, 1 },
+        };
 
         /// <summary>
         /// A new board's rating from what the solver knows: longer solutions, ones needing more robots and ones with few
-        /// alternatives are harder. Only a start: the board's own results take over.
+        /// alternatives are harder.
         /// </summary>
         /// <param name="ways">How many shortest solutions there are (<see cref="Solver.CountShortest"/>); 0 = unknown.</param>
         public static Rating Estimate(int shortest, int robots, int ways = 0)
@@ -210,39 +223,30 @@ namespace SharedLogic
 
         /// <summary>The player's rating after the play.</summary>
         /// <param name="played">Boards they've finished before this one.</param>
-        public static Rating After(Rating player, Rating board, RatedOutcome outcome, double speed = 1, int played = BoardsToSettle) =>
-            Update(player, board, Score(player, board, outcome, speed), LeastDeviation(played));
-
-        // Slower means a smaller gain, never a loss.
-        private static double Score(Rating player, Rating board, RatedOutcome outcome, double speed)
+        public static Rating After(Rating player, Rating board, RatedOutcome outcome, double speed = 1, int played = BoardsToSettle)
         {
-            double expected = Expected(player, board);
-            if (outcome != RatedOutcome.Shortest)
-                return LongerScore(player, expected, outcome);
-            double slow = SlowShare + (TopSlowShare - SlowShare) * Strictness(player);
-            return expected + (1 - expected) * (slow + (1 - slow) * speed);
+            int level = LevelOf(player.Shown).Index;
+            double share = Shares[level][(int)outcome], expected = Expected(player, board);
+            if (outcome == RatedOutcome.Shortest)
+            {
+                double slow = SlowShare + (TopSlowShare - SlowShare) * Strictness(player);
+                share = slow + (1 - slow) * speed;
+            }
+            double unsure = Math.Max(player.Deviation, LeastDeviation(played)) / MinPlayerDeviation;
+            double value = player.Value + EvenPoints * unsure * unsure * share * 2 * (share > 0 ? 1 - expected : expected);
+            if (outcome == RatedOutcome.Shortest)
+                value = Math.Max(value, player.Value + 1);
+            else
+                // Expert and up are entered with a shortest solution only.
+                for (int i = Math.Max(level + 1, FirstEarnedLevel); i < LevelCount; i++)
+                    value = Math.Min(value, Math.Max(player.Value, AllLevels[i].From - 1));
+            return new Rating(Math.Min(MaxRating, Math.Max(MinRating, value)), LeastDeviation(played + 1));
         }
-
-        /// <summary>
-        /// The board's rating after the play (it wins what the player doesn't). Players still climbing from the start don't
-        /// move it: they're better than their rating says, and would drag every board down.
-        /// </summary>
-        /// <param name="played">Boards the player has finished before this one.</param>
-        public static Rating BoardAfter(Rating board, Rating player, RatedOutcome outcome, double speed = 1, int played = BoardsToTrust) =>
-            played < BoardsToTrust ? board : Update(board, player, 1 - Score(player, board, outcome, speed), MinBoardDeviation);
 
         /// <summary>A player back after some days: a little less sure of their rating.</summary>
         public static Rating Rested(Rating player, double days) => new Rating(player.Value,
             Math.Min(StartDeviation, Math.Sqrt(player.Deviation * player.Deviation + DriftPerDay * DriftPerDay * Math.Max(0, days))));
 
         private static double G(double deviation) => 1 / Math.Sqrt(1 + 3 * Q * Q * deviation * deviation / (Math.PI * Math.PI));
-
-        private static Rating Update(Rating rating, Rating opponent, double score, double minDeviation)
-        {
-            double g = G(opponent.Deviation), expected = Expected(rating, opponent);
-            double precision = 1 / (rating.Deviation * rating.Deviation) + Q * Q * g * g * expected * (1 - expected);
-            double value = rating.Value + Q / precision * g * (score - expected);
-            return new Rating(Math.Min(MaxRating, Math.Max(MinRating, value)), Math.Max(minDeviation, Math.Sqrt(1 / precision)));
-        }
     }
 }

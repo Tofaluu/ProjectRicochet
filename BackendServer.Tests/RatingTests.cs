@@ -81,7 +81,7 @@ public class RatingTests
         Assert.NotEqual(board.Id, (await rating.GetBoardAsync(Alice)).Id);
         RatedBoardRecord stored = (await store.GetBoardAsync(board.Id))!;
         Assert.Equal(1, stored.Plays);
-        Assert.Equal(RatingRules.Estimate(stored.Length, stored.Robots, stored.Ways).Value, stored.Rating); // a new player does not move it
+        Assert.Equal(RatingRules.Estimate(stored.Length, stored.Robots, stored.Ways).Value, stored.Rating); // plays never move it
         Assert.Equal(result.BoardRating, RatingRules.Estimate(stored.Length, stored.Robots, stored.Ways).Shown);
     });
 
@@ -181,11 +181,11 @@ public class RatingTests
     }
 
     [Theory]
-    [InlineData(1000, 5, 8)]
-    [InlineData(1399, 5, 8)]
-    [InlineData(1400, 8, 12)]
-    [InlineData(1800, 12, 15)]
-    [InlineData(2200, 15, 17)]
+    [InlineData(1200, 5, 8)]
+    [InlineData(1399, 5, 12)]
+    [InlineData(1600, 8, 12)]
+    [InlineData(1900, 8, 15)]
+    [InlineData(2200, 12, 17)]
     [InlineData(2900, 15, 17)]
     public async Task BoardsComeInMixedLengths_OfTheLevel(int at, int from, int to)
     {

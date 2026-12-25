@@ -26,9 +26,9 @@ puzzles with a leaderboard, practice, multiplayer lobbies and a one-minute tutor
 - **Server-authoritative multiplayer.** ASP.NET Core SignalR server with lobbies, hosts, match settings,
   round timers, votes and replays. It validates every solution, survives disconnects (seats are kept so
   players can rejoin with their score) and never trusts the client.
-- **Rated boards.** Players and boards both carry a Glicko rating. A new board's rating is estimated from what the
-  solver knows (shortest length, robots needed, how many shortest solutions there are), then its own results correct
-  it. Boards come from a band around the player's rating, so the length can't be guessed from it, and the server sends
+- **Rated boards.** Players and boards both carry a rating. A board's comes from what the solver knows (shortest
+  length, robots needed, how many shortest solutions there are); a player's moves by how close to the shortest they
+  came and how hard the board was for them. Boards come from a band around the player's rating, so the length can't be guessed from it, and the server sends
   neither the length nor the board's rating before the result. A quick shortest solution earns more; the server keeps the clock.
 - **Daily reminders.** Opt-in web push, encrypted on the server from the RFCs (8291, 8292) without a library, or email.
 - **One codebase, two runtimes.** The rules, solver and wire formats are a plain C# library compiled by both
