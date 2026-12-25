@@ -1021,7 +1021,7 @@ namespace Ricochet.Client.App
             // lands beside them, the streak pops if it grew, and the robots on the board hop.
             // Compact: all of it waits for the board's burst, then slides up over it.
             bool newBest = solved && _momentNumber == daily.Number && daily.BestMoves != _momentBest && !_still;
-            if (newBest && Compact && !BurstOver())
+            if (newBest && Compact && !BurstDone())
                 _momentAt = float.PositiveInfinity;
             else if (daily.Stage == DailyStage.Playing && daily.Number > 0)
             {

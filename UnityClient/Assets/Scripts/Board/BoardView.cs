@@ -96,6 +96,7 @@ namespace Ricochet.Client.Board
         private const float ReachSeconds = 1.3f;
         private const float WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile
         private const float WaveReach = 4.3f; // tiles
+        private const float FrameFrom = 0.35f, FrameFull = 0.75f; // when the wave paints the frame, of its whole time
         // The shortest possible solve: the wave crosses the whole board, and each robot smiles and hops as it passes.
         private const float GrandStagger = 0.095f, GrandTileSeconds = 0.6f, GrandHopSeconds = 0.84f, SmileSeconds = 1.5f;
         private bool _shortest, _grand, _perfectReplay;
@@ -533,7 +534,7 @@ namespace Ricochet.Client.Board
                 if (replay ? !_perfectReplay : !_grand)
                     return frame;
                 Color paint = _waveColor == Colors.RobotColor(RobotColor.Yellow) ? WaveGold : _waveColor;
-                return Color.Lerp(frame, paint, Mathf.SmoothStep(0f, 1f, (Reached(Time.time) - 0.35f) / 0.4f));
+                return Color.Lerp(frame, paint, Mathf.SmoothStep(0f, 1f, (Reached(Time.time) - FrameFrom) / (FrameFull - FrameFrom)));
             }
         }
 
@@ -1100,6 +1101,9 @@ namespace Ricochet.Client.Board
 
         /// <summary>When the board is done celebrating the solve on it; 0 = there's none (yet).</summary>
         public float CelebrationEnds => float.IsInfinity(_reachedAt) ? 0f : _reachedAt + _reachSeconds;
+
+        /// <summary>When the frame is fully painted and only the last tiles still fade; 0 = no celebration (yet).</summary>
+        public float FramePainted => float.IsInfinity(_reachedAt) ? 0f : _reachedAt + _reachSeconds * FrameFull;
 
         private float FromMiddle(Vector3 at) => Vector2.Distance(at, new Vector2(_round.Grid.Width, _round.Grid.Height) / 2f);
 

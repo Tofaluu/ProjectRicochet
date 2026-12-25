@@ -757,7 +757,7 @@ namespace Ricochet.Client.App
                 _giveUpAskedUntil = 0f;
                 _sheetTarget = 0f;
             }
-            if (rated.Stage == RatedStage.Done && _ratedResultSeen != rated.BoardId && (rated.Result.Moves > 0 || Session.ReplayFinished) && !pending && BurstOver())
+            if (rated.Stage == RatedStage.Done && _ratedResultSeen != rated.BoardId && (rated.Result.Moves > 0 || Session.ReplayFinished) && !pending && BurstDone())
             {
                 _ratedResultSeen = rated.BoardId;
                 _sheetTarget = 1f;
