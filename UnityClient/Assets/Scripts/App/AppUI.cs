@@ -1446,7 +1446,7 @@ namespace Ricochet.Client.App
         private void ShowProfile()
         {
             string name = _game.PlayerName;
-            _profileName.text = name.Length > 0 ? name : "Guest";
+            _profileName.text = name.Length > 0 ? name : "Add your name";
             // A name set elsewhere (the other box, ?name= in the link) shows in both boxes, except the one being typed in.
             foreach (TextField field in new[] { _nameField, _profileNameField })
                 if (field.value != name && !HasFocus(field))
@@ -1454,12 +1454,9 @@ namespace Ricochet.Client.App
             // The first letter of the name; a robot until there is one.
             foreach (Label avatar in new[] { _profileAvatar, _topbarAvatar })
             {
-                avatar.text = name.Length > 0 ? name.Substring(0, 1).ToUpperInvariant() : "";
-                avatar.EnableInClassList("is-robot", name.Length == 0);
                 if (avatar.childCount == 0)
                     avatar.Add(Pawn("avatar-pawn", avatar == _topbarAvatar ? 34f : 32f));
-                if (name.Length == 0)
-                    PaintPawn(avatar[0], Theme.RobotColor(RobotColor.Blue));
+                PaintPawn(avatar[0], Theme.RobotColor(RobotColor.Blue));
             }
             ShowAccount();
         }

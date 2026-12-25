@@ -298,7 +298,7 @@
 .profile-button { padding: 8px 12px; border-radius: 12px; }
 .profile-button:hover, .profile-button.is-active { background-color: var(--panel); }
 .profile-row { flex-direction: row; align-items: center; }
-.avatar { width: 34px; height: 34px; border-radius: 17px; background-color: #3b74e6; -unity-text-align: middle-center; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); color: #ffffff; }
+.avatar { width: 34px; height: 34px; }
 .profile-name { margin-left: 10px; flex-shrink: 1; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .profile-sub { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: normal; }
 
@@ -703,10 +703,8 @@
 .app--compact .topbar { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; padding: 8px 12px; background-color: var(--nav); }
 .topbar-name { font-size: 20px; margin-left: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .topbar-settings { margin-right: 10px; }
-.topbar-avatar { width: 36px; height: 36px; border-radius: 18px; }
-.avatar.is-robot { background-color: rgba(0, 0, 0, 0); }
-.avatar-pawn { display: none; margin: 0 auto; }
-.is-robot > .avatar-pawn { display: flex; }
+.topbar-avatar { width: 36px; height: 36px; }
+.avatar-pawn { margin: 0 auto; }
 
 .app--compact .nav { width: auto; flex-direction: row; flex-shrink: 0; padding: 6px 6px; border-top-width: 1px; border-color: var(--panel-2); }
 .app--compact .nav .brand, .app--compact .nav .spacer, .app--compact #nav-settings, .app--compact .nav .profile { display: none; }

@@ -27,7 +27,7 @@
                 <ui:VisualElement name="profile-button" class="profile-button">
                     <ui:VisualElement class="profile-row">
                         <ui:Label name="profile-avatar" class="avatar" />
-                        <ui:Label name="profile-name" text="Guest" class="profile-name" />
+                        <ui:Label name="profile-name" text="Add your name" class="profile-name" />
                     </ui:VisualElement>
                     <ui:Label name="profile-sub" text="Sign in to save your streak" class="profile-sub" />
                 </ui:VisualElement>
