@@ -355,6 +355,7 @@ namespace Ricochet.Client.App
             _profileNameField.value = _game.PlayerName;
             _profileNameField.RegisterValueChangedCallback(e => _game.PlayerName = e.newValue);
             BindNames();
+            BindFeedback();
             BindIcons();
             _profileNameField.RegisterCallback<KeyDownEvent>(e =>
             {
@@ -841,8 +842,8 @@ namespace Ricochet.Client.App
                 Scratchpad.Camera.backgroundColor = Palette.Current.Ground;
 
             ClosePopoversOnOutsideClick();
-            GoAfterLeaving();
             BlinkCaret();
+            GoAfterLeaving();
             GlideSide();
             Screen screen = Current;
             if (_scrolledFor != screen)
@@ -917,6 +918,7 @@ namespace Ricochet.Client.App
             ClosePopover(_settings);
             ClosePopover(_profilePopover);
             ClosePopover(_leavePopover);
+            ClosePopover(_feedbackPopover);
             popover.EnableInClassList("is-open", open);
         }
 
@@ -926,6 +928,10 @@ namespace Ricochet.Client.App
             popover.RemoveFromClassList("is-open");
             if (HasFocus(_profileNameField) && popover == _profilePopover)
                 _profileNameField.Blur();
+            if (popover == _feedbackPopover)
+                foreach (TextField field in new[] { _feedbackText, _feedbackEmail })
+                    if (HasFocus(field))
+                        field.Blur();
             if (popover == _profilePopover && _passwordPanel?.style.display == DisplayStyle.Flex && !_passwordBusy)
                 ClosePasswordForm();
         }
@@ -933,8 +939,8 @@ namespace Ricochet.Client.App
         private void ClosePopoversOnOutsideClick()
         {
             bool settings = _settings.ClassListContains("is-open"), profile = _profilePopover.ClassListContains("is-open");
-            bool leave = _leavePopover.ClassListContains("is-open");
-            if (!settings && !profile && !leave)
+            bool leave = _leavePopover.ClassListContains("is-open"), feedback = _feedbackPopover.ClassListContains("is-open");
+            if (!settings && !profile && !leave && !feedback)
                 return;
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
@@ -942,6 +948,7 @@ namespace Ricochet.Client.App
                 ClosePopover(_settings);
                 ClosePopover(_profilePopover);
                 ClosePopover(_leavePopover);
+                ClosePopover(_feedbackPopover);
                 return;
             }
             var pointer = UnityEngine.InputSystem.Pointer.current;
@@ -960,6 +967,8 @@ namespace Ricochet.Client.App
             // (A nav tab clicked meanwhile asks again on its own.)
             if (leave && !_leavePopover.worldBound.Contains(onPanel))
                 ClosePopover(_leavePopover);
+            if (feedback && !_feedbackPopover.worldBound.Contains(onPanel))
+                ClosePopover(_feedbackPopover);
         }
 
         private static string Clock(float seconds)
@@ -1451,7 +1460,6 @@ namespace Ricochet.Client.App
             foreach (TextField field in new[] { _nameField, _profileNameField })
                 if (field.value != name && !HasFocus(field))
                     field.SetValueWithoutNotify(name);
-            // The first letter of the name; a robot until there is one.
             foreach (Label avatar in new[] { _profileAvatar, _topbarAvatar })
             {
                 if (avatar.childCount == 0)
@@ -2075,11 +2083,6 @@ namespace Ricochet.Client.App
             return Rect.MinMaxRect(min.x / s, (UnityEngine.Screen.height - max.y) / s, max.x / s, (UnityEngine.Screen.height - min.y) / s);
         }
 
-        private bool HasFocus(TextField field)
-        {
-            var focused = _root?.panel?.focusController?.focusedElement as VisualElement;
-            return focused != null && (focused == field || focused.GetFirstAncestorOfType<TextField>() == field);
-        }
         private const float CaretBlinkSeconds = 0.53f;
         private TextField _caretField;
         private int _caretIndex;
@@ -2102,6 +2105,11 @@ namespace Ricochet.Client.App
             field?.EnableInClassList("is-caret-off", (int)((Time.unscaledTime - _caretMovedAt) / CaretBlinkSeconds) % 2 == 1);
         }
 
+        private bool HasFocus(TextField field)
+        {
+            var focused = _root?.panel?.focusController?.focusedElement as VisualElement;
+            return focused != null && (focused == field || focused.GetFirstAncestorOfType<TextField>() == field);
+        }
 
         // Typing in a text field: the board ignores the keys.
         private bool IsTyping()

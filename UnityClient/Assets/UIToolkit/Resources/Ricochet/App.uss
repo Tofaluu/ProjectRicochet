@@ -644,6 +644,9 @@
 .app .account-provider { margin-top: 8px; }
 .app .password-field { margin-top: 8px; }
 .app .password-field > .unity-base-field__label { min-width: 76px; }
+.app .settings-feedback { margin: 16px 0 0 0; }
+.app .feedback-text .unity-base-text-field__input { height: 104px; white-space: normal; -unity-text-align: upper-left; }
+.feedback-email-label { margin-top: 12px; }
 .account-email { margin-top: 4px; font-size: 15px; color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); white-space: normal; }
 .app .account-actions .btn { margin: 0; }
 .app .account-actions .account-gap { margin-right: 8px; }

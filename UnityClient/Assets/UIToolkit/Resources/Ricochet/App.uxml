@@ -258,6 +258,7 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
+                    <ui:Button name="puzzles-feedback" text="Send feedback" class="link-quiet" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-rated" class="screen">
@@ -451,6 +452,20 @@
             <ui:VisualElement name="palette-list" class="swatches" />
             <ui:Label name="board-style-label" class="setting-label palette-label" />
             <ui:VisualElement name="board-style-list" class="swatches board-swatches" />
+            <ui:Button name="settings-feedback" text="Send feedback" class="btn btn--small settings-feedback" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="feedback-popover" class="popover">
+            <ui:Label text="FEEDBACK" class="h3 gap-s" />
+            <ui:Label text="What should we fix or add?" class="field-label" />
+            <ui:TextField name="feedback-text" multiline="true" max-length="1000" class="field feedback-text" />
+            <ui:Label text="Email, if you'd like a reply" class="field-label feedback-email-label" />
+            <ui:TextField name="feedback-email" max-length="254" class="field" />
+            <ui:Label name="feedback-status" class="small popover-note" style="display: none;" />
+            <ui:VisualElement class="row account-actions">
+                <ui:Button name="feedback-send" text="Send" class="btn btn--primary btn--small grow account-gap" />
+                <ui:Button name="feedback-close" text="Close" class="btn btn--small grow" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="profile-popover" class="popover">

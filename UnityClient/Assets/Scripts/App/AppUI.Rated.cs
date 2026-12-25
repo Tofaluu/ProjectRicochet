@@ -315,8 +315,8 @@ namespace Ricochet.Client.App
                 _ratedSheetAt = -1f;
                 _sheetTarget = 0f;
             });
-            Click("rated-done", () => Choose(Screen.Puzzles));
-            Click("rated-level-done", () => Choose(Screen.Puzzles));
+            Click("rated-done", DoneForToday);
+            Click("rated-level-done", DoneForToday);
             _ratedNotice = _root.Q<Label>("rated-notice");
             _ratedRetry = Click("rated-retry", _rated.Retry);
 

@@ -50,6 +50,20 @@ namespace Ricochet.Client.Network
                 _instance.Send(kind);
         }
 
+        [Serializable]
+        private class FeedbackMessage
+        {
+            public string guestId, text, email, device;
+            public bool @internal;
+        }
+
+        /// <summary>Sends a player's message. <paramref name="done"/> gets the server's answer: 204 is saved, 0 is no connection.</summary>
+        public static void SendFeedback(string text, string email, string device, Action<long> done)
+        {
+            var message = new FeedbackMessage { guestId = GuestIdentity.Id, text = text, email = email, device = device, @internal = IsInternal };
+            _instance.Post("/api/feedback", JsonUtility.ToJson(message), done);
+        }
+
         private void Update()
         {
             if (_hubUrl == null)
@@ -68,7 +82,7 @@ namespace Ricochet.Client.Network
         private void Send(string kind) =>
             Post("/api/events", "{\"guestId\":\"" + GuestIdentity.Id + "\",\"kind\":\"" + kind + "\",\"internal\":" + (IsInternal ? "true" : "false") + "}");
 
-        private void Post(string endpoint, string json)
+        private void Post(string endpoint, string json, Action<long> done = null)
         {
             string hub = _hubUrl();
             int path = hub.LastIndexOf("/gamehub", StringComparison.OrdinalIgnoreCase);
@@ -81,7 +95,12 @@ namespace Ricochet.Client.Network
                 timeout = 10,
             };
             request.SetRequestHeader("Content-Type", "application/json");
-            request.SendWebRequest().completed += _ => request.Dispose();
+            request.SendWebRequest().completed += _ =>
+            {
+                long code = request.responseCode;
+                request.Dispose();
+                done?.Invoke(code);
+            };
         }
     }
 }
