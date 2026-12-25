@@ -305,6 +305,8 @@ namespace Ricochet.Client.App
                 state.OnResult(result);
                 if (state != State)
                     return;
+                if (ShowingBoard && !gaveUp)
+                    Scratchpad.OnShortestKnown(state.Shortest.Length);
                 Remember();
                 UsageTracker.Track("rated_board");
                 if (gaveUp)

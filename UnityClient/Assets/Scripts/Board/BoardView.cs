@@ -369,7 +369,7 @@ namespace Ricochet.Client.Board
         // followed by the next one at once.
         private const float HopDelay = 0.3f, HopStagger = 0.11f, ReplayHopDelay = 0.15f, ReplayHopStagger = 0.08f;
 
-        private void Cheer(RobotVisual winner, Vector3 at, bool ownSolve)
+        private void Cheer(RobotVisual winner, Vector3 at, bool ownSolve, float elapsed = 0f)
         {
             float delay = ownSolve ? HopDelay : ReplayHopDelay, stagger = ownSolve ? HopStagger : ReplayHopStagger;
             int hopped = 0;
@@ -377,7 +377,7 @@ namespace Ricochet.Client.Board
             {
                 if (!_robots.TryGetValue(color, out RobotVisual robot) || robot == winner || robot.Exploded || !robot.Root.gameObject.activeSelf)
                     continue;
-                float hopDelay = _grand ? GrandStagger * Vector3.Distance(at, robot.Destination) : delay + stagger * hopped++;
+                float hopDelay = _grand ? Mathf.Max(0f, GrandStagger * Vector3.Distance(at, robot.Destination) - elapsed) : delay + stagger * hopped++;
                 _recording?.Watched.Add((robot, robot.Look, hopDelay));
                 Vector3 towards = (at - robot.Destination).normalized;
                 robot.Look = new Vector2(towards.x, towards.y);
@@ -1056,6 +1056,44 @@ namespace Ricochet.Client.Board
             return (hop < 0.5f ? 0.5f : HopHeight) * Mathf.Abs(Mathf.Sin(hop * 2f * Mathf.PI));
         }
 
+        private float GrandSeconds()
+        {
+            float seconds = ReachSeconds;
+            foreach ((_, float distance, _) in _wave)
+                seconds = Mathf.Max(seconds, distance * GrandStagger + GrandTileSeconds);
+            return seconds;
+        }
+
+        /// <summary>
+        /// The server says the solve on the board is the shortest. Usually that's while the robot still slides in; after it
+        /// landed, the normal wave carries on from where it is as the big one.
+        /// </summary>
+        public void ConfirmShortest()
+        {
+            if (float.IsInfinity(_reachedAt))
+            {
+                _shortest = true;
+                return;
+            }
+            if (_grand || !float.IsInfinity(_leftAt))
+                return;
+            foreach (KeyValuePair<RobotColor, RobotVisual> pair in _robots)
+            {
+                RobotVisual winner = pair.Value;
+                if (!_target.AcceptsRobot(pair.Key) || WorldToCell(winner.Destination) != _target.Position)
+                    continue;
+                _grand = true;
+                _reachSeconds = GrandSeconds();
+                float elapsed = Mathf.Min((Time.time - _reachedAt) / WaveStagger, WaveReach) * GrandStagger;
+                _reachedAt = Time.time - elapsed;
+                if (winner.Landings.Count > 0)
+                    winner.Landings.Peek().Grand = true;
+                winner.Smile(Time.time);
+                Cheer(winner, winner.Destination, true, elapsed);
+                return;
+            }
+        }
+
         private void Celebrate(RobotVisual robot, Color color)
         {
             Vector3 at = robot.Destination;
@@ -1072,8 +1110,7 @@ namespace Ricochet.Client.Board
             _reachSeconds = ReachSeconds;
             if (_grand)
             {
-                foreach ((_, float distance, _) in _wave)
-                    _reachSeconds = Mathf.Max(_reachSeconds, distance * GrandStagger + GrandTileSeconds);
+                _reachSeconds = GrandSeconds();
                 _recording.Grand = true;
                 robot.Smile(Time.time);
             }

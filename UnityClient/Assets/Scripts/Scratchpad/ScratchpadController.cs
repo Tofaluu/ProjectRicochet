@@ -609,8 +609,15 @@ namespace Ricochet.Client.Scratchpad
             }
         }
 
+        /// <summary>The server's shortest length for the board, once the round or puzzle is over: a solve that matches it gets the full celebration.</summary>
+        public void OnShortestKnown(int shortest)
+        {
+            if (shortest > 0 && Session.IsSolved && !Session.IsReplaying && Session.Moves.Count <= shortest)
+                _boardView.ConfirmShortest();
+        }
+
         // Nobody could solve the board in fewer moves. The search is quick up to about 9 moves; a harder board that takes
-        // too long gets the normal celebration, unless whoever is listening to Solved knows better (the daily does).
+        // too long gets the normal celebration, unless the daily or the server's answer says otherwise.
         private bool IsShortest(int moves)
         {
             if (_tutorial)

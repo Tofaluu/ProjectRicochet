@@ -388,6 +388,7 @@ namespace Ricochet.Client.App
         // The server waits for these replays before dealing the next board.
         private void OnRoundEnded(RoundResult result, Move[] winnerMoves, Move[] shortest)
         {
+            Scratchpad.OnShortestKnown(shortest?.Length ?? 0);
             IReadOnlyList<ReplaySegment> replays = Match.OnRoundEnded(result, winnerMoves, shortest);
             if (replays == null)
                 return;
