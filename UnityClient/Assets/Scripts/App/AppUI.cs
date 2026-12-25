@@ -1467,8 +1467,8 @@ namespace Ricochet.Client.App
                     field.SetValueWithoutNotify(name);
             foreach (Label avatar in new[] { _profileAvatar, _topbarAvatar })
             {
-                if (avatar.childCount == 0)
-                    avatar.Add(Pawn("avatar-pawn", avatar == _topbarAvatar ? 34f : 32f));
+                if (avatar.Q(className: "avatar-pawn") == null)
+                    avatar.Insert(0, Pawn("avatar-pawn", avatar == _topbarAvatar ? 34f : 32f));
                 PaintPawn(avatar[0], Theme.RobotColor(RobotColor.Blue));
             }
             ShowAccount();

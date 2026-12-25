@@ -298,8 +298,11 @@
 .profile-button { padding: 8px 12px; border-radius: 12px; }
 .profile-button:hover, .profile-button.is-active { background-color: var(--panel); }
 .profile-row { flex-direction: row; align-items: center; }
-.avatar { width: 34px; height: 34px; }
-.profile-name { margin-left: 10px; flex-shrink: 1; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.avatar { width: 34px; height: 34px; margin: 0; padding: 0; flex-shrink: 0; justify-content: center; }
+.avatar > .avatar-badge { display: none; }
+.avatar.is-ranked > .avatar-badge { display: flex; }
+.avatar.is-ranked > .avatar-pawn { display: none; }
+.profile-name { margin: 0 0 0 10px; padding: 0; -unity-text-align: middle-left; flex-shrink: 1; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 15px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .profile-sub { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: normal; }
 
 /* ---- Main area: the board stage and the side panel ---- */
@@ -473,7 +476,6 @@
 .daily-rating { border-top-width: 1px; border-color: var(--line); padding-top: 14px; margin-bottom: 16px; }
 .app .btn.daily-one-more { flex-grow: 1.4; flex-basis: 0; padding: 0 8px; }
 .app .btn.daily-share { flex-grow: 1; flex-basis: 0; margin-left: 10px; padding: 0 8px; }
-.profile-tile { margin-left: auto; }
 
 /* ---- The rated board's screen ---- */
 .rated-board-label { font-size: 17px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }

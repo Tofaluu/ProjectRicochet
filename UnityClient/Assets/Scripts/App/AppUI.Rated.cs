@@ -466,7 +466,7 @@ namespace Ricochet.Client.App
         private readonly List<VisualElement> _ranks = new List<VisualElement>();
         private RatingLeaderboard _shownRatingBoard;
         private readonly List<VisualElement> _levelPawns = new List<VisualElement>(), _levelSteps = new List<VisualElement>();
-        private RankBadge _ratedLevelTile, _profileTile;
+        private RankBadge _ratedLevelTile, _profileTile, _topbarTile;
         private string _shownRatedSquares;
         private float _giveUpAskedUntil;
         private long _ratedBoardSeen, _ratedResultSeen, _ratedLevelSeen;
@@ -547,9 +547,10 @@ namespace Ricochet.Client.App
             _ratedNextLevel = Click("rated-level-next", _rated.Next);
             _ratedShare = Click("rated-level-share", _rated.ShareLevel);
 
-            _profileTile = new RankBadge(Theme, 26f);
-            _profileTile.AddToClassList("profile-tile");
-            _profileName.parent.Add(_profileTile);
+            _profileAvatar.Add(_profileTile = new RankBadge(Theme, 34f));
+            _root.Q("topbar-avatar").Add(_topbarTile = new RankBadge(Theme, 36f));
+            _profileTile.AddToClassList("avatar-badge");
+            _topbarTile.AddToClassList("avatar-badge");
 
             BindPuzzles();
             BindReminder();
@@ -682,8 +683,10 @@ namespace Ricochet.Client.App
                 _rated.RefreshStatus();
             if (screen != Screen.Rated)
                 _rankMoment.Hide();
-            _profileTile.RankFrom = screen == Screen.Rated && RankPending(_rated.State) ? _rated.State.Result.RankBefore : status.RankFrom;
-            Display(_profileTile, status.Played > 0 && _game.PlayerName.Length > 0); // no room next to "Add your name"
+            // The profile picture: the rank badge once there is a rank, a plain robot before that.
+            _profileTile.RankFrom = _topbarTile.RankFrom = screen == Screen.Rated && RankPending(_rated.State) ? _rated.State.Result.RankBefore : status.RankFrom;
+            foreach (VisualElement avatar in new[] { _profileAvatar, _topbarAvatar })
+                avatar.EnableInClassList("is-ranked", status.Played > 0);
             Display(_sheetSpeed, screen == Screen.Rated && _rated.State.Stage == RatedStage.Playing);
             if (screen == Screen.Home)
             {
