@@ -17,6 +17,7 @@ namespace BackendServer.Services
         public DbSet<DailyArchiveRecord> Archive => Set<DailyArchiveRecord>();
         public DbSet<UsageEventRecord> UsageEvents => Set<UsageEventRecord>();
         public DbSet<OnlinePeakRecord> OnlinePeaks => Set<OnlinePeakRecord>();
+        public DbSet<FeedbackRecord> Feedback => Set<FeedbackRecord>();
         public DbSet<AccountRecord> Accounts => Set<AccountRecord>();
         public DbSet<RatedBoardRecord> RatedBoards => Set<RatedBoardRecord>();
         public DbSet<RatedPlayerRecord> RatedPlayers => Set<RatedPlayerRecord>();
@@ -102,6 +103,17 @@ namespace BackendServer.Services
                 e.HasKey(x => x.Id);
                 e.Property(x => x.GuestId).HasMaxLength(64);
                 e.Property(x => x.Kind).HasMaxLength(32);
+                e.HasIndex(x => x.AtUtc);
+                e.HasIndex(x => x.GuestId);
+            });
+            model.Entity<FeedbackRecord>(e =>
+            {
+                e.ToTable("feedback");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.GuestId).HasMaxLength(64);
+                e.Property(x => x.Text).HasMaxLength(FeedbackService.MaxLength);
+                e.Property(x => x.Email).HasMaxLength(FeedbackService.MaxEmailLength);
+                e.Property(x => x.Device).HasMaxLength(16);
                 e.HasIndex(x => x.AtUtc);
                 e.HasIndex(x => x.GuestId);
             });

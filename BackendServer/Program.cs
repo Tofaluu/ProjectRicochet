@@ -34,6 +34,7 @@ if (!string.IsNullOrWhiteSpace(dailyDatabase))
     builder.Services.AddSingleton<IAccountStore, EfAccountStore>();
     builder.Services.AddSingleton<IRatingStore, EfRatingStore>();
     builder.Services.AddSingleton<IReminderStore, EfReminderStore>();
+    builder.Services.AddSingleton<IFeedbackStore, EfFeedbackStore>();
 }
 else
 {
@@ -42,10 +43,13 @@ else
     builder.Services.AddSingleton<IAccountStore, InMemoryAccountStore>();
     builder.Services.AddSingleton<IRatingStore, InMemoryRatingStore>();
     builder.Services.AddSingleton<IReminderStore, InMemoryReminderStore>();
+    builder.Services.AddSingleton<IFeedbackStore, InMemoryFeedbackStore>();
 }
 builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IRatingStore>());
 builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IReminderStore>());
+builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IFeedbackStore>());
 builder.Services.AddSingleton<UsageService>();
+builder.Services.AddSingleton<FeedbackService>();
 builder.Services.AddSingleton<DailyService>();
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddHttpClient(nameof(AccountMail), client => client.Timeout = TimeSpan.FromSeconds(10));
@@ -107,8 +111,14 @@ app.MapPost("/api/events", async (UsageEventRequest request, UsageService usage)
     await usage.RecordAsync(request) ? Results.NoContent() : Results.BadRequest());
 app.MapPost("/api/online", async (OnlinePingRequest request, UsageService usage) =>
     await usage.PingAsync(request) ? Results.NoContent() : Results.BadRequest());
-app.MapGet("/api/stats", async (string? key, UsageService usage) =>
-    usage.StatsKeyMatches(key) ? Results.Content(UsagePage.Render(await usage.SummaryAsync()), "text/html") : Results.NotFound());
+app.MapGet("/api/stats", async (string? key, UsageService usage, FeedbackService feedback) =>
+    usage.StatsKeyMatches(key) ? Results.Content(UsagePage.Render(await usage.SummaryAsync(), await feedback.LatestAsync()), "text/html") : Results.NotFound());
+app.MapPost("/api/feedback", async (FeedbackRequest request, FeedbackService feedback) => await feedback.SendAsync(request) switch
+{
+    FeedbackOutcome.Saved => Results.NoContent(),
+    FeedbackOutcome.TooMany => Results.StatusCode(StatusCodes.Status429TooManyRequests),
+    _ => Results.BadRequest(),
+});
 
 // The "stop" link in reminder emails. Opening it only asks (mail scanners open links too); the button, and mail apps' own
 // unsubscribe button, post.

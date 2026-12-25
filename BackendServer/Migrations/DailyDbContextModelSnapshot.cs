@@ -198,6 +198,48 @@ namespace BackendServer.Migrations
                     b.ToTable("daily_puzzles", (string)null);
                 });
 
+            modelBuilder.Entity("BackendServer.Services.FeedbackRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("GuestId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Internal")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtUtc");
+
+                    b.HasIndex("GuestId");
+
+                    b.ToTable("feedback", (string)null);
+                });
+
             modelBuilder.Entity("BackendServer.Services.OnlinePeakRecord", b =>
                 {
                     b.Property<DateOnly>("Day")
@@ -260,9 +302,6 @@ namespace BackendServer.Migrations
 
             modelBuilder.Entity("BackendServer.Services.RatedPlayRecord", b =>
                 {
-                    b.Property<double>("BoardRating")
-                        .HasColumnType("double precision");
-
                     b.Property<string>("GuestId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -274,6 +313,9 @@ namespace BackendServer.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<double>("BestBefore")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("BoardRating")
                         .HasColumnType("double precision");
 
                     b.Property<int>("Moves")
@@ -303,9 +345,6 @@ namespace BackendServer.Migrations
 
             modelBuilder.Entity("BackendServer.Services.RatedPlayerRecord", b =>
                 {
-                    b.Property<DateTime?>("ClockSinceUtc")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<string>("GuestId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -315,6 +354,9 @@ namespace BackendServer.Migrations
 
                     b.Property<long?>("BoardId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ClockSinceUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<double>("Deviation")
                         .HasColumnType("double precision");
