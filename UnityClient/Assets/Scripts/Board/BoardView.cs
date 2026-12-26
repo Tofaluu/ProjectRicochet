@@ -97,7 +97,7 @@ namespace Ricochet.Client.Board
         private const float WaveStagger = 0.17f, WaveTileSeconds = 0.55f; // tile by tile
         private const float WaveReach = 4.3f; // tiles
         private const float FrameFrom = 0.35f, FrameFull = 0.75f; // when the wave paints the frame, of its whole time
-        // The shortest possible solve: the wave crosses the whole board, and each robot smiles and hops as it passes.
+        // The shortest possible solve: the wave crosses the whole board, and each robot closes its eyes happily and hops as it passes.
         private const float GrandStagger = 0.095f, GrandTileSeconds = 0.6f, GrandHopSeconds = 0.84f, SmileSeconds = 1.5f;
         private bool _shortest, _grand, _perfectReplay;
         private float _reachSeconds = ReachSeconds; // how long the wave being shown takes
@@ -944,8 +944,6 @@ namespace Ricochet.Client.Board
             robot.SmileFace.transform.SetParent(robot.Body, false);
             for (int i = 0; i < 2; i++)
                 CreateSprite("Eye", ShapeSprites.Arch, pupil, EyeAt[i], new Vector2(0.2f, 0.2f), PupilOrder, robot.SmileFace.transform);
-            CreateSprite("Mouth", ShapeSprites.Arch, pupil, new Vector3(0f, EyeAt[0].y - 0.15f), new Vector2(0.22f, 0.22f), PupilOrder, robot.SmileFace.transform)
-                .transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             robot.SmileFace.SetActive(false);
             return robot;
         }

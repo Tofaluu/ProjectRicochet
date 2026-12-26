@@ -117,7 +117,7 @@ namespace Ricochet.Client.App
             return pawn;
         }
 
-        // Closed, smiling eyes and a mouth in place of the open eyes.
+        // Closed, happy eyes in place of the open ones.
         private static void Smile(VisualElement pawn, float size)
         {
             pawn.Query(className: "pawn-eye").ForEach(eye => eye.style.display = DisplayStyle.None);
@@ -133,7 +133,6 @@ namespace Ricochet.Client.App
                 painter.lineCap = LineCap.Round;
                 Curve(0.31f, 0.48f, 0.46f, -0.12f);
                 Curve(0.54f, 0.48f, 0.69f, -0.12f);
-                Curve(0.41f, 0.58f, 0.59f, 0.1f);
 
                 void Curve(float x0, float y, float x1, float bend)
                 {

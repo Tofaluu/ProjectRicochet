@@ -24,7 +24,7 @@ namespace Ricochet.Client.Board
         public static Sprite Ring(float width) =>
             Get("ring" + width, () => FromSdf(p => Mathf.Abs(p.magnitude - (1f - width / 2f)) - width / 2f));
 
-        /// <summary>An arch with round ends: a smiling eye, or turned over, a mouth.</summary>
+        /// <summary>An arch with round ends: a happily closed eye.</summary>
         public static Sprite Arch => Get("arch", () => FromSdf(p =>
         {
             const float radius = 0.78f, half = 0.2f, spread = 1.15f; // radians either side of the top

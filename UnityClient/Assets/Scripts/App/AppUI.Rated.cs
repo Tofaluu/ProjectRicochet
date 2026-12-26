@@ -161,7 +161,7 @@ namespace Ricochet.Client.App
                 _over.MarkDirtyRepaint();
             }
 
-            /// <summary>The robot smiles with its eyes closed (or, <paramref name="blink"/>, just closes them), squashed by 0 to 1 and lifted by a hop.</summary>
+            /// <summary>The robot's eyes close happily (or, <paramref name="blink"/>, just closes them), squashed by 0 to 1 and lifted by a hop.</summary>
             public void Face(bool closed, float squash, float hop = 0f, bool blink = false)
             {
                 _pawn.style.scale = new Scale(new Vector3(1f + 0.25f * squash, 1f - 0.3f * squash, 1f));
@@ -265,7 +265,7 @@ namespace Ricochet.Client.App
             }
         }
 
-        /// <summary>A robot's eyes closed: a smile with them, or just a blink.</summary>
+        /// <summary>A robot's eyes closed: happy (curved up), or just a blink.</summary>
         private sealed class Lids : VisualElement
         {
             private readonly VisualElement _pawn;
@@ -309,11 +309,6 @@ namespace Ricochet.Client.App
                         painter.Arc(new Vector2(d * (0.5f + side * 0.128f), d * 0.48f), d * 0.078f, 198f, 342f);
                     painter.Stroke();
                 }
-                if (_blink)
-                    return;
-                painter.BeginPath();
-                painter.Arc(new Vector2(d * 0.5f, d * 0.54f), d * 0.1f, 15f, 165f);
-                painter.Stroke();
             }
         }
 
