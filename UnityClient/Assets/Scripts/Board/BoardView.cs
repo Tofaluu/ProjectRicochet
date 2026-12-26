@@ -113,9 +113,6 @@ namespace Ricochet.Client.Board
         // The number on the centre block (null = the board has none).
         private TextMesh _counter, _counterShadow;
         private float _countedAt = -10f;
-        // A new board: rings close in on the target, one after another.
-        private readonly SpriteRenderer[] _targetRings = new SpriteRenderer[3];
-        private const float RingSeconds = 1f, RingStagger = 0.55f, RingDelay = 0.15f;
         // A new board's target glows brighter and wider for a few seconds (a few slow beats, fading back to the usual glow),
         // so the eye finds it before the player starts thinking.
         private const float IntroGlowSeconds = 3f;
@@ -271,12 +268,6 @@ namespace Ricochet.Client.Board
                 target.Robot.HasValue ? targetColor : Color.white, at, Vector2.one * TargetSize, TargetOrder);
             if (!target.Robot.HasValue)
                 _anySpin = _targetSymbol;
-            for (int i = 0; i < _targetRings.Length; i++)
-            {
-                _targetRings[i] = CreateSprite("Target Ring", ShapeSprites.Ring(0.05f), target.Robot.HasValue ? targetColor : Colors.RobotColors[i],
-                    at, Vector2.one, GhostOrder); // over the walls and the centre block: a whole circle all the way in
-                _targetRings[i].enabled = false;
-            }
 
             for (int i = 0; i < _moveDots.Length; i++)
             {
@@ -800,19 +791,6 @@ namespace Ricochet.Client.Board
                 glow.a = (0.55f + 0.45f * boost) * (1f - Mathf.Clamp01(reached * _reachSeconds / 0.3f));
                 ShowReached(reached);
                 _targetGlow.color = glow;
-                for (int i = 0; i < _targetRings.Length; i++)
-                {
-                    float t = (age - RingDelay - RingStagger * i) / RingSeconds;
-                    SpriteRenderer ring = _targetRings[i];
-                    ring.enabled = t > 0f && t < 1f && reached <= 0f && !Viewport.ReducedMotion;
-                    if (!ring.enabled)
-                        continue;
-                    float ringSize = Mathf.Lerp(4.6f, 0.9f, Mathf.SmoothStep(0f, 1f, t));
-                    ring.transform.localScale = new Vector3(ringSize, ringSize, 1f);
-                    Color faded = ring.color;
-                    faded.a = 0.9f * Mathf.Clamp01(Mathf.Min(t / 0.3f, (1f - t) / 0.25f));
-                    ring.color = faded;
-                }
             }
             if (_counter != null)
             {
