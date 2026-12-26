@@ -271,7 +271,7 @@ namespace Ricochet.Client.App
                 else
                 {
                     float wobble = 0.12f * Mathf.Exp(-p * 5f) * Mathf.Cos(p * 16f);
-                    stage.Badge(1, 1, new BadgePose { Happy = p > 0.2f, Size = PopIn(p), Wide = 1f + wobble, Tall = 1f - wobble });
+                    stage.Badge(1, 1, new BadgePose { Happy = true, Size = PopIn(p), Wide = 1f + wobble, Tall = 1f - wobble });
                 }
 
                 for (int i = 0; i < From.Length; i++)
@@ -329,7 +329,7 @@ namespace Ricochet.Client.App
                 if (p >= 0f)
                 {
                     float q = EaseOut(p / 0.9f);
-                    stage.Badge(2, 1, new BadgePose { Happy = p > 0.6f, Y = (1f - q) * 3.2f + bob, Size = 0.5f + 0.5f * q, Alpha = Mathf.Clamp01(p / 0.3f) });
+                    stage.Badge(2, 1, new BadgePose { Happy = true, Y = (1f - q) * 3.2f + bob, Size = 0.5f + 0.5f * q, Alpha = Mathf.Clamp01(p / 0.3f) });
                     return;
                 }
                 var pose = new BadgePose { Y = bob + sink * 0.9f, Size = 1f - 0.75f * sink, Alpha = 1f - sink * sink, Blink = sink > 0f };
@@ -412,7 +412,7 @@ namespace Ricochet.Client.App
                 }
                 stage.Badge(3, 1, new BadgePose
                 {
-                    Happy = p > 0.25f, Size = PopIn(p) + (f > 0f ? 0.16f * Mathf.Exp(-f * 6f) : 0f), Turn = p < 0.5f ? (1f - EaseOut(p / 0.5f)) * -2f * Mathf.PI : 0f,
+                    Happy = true, Size = PopIn(p) + (f > 0f ? 0.16f * Mathf.Exp(-f * 6f) : 0f), Turn = p < 0.5f ? (1f - EaseOut(p / 0.5f)) * -2f * Mathf.PI : 0f,
                 });
             }
 
@@ -476,7 +476,7 @@ namespace Ricochet.Client.App
                 stage.Badge(p < 0f ? 3 : 4, p < 0f ? 3 : 1, new BadgePose
                 {
                     Wide = Mathf.Max(0.05f, Mathf.Abs(1f - 2f * flip)), Size = 1f + 0.06f * kick + (f > 0f ? 0.14f * Mathf.Exp(-f * 6f) : 0f),
-                    Happy = f > 0.1f, Blink = p > 0.3f && f < 0f, Crown = p < 0f ? 0f : p < 0.3f ? (float?)null : f < 0f ? crown : CrownBounce(f, 4f), Squash = CrownSquash(f),
+                    Happy = f >= 0f, Blink = p >= 0f && f < 0f, Crown = p < 0f ? 0f : p < 0.3f ? (float?)null : f < 0f ? crown : CrownBounce(f, 4f), Squash = CrownSquash(f),
                 });
 
                 float away = Part(t, Leaves, Leaves + 0.4f);
@@ -562,14 +562,14 @@ namespace Ricochet.Client.App
                     stage.Badge(level, stars, new BadgePose
                     {
                         Size = (q < 0.3f ? 1f + 0.2f * (1f - q / 0.3f) : 1f) * (1f - 0.35f * Ease(hush)), Wide = q < 0.16f && level > 0 ? 0.15f + 0.85f * q / 0.16f : 1f,
-                        Blink = hush > 0f, Alpha = 1f - 0.55f * hush, Happy = q < 0.4f && at > 0f,
+                        Blink = hush > 0f, Alpha = 1f - 0.55f * hush, Happy = at > 0f,
                     });
                     return;
                 }
                 float falling = p - (RankFanfare.CrownLands - 0.4f), fall = Mathf.Clamp01(falling / 0.4f), hit = falling - 0.4f;
                 stage.Badge(5, 0, new BadgePose
                 {
-                    Happy = p > 0.3f, Size = PopIn(p) * (1f + 0.05f * Mathf.Sin(t * 4f)) + (f > 0f ? 0.22f * Mathf.Exp(-f * 5f) : 0f),
+                    Happy = true, Size = PopIn(p) * (1f + 0.05f * Mathf.Sin(t * 4f)) + (f > 0f ? 0.22f * Mathf.Exp(-f * 5f) : 0f),
                     Crown = falling < 0f ? (float?)null : fall < 1f ? -46f * (1f - fall * fall) : CrownBounce(hit, 5f), Squash = CrownSquash(hit),
                 });
             }
@@ -627,7 +627,7 @@ namespace Ricochet.Client.App
                 float push = Kick(t - hit, 0.9f, 15f);
                 stage.Badge(1, t < Pop ? Stars - 1 : Stars, new BadgePose
                 {
-                    X = Down ? 0f : push, Y = Down ? push : 0f, Turn = Down ? 0f : Kick(t - hit, 0.12f, 15f), Blink = t > hit && t < hit + 0.2f, Happy = t > Pop,
+                    X = Down ? 0f : push, Y = Down ? push : 0f, Turn = Down ? 0f : Kick(t - hit, 0.12f, 15f), Blink = t > hit && t < Pop, Happy = t >= Pop,
                 });
                 if (t > 0.25f && t < 1.15f)
                     stage.Robot(Down ? MiddleX : MiddleX - Slide(t), Down ? MiddleY - Slide(t) : MiddleY, Green, 1.5f, happy: t > hit);
@@ -666,7 +666,7 @@ namespace Ricochet.Client.App
                 float p = t - Pop;
                 stage.Badge(2, p < 0f ? Stars - 1 : Stars, new BadgePose
                 {
-                    Y = Mathf.Sin(t * 3f) * 0.1f + (p > 0f ? 0.55f * Mathf.Exp(-p * 4f) * Mathf.Sin(p * 11f) : 0f), Happy = p > 0.15f, Blink = p > -0.12f && p < 0.12f,
+                    Y = Mathf.Sin(t * 3f) * 0.1f + (p > 0f ? 0.55f * Mathf.Exp(-p * 4f) * Mathf.Sin(p * 11f) : 0f), Happy = p >= 0.12f, Blink = p > -0.12f && p < 0.12f,
                 });
             }
 
@@ -735,7 +735,7 @@ namespace Ricochet.Client.App
                 stage.Badge(3, t < Pop ? Stars - 1 : Stars, new BadgePose
                 {
                     Wide = 1f - Kick(p, 0.3f, 20f), Tall = 1f + Kick(p, 0.24f, 20f), Turn = p < 0f ? Mathf.Sin(t * 44f) * 0.05f * Part(t, 0.3f, Hit) : 0f,
-                    Happy = t > Pop + 0.1f, Blink = p > -0.05f && p < 0.12f,
+                    Happy = t >= Pop, Blink = p > -0.05f && t < Pop,
                 });
                 for (int who = 0; t < 1.5f && who < 2; who++)
                     stage.Robot(_trail[who, 0].x, _trail[who, 0].y, who == 0 ? Red : Blue, 1.45f, blink: p > 0f && p < 0.15f, alpha: Mathf.Clamp01((t + 0.1f) / 0.25f));
@@ -776,7 +776,7 @@ namespace Ricochet.Client.App
                     kick += Pressed(t, hit, 0.2f);
                 stage.Badge(4, p < 0f ? Stars - 1 : Stars, new BadgePose
                 {
-                    Size = 1f + 0.05f * kick, Tall = 1f - Kick(p, 0.2f, 17f), Wide = 1f + Kick(p, 0.16f, 17f), Happy = p > 0.1f, Blink = p > -0.1f && p < 0.1f,
+                    Size = 1f + 0.05f * kick, Tall = 1f - Kick(p, 0.2f, 17f), Wide = 1f + Kick(p, 0.16f, 17f), Happy = p >= 0.1f, Blink = p > -0.1f && p < 0.1f,
                     Crown = p > 0f && p < 0.4f ? -6f * Mathf.Sin(p / 0.4f * Mathf.PI) : 0f,
                 });
                 for (int i = 0; i < Hits.Length; i++)
