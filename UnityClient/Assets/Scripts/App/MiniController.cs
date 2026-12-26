@@ -253,7 +253,7 @@ namespace Ricochet.Client.App
                 Submit(new List<Move>(Scratchpad.Session.Moves).ToArray());
                 if (moves <= State.ShortestLength)
                 {
-                    Scratchpad.View.MarkShortest();
+                    Scratchpad.MarkShortest();
                     StartCoroutine(LockAfterBurst(State.Round));
                     return;
                 }

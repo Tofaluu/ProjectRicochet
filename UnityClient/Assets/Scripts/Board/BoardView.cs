@@ -982,7 +982,7 @@ namespace Ricochet.Client.Board
                     {
                         robot.ImpactTime = time;
                         // Record what the landing sets off, so it can be rewound.
-                        var landing = new Landing { At = robot.Destination, Robot = color, LandedAt = time };
+                        var landing = new Landing { At = robot.Destination, Robot = color };
                         _recording = landing;
                         _celebrated = false;
                         Impact(color, robot);
@@ -1245,8 +1245,9 @@ namespace Ricochet.Client.Board
         /// The server says the solve on the board is the shortest. Usually that's while the robot still slides in; after it
         /// landed, the normal wave carries on from where it is as the big one.
         /// </summary>
-        public void ConfirmShortest()
+        public void ConfirmShortest(List<(RobotColor Robot, GridPos At)> stops)
         {
+            _stops = stops;
             if (float.IsInfinity(_reachedAt))
             {
                 _shortest = true;
@@ -1416,16 +1417,10 @@ namespace Ricochet.Client.Board
         private void PlayTune(Landing solve)
         {
             _tune.Clear();
-            var landings = new List<Landing>();
-            foreach (RobotVisual robot in _robots.Values)
-                landings.AddRange(robot.Landings);
-            if (solve != null && !landings.Contains(solve))
-                landings.Add(solve); // still being recorded
-            landings.Sort((a, b) => a.LandedAt.CompareTo(b.LandedAt));
-            float at = Time.time + TuneDelay, gap = Mathf.Min(TuneGap, TuneSeconds / Mathf.Max(1, landings.Count));
-            foreach (Landing landing in landings)
+            float at = Time.time + TuneDelay, gap = Mathf.Min(TuneGap, TuneSeconds / Mathf.Max(1, _stops.Count));
+            foreach ((RobotColor robot, GridPos stop) in _stops)
             {
-                _tune.Add((at, WorldToCell(landing.At), 0, landing.Robot, solve));
+                _tune.Add((at, stop, 0, robot, solve));
                 at += gap;
             }
             AddChord(at, solve);
@@ -1512,7 +1507,6 @@ namespace Ricochet.Client.Board
             // It reached the target with a celebration (rewound before the robot slides back), and blew the robot up.
             public bool Celebrated, Exploded, Grand;
             public RobotColor Robot;
-            public float LandedAt;
             // The slide that led here: its trail ghosts, how long it took, and where the robot looked before it.
             public List<(ParticleSpec Spec, float At)> Trail;
             public float SlideSeconds;
@@ -1765,7 +1759,9 @@ namespace Ricochet.Client.Board
         public void MarkNotShorter() => _notShorter = true;
 
         /// <summary>The solve that's sliding in is the shortest possible: the whole board celebrates when it lands.</summary>
-        public void MarkShortest() => _shortest = true;
+        public void MarkShortest(List<(RobotColor Robot, GridPos At)> stops) => (_shortest, _stops) = (true, stops);
+
+        private List<(RobotColor Robot, GridPos At)> _stops = new List<(RobotColor, GridPos)>(); // the shortest solve's, for its tune
 
         private void Play(AudioClip clip, float volume)
         {

@@ -304,7 +304,7 @@ namespace Ricochet.Client.App
                 Submit(solution);
                 if (moves <= State.ShortestLength)
                 {
-                    Scratchpad.View.MarkShortest();
+                    Scratchpad.MarkShortest();
                     // The best possible: the puzzle is done; the solved board stays, locked (after the burst, which
                     // celebrates the player's own solve only while the board is still theirs).
                     StartCoroutine(LockAfterBurst(State.Round));
@@ -603,7 +603,7 @@ namespace Ricochet.Client.App
                 SubmitPast(past, solution);
                 if (moves <= past.ShortestLength)
                 {
-                    Scratchpad.View.MarkShortest();
+                    Scratchpad.MarkShortest();
                     StartCoroutine(LockAfterBurst(past.Round));
                     return;
                 }

@@ -122,6 +122,18 @@ namespace Ricochet.Client.Game
                 Selected++;
         }
 
+        /// <summary>Where each move so far ended, the replay's while one plays: also the moves it jumped over.</summary>
+        public List<(RobotColor Robot, GridPos At)> Stops()
+        {
+            var stops = new List<(RobotColor, GridPos)>();
+            IReadOnlyList<Move> moves = IsReplaying ? CurrentReplay.Moves : Moves;
+            int count = IsReplaying ? ReplayStep : moves.Count;
+            RobotPositions robots = Round.Robots;
+            for (int i = 0; i < count && GameRules.TryMove(Round.Grid, robots, moves[i], out robots); i++)
+                stops.Add((moves[i].Robot, robots[moves[i].Robot]));
+            return stops;
+        }
+
         /// <summary>Whether the robot is in play: a lesson leaves the robots it doesn't use off the board.</summary>
         public bool IsOnBoard(RobotColor robot) => Round.Grid.IsInBounds(Robots[robot]);
 

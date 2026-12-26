@@ -26,6 +26,22 @@ namespace ClientLogic.Tests
             }
         }
 
+        // The end tune is played from these: jumping to the last move used to leave the others out.
+        [Fact]
+        public void Stops_HaveEveryMove_AlsoWhenTheReplayJumped()
+        {
+            BoardSession played = Loaded(practice: true);
+            Play(played, Shortest);
+            var stops = played.Stops();
+            Assert.Equal(Shortest.Length, stops.Count);
+            Assert.Equal(Round.Target.Position, stops[^1].At);
+
+            BoardSession board = Loaded(practice: true);
+            board.BeginReplay(new ReplaySegment("Your solution", Shortest, 0.6f, isPerfect: true), controllable: true);
+            board.SeekReplay(Shortest.Length);
+            Assert.Equal(stops, board.Stops());
+        }
+
         [Fact]
         public void ARainbowMini_StartsOnARobotThatIsThere()
         {

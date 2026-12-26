@@ -344,7 +344,7 @@ namespace Ricochet.Client.Game
                 }
 
                 string whose = winner == MyName ? "Your solution" : $"{winner}'s solution";
-                replays.Add(new ReplaySegment(whose, winnerMoves, (float)result.ReplayStepSeconds));
+                replays.Add(new ReplaySegment(whose, winnerMoves, (float)result.ReplayStepSeconds, isPerfect: wasShortest));
                 if (shortest != null && !wasShortest)
                     replays.Add(new ReplaySegment("Shortest possible", shortest, (float)result.ShortestReplayStepSeconds, isShortest: true));
             }

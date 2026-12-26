@@ -201,7 +201,7 @@ namespace Ricochet.Client.Scratchpad
         private void MarkPerfectEnd()
         {
             if (Session.CurrentReplay.IsPerfect && Session.ReplayStep == Session.CurrentReplay.Moves.Count)
-                _boardView.MarkShortest();
+                MarkShortest();
         }
 
         // Like WaitForSeconds, but the clock stops while the replay is paused.
@@ -727,7 +727,7 @@ namespace Ricochet.Client.Scratchpad
                 if (Session.IsSolved)
                 {
                     if (IsShortest(Session.Moves.Count))
-                        _boardView.MarkShortest();
+                        MarkShortest();
                     Solved?.Invoke(Session.Moves.Count);
                 }
             }
@@ -737,8 +737,11 @@ namespace Ricochet.Client.Scratchpad
         public void OnShortestKnown(int shortest)
         {
             if (shortest > 0 && Session.IsSolved && !Session.IsReplaying && Session.Moves.Count <= shortest)
-                _boardView.ConfirmShortest();
+                _boardView.ConfirmShortest(Session.Stops());
         }
+
+        /// <summary>The solve that's sliding in is the shortest: the whole board celebrates when it lands, and its moves play as a tune.</summary>
+        public void MarkShortest() => _boardView.MarkShortest(Session.Stops());
 
         // Nobody could solve the board in fewer moves. The search is quick up to about 9 moves; a harder board that takes
         // too long gets the normal celebration, unless the daily or the server's answer says otherwise.

@@ -486,7 +486,8 @@ namespace Ricochet.Client.App
                 {
                     string who = solution.Name == _game.Match.MyName ? "You" : solution.Name;
                     string won = solution.Name == round.WinnerName ? "  (won)" : "";
-                    AddSolutionButton(detail, round, $"{who}  ·  {solution.Moves.Count} moves{won}", new ReplaySegment(who, solution.Moves, 0.6f));
+                    AddSolutionButton(detail, round, $"{who}  ·  {solution.Moves.Count} moves{won}", new ReplaySegment(who, solution.Moves, 0.6f,
+                        isPerfect: round.Shortest != null && solution.Moves.Count <= round.Shortest.Count));
                 }
                 if (round.Shortest != null)
                     AddSolutionButton(detail, round, $"Shortest possible  ·  {round.Shortest.Count} moves",
