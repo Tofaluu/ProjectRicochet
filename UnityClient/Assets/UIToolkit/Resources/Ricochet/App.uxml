@@ -261,6 +261,12 @@
                         <ui:Button name="mini-retry" text="Try again" class="btn btn--primary" />
                         <ui:Label name="mini-notice" text="" class="notice" />
                     </ui:VisualElement>
+                    <ui:VisualElement name="mini-board" class="card">
+                        <ui:Label text="Leaderboard" class="h2 gap-s" />
+                        <ui:VisualElement name="mini-rows" />
+                        <ui:Button name="mini-all" text="" class="link-quiet card-foot" />
+                        <ui:Label name="mini-board-empty" text="" class="muted small" />
+                    </ui:VisualElement>
                     <ui:Label name="mini-next-in" text="" class="muted small gap-m mini-next-in" />
                 </ui:VisualElement>
 

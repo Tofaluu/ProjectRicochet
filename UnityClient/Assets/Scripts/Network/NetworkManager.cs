@@ -292,10 +292,16 @@ namespace Ricochet.Client.Network
             return await _connection.InvokeAsync<MiniStatus>(HubMethods.GetMiniStatus, guestId, HubMethods.ProtocolVersion);
         }
 
-        public async Task<DailyPuzzleInfo> GetMiniAsync(string guestId)
+        public async Task<DailyPuzzleInfo> GetMiniAsync(string guestId, string name, bool nameChanged)
         {
             await EnsureConnectedAsync();
-            return await _connection.InvokeAsync<DailyPuzzleInfo>(HubMethods.GetMini, guestId, HubMethods.ProtocolVersion);
+            return await _connection.InvokeAsync<DailyPuzzleInfo>(HubMethods.GetMini, guestId, name, nameChanged, HubMethods.ProtocolVersion);
+        }
+
+        public async Task<DailyLeaderboard> GetMiniLeaderboardAsync(string guestId, int number)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<DailyLeaderboard>(HubMethods.GetMiniLeaderboard, guestId, number);
         }
 
         public async Task<double> PauseMiniAsync(string guestId, int number)

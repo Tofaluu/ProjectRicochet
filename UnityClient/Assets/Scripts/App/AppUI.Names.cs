@@ -12,7 +12,7 @@ namespace Ricochet.Client.App
         private const float NameSavedSeconds = 4f;
 
         private Label _nameTaken;
-        private NameAsk _dailyNameAsk, _puzzlesNameAsk;
+        private NameAsk _dailyNameAsk, _miniNameAsk, _puzzlesNameAsk;
         private bool _namedJustNow; // the reminder offer would push the leaderboard away: it waits for the next visit
 
         private sealed class NameAsk : VisualElement
@@ -84,6 +84,8 @@ namespace Ricochet.Client.App
             _dailyNameAsk = new NameAsk(this);
             VisualElement card = _dailyAll.parent;
             card.Insert(card.IndexOf(_dailyAll) + 1, _dailyNameAsk);
+            _miniNameAsk = new NameAsk(this);
+            _miniAll.parent.Insert(_miniAll.parent.IndexOf(_miniAll) + 1, _miniNameAsk);
             _puzzlesNameAsk = new NameAsk(this);
             _puzzlesRows.parent.Insert(_puzzlesRows.parent.IndexOf(_puzzlesRows) + 1, _puzzlesNameAsk);
             // Not the lobby's box: a name that's taken can still be used with friends.
@@ -102,6 +104,7 @@ namespace Ricochet.Client.App
             if (!solved)
                 _namedJustNow = false;
             _dailyNameAsk.Show(solved);
+            _miniNameAsk.Show(screen == Screen.Mini && _mini.State.Stage == DailyStage.Playing && _mini.State.HasSolved);
             Display(_nameTaken, _game.TakenName != null);
             _nameTaken.text = TakenLine ?? "";
             _puzzlesNameAsk.Show(screen == Screen.Puzzles && _rated.State.Status.Played > 0);

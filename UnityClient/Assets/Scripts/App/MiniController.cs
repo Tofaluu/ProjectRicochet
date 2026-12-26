@@ -116,6 +116,7 @@ namespace Ricochet.Client.App
                 State.Reopen();
                 UsageTracker.Track("mini_open");
                 ShowBoard(_attempt != null && _attempt.Round == State.Round ? _attempt : null);
+                RefreshLeaderboard();
                 return;
             }
             DailyState state = State;
@@ -123,7 +124,9 @@ namespace Ricochet.Client.App
             try
             {
                 Network.ServerUrl = _game.ServerUrl;
-                DailyPuzzleInfo info = await Network.GetMiniAsync(GuestIdentity.Id);
+                string sentName = _game.PlayerName;
+                DailyPuzzleInfo info = await Network.GetMiniAsync(GuestIdentity.Id, sentName, _game.NameChanged);
+                _game.AdoptName(sentName, info.Name);
                 if (state != State || state.Stage != DailyStage.Loading || Network.IsInLobby)
                     return; // left meanwhile
                 state.OnLoaded(info, Time.time);
@@ -131,11 +134,26 @@ namespace Ricochet.Client.App
                 UsageTracker.Track("mini_open");
                 _attempt = null;
                 ShowBoard(null);
+                RefreshLeaderboard();
             }
             catch (Exception e)
             {
                 if (state.Stage == DailyStage.Loading)
                     state.OnFailed(NetworkManager.DescribeError(e));
+            }
+        }
+
+        // Also before the solve: its length holds the rows' place until the player is on it.
+        private async void RefreshLeaderboard()
+        {
+            DailyState state = State;
+            try
+            {
+                state.OnLeaderboard(await Network.GetMiniLeaderboardAsync(GuestIdentity.Id, state.Number));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Mini] Leaderboard failed: " + NetworkManager.DescribeError(e));
             }
         }
 
@@ -263,6 +281,7 @@ namespace Ricochet.Client.App
                 if (state != State)
                     return;
                 Remember();
+                RefreshLeaderboard();
                 if (first)
                     UsageTracker.Track("mini_solve");
             }

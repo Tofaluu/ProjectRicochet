@@ -818,7 +818,7 @@ namespace Ricochet.Client.App
                 case Screen.Rated:
                     return _rated.State.Stage != RatedStage.Loading || _rated.State.Result != null;
                 case Screen.Mini:
-                    return _mini.State.Stage != DailyStage.Loading;
+                    return _mini.State.Stage != DailyStage.Loading && (_mini.State.Stage == DailyStage.Error || !_mini.State.HasSolved || _mini.State.Leaderboard != null);
                 case Screen.Lobby:
                     return _game.Match.Standings.Any(p => p.Name == _game.Match.MyName); // the lobby arrives before the player's name in it
                 default:
@@ -1079,7 +1079,6 @@ namespace Ricochet.Client.App
             _dailyBoard.style.display = error ? DisplayStyle.None : DisplayStyle.Flex;
             _dailyTabToday.EnableInClassList("is-on", !_streaksTab);
             _dailyTabStreaks.EnableInClassList("is-on", _streaksTab);
-            string rows;
             int listed;
             if (_streaksTab)
             {
@@ -1088,7 +1087,7 @@ namespace Ricochet.Client.App
                 _dailyRank.text = "";
                 _dailyBoardEmpty.text = streaks == null ? "Loading..." : any ? "" : "No streaks yet.";
                 listed = any ? streaks.Top.Length : 0;
-                rows = "s" + _allRows + (any ? string.Join("|", Array.ConvertAll(streaks.Top, e => $"{e.Name}/{e.Days}/{e.Current}/{e.Rank}/{e.IsMe}")) + streaks.MyRank + "/" + streaks.MyCurrent : "");
+                string rows = "s" + _allRows + (any ? string.Join("|", Array.ConvertAll(streaks.Top, e => $"{e.Name}/{e.Days}/{e.Current}/{e.Rank}/{e.IsMe}")) + streaks.MyRank + "/" + streaks.MyCurrent : "");
                 if (rows != _shownRows)
                 {
                     _shownRows = rows;
@@ -1112,33 +1111,43 @@ namespace Ricochet.Client.App
                 int expected = solved && board == null ? _daily.Home.Listed : 0;
                 _dailyBoardEmpty.text = hasBoard || expected > 0 ? "" : solved || loading ? "Loading..." : "Solve it to see the board.";
                 listed = hasBoard ? board.Top.Length : expected;
-                rows = hasBoard ? _allRows + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "wait" + expected;
-                if (rows != _shownRows)
-                {
-                    _shownRows = rows;
-                    _dailyRows.Clear();
-                    for (int i = 0; i < Math.Min(expected, LeaderboardRows); i++)
-                    {
-                        VisualElement row = LeaderboardRow(i + 1, " ", 0, 0, false);
-                        for (int c = 1; c < row.childCount; c++)
-                            row[c].style.visibility = Visibility.Hidden;
-                        _dailyRows.Add(row);
-                    }
-                    if (hasBoard)
-                    {
-                        int shown = _allRows ? listed : Math.Min(listed, LeaderboardRows);
-                        for (int i = 0; i < shown; i++)
-                            _dailyRows.Add(LeaderboardRow(i + 1, board.Top[i].IsMe ? "You" : board.Top[i].Name, board.Top[i].Moves, board.Top[i].Seconds, board.Top[i].IsMe));
-                        if (board.MyRank > 0 && Array.FindIndex(board.Top, e => e.IsMe) is int mine && (mine < 0 || mine >= shown))
-                            _dailyRows.Add(LeaderboardRow(board.MyRank, "You", daily.BestMoves, daily.BestSeconds, true));
-                    }
-                }
+                FillLeaderboard(_dailyRows, hasBoard ? board : null, expected, daily.BestMoves, daily.BestSeconds, _allRows, ref _shownRows);
             }
             ShowAllButton(_dailyAll, listed, _allRows);
             _dailyRank.style.display = _dailyRank.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyBoardEmpty.style.display = _dailyBoardEmpty.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             ShowStrip(error);
             _dailyNext.text = daily.Stage == DailyStage.Playing ? $"Next puzzle in {DailyState.Countdown(daily.UntilNext(now))}" : "";
+        }
+
+        /// <summary>
+        /// A day's rows: the top ones and the player's own, or <paramref name="expected"/> empty ones holding their place.
+        /// Rebuilt only when they change.
+        /// </summary>
+        private void FillLeaderboard(VisualElement list, DailyLeaderboard board, int expected, int myMoves, double mySeconds, bool all, ref string shown)
+        {
+            string rows = board != null ? board.Number + ":" + all + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank
+                : "wait" + expected;
+            if (rows == shown)
+                return;
+            shown = rows;
+            list.Clear();
+            if (board == null)
+            {
+                for (int i = 0; i < Math.Min(expected, LeaderboardRows); i++)
+                {
+                    VisualElement row = LeaderboardRow(i + 1, " ", 0, 0, false);
+                    for (int c = 1; c < row.childCount; c++)
+                        row[c].style.visibility = Visibility.Hidden;
+                    list.Add(row);
+                }
+                return;
+            }
+            int count = all ? board.Top.Length : Math.Min(board.Top.Length, LeaderboardRows);
+            for (int i = 0; i < count; i++)
+                list.Add(LeaderboardRow(i + 1, board.Top[i].IsMe ? "You" : board.Top[i].Name, board.Top[i].Moves, board.Top[i].Seconds, board.Top[i].IsMe));
+            if (board.MyRank > 0 && Array.FindIndex(board.Top, e => e.IsMe) is int mine && (mine < 0 || mine >= count))
+                list.Add(LeaderboardRow(board.MyRank, "You", myMoves, mySeconds, true));
         }
 
         private static void ShowAllButton(Button button, int listed, bool all)
@@ -1354,18 +1363,7 @@ namespace Ricochet.Client.App
             }
             int listed = any ? board.Top.Length : 0;
             ShowAllButton(_archiveAll, listed, _allPastRows);
-            string rows = any ? board.Number + ":" + _allPastRows + string.Join("|", Array.ConvertAll(board.Top, e => $"{e.Name}/{e.Moves}/{e.Seconds:0}/{e.IsMe}")) + board.MyRank : "";
-            if (rows == _shownPastRows)
-                return;
-            _shownPastRows = rows;
-            _archiveRows.Clear();
-            if (!any)
-                return;
-            int shown = _allPastRows ? listed : Math.Min(listed, LeaderboardRows);
-            for (int i = 0; i < shown; i++)
-                _archiveRows.Add(LeaderboardRow(i + 1, board.Top[i].IsMe ? "You" : board.Top[i].Name, board.Top[i].Moves, board.Top[i].Seconds, board.Top[i].IsMe));
-            if (board.MyRank > 0 && Array.FindIndex(board.Top, e => e.IsMe) is int mine && (mine < 0 || mine >= shown))
-                _archiveRows.Add(LeaderboardRow(board.MyRank, "You", past.DayMoves, past.DaySeconds, true));
+            FillLeaderboard(_archiveRows, any ? board : null, 0, past?.DayMoves ?? 0, past?.DaySeconds ?? 0, _allPastRows, ref _shownPastRows);
         }
 
         // The shown month, Sunday first: a cell per day, coloured by the player's result; rebuilt only when something changes.

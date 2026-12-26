@@ -10,12 +10,13 @@ namespace Ricochet.Client.App
     public partial class AppUI
     {
         private MiniController _mini;
-        private VisualElement _homeMini, _homeMiniStreakRow, _miniStats, _miniSquares;
+        private VisualElement _homeMini, _homeMiniStreakRow, _miniStats, _miniSquares, _miniBoard, _miniRows;
         private Label _homeMiniTitle, _homeMiniSub, _homeMiniStreak;
-        private Label _miniHeader, _miniHeadline, _miniMoves, _miniMovesLabel, _miniTime, _miniStreak, _miniDetail, _miniNotice, _miniNextIn;
-        private Button _homeMiniPlay, _miniOn, _miniRetry;
+        private Label _miniHeader, _miniHeadline, _miniMoves, _miniMovesLabel, _miniTime, _miniStreak, _miniDetail, _miniNotice, _miniNextIn, _miniBoardEmpty;
+        private Button _homeMiniPlay, _miniOn, _miniRetry, _miniAll;
         private StreakFlame _homeMiniFlame, _miniFlame;
-        private string _shownMiniSquares;
+        private string _shownMiniSquares, _shownMiniRows;
+        private bool _allMiniRows;
         // The best the screen last showed, so a new one gets its moment.
         private int _miniSeen, _miniSeenNumber;
 
@@ -45,6 +46,10 @@ namespace Ricochet.Client.App
             _miniSquares = _root.Q("mini-squares");
             _miniNotice = _root.Q<Label>("mini-notice");
             _miniNextIn = _root.Q<Label>("mini-next-in");
+            _miniBoard = _root.Q("mini-board");
+            _miniRows = _root.Q("mini-rows");
+            _miniBoardEmpty = _root.Q<Label>("mini-board-empty");
+            _miniAll = Click("mini-all", () => _allMiniRows = !_allMiniRows);
             _miniOn = Click("mini-on", () =>
             {
                 if (DailyWaits)
@@ -68,6 +73,7 @@ namespace Ricochet.Client.App
             if (_mini.State.IsActive)
                 return;
             LeavePuzzles();
+            _allMiniRows = false;
             _mini.Open();
         }
 
@@ -142,7 +148,21 @@ namespace Ricochet.Client.App
             Display(_miniRetry, error);
             _miniNotice.text = _mini.Notice ?? "";
             Display(_miniNotice, _miniNotice.text.Length > 0);
+            ShowMiniLeaderboard(mini, solved, error, loading);
             _miniNextIn.text = mini.Stage == DailyStage.Playing ? $"Next mini in {DailyState.Countdown(mini.UntilNext(now))}" : "";
+        }
+
+        private void ShowMiniLeaderboard(DailyState mini, bool solved, bool error, bool loading)
+        {
+            DailyLeaderboard board = mini.Leaderboard;
+            bool listed = solved && board?.Top != null && board.MyRank > 0;
+            // Just solved: numbered rows hold the board's place until it comes with the player on it.
+            int expected = solved && !listed && board?.Top != null ? board.Top.Length + 1 : 0;
+            Display(_miniBoard, !error);
+            _miniBoardEmpty.text = listed || expected > 0 ? "" : solved || loading ? "Loading..." : "Solve it to see the board.";
+            Display(_miniBoardEmpty, _miniBoardEmpty.text.Length > 0);
+            FillLeaderboard(_miniRows, listed ? board : null, expected, mini.BestMoves, mini.BestSeconds, _allMiniRows, ref _shownMiniRows);
+            ShowAllButton(_miniAll, listed ? board.Top.Length : expected, _allMiniRows);
         }
 
         /// <summary>A little board with three robots.</summary>
