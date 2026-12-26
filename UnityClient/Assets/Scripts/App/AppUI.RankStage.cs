@@ -186,7 +186,9 @@ namespace Ricochet.Client.App
                 _badge.Set(level, stars);
                 _badge.Gone = pose.Gone;
                 _badge.Crown(pose.Crown);
-                _badge.Face(pose.Happy || pose.Blink, pose.Squash, blink: pose.Blink);
+                // Eyes open again just before it leaves, to look like the badge it becomes.
+                bool closed = (pose.Happy || pose.Blink) && _time < _scene.Tune.Leaves - 0.25f;
+                _badge.Face(closed, pose.Squash, blink: pose.Blink);
                 _badge.style.scale = new Scale(new Vector3(size * pose.Wide, size * pose.Tall, 1f));
                 _badge.style.rotate = new Rotate(pose.Turn * Mathf.Rad2Deg);
                 _badge.style.translate = new Translate(pose.X * _tile, (pose.Y + leave * leave * 9f) * _tile);
