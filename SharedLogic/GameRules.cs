@@ -45,6 +45,8 @@ namespace SharedLogic
         public static GridPos ComputeStop(GridState grid, RobotPositions robots, RobotColor robot, Direction direction)
         {
             GridPos pos = robots[robot];
+            if (!grid.IsInBounds(pos))
+                return pos; // not in play
             while (!grid.IsBlocked(pos, direction))
             {
                 GridPos next = pos.Step(direction);

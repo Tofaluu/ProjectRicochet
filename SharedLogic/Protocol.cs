@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 21;
+        public const int ProtocolVersion = 22;
 
         // Client -> server
 
@@ -122,6 +122,27 @@ namespace SharedLogic
 
         /// <summary>(string guestId) returns <see cref="StreakLeaderboard"/>: the longest streaks ever, marking those still going.</summary>
         public const string GetStreakLeaderboard = "GetStreakLeaderboard";
+
+        // The mini daily (protocol 22): a small board a day with its own clock and streak, no leaderboard. It shares the
+        // daily's day numbers.
+
+        /// <summary>(string guestId, int protocolVersion) returns <see cref="MiniStatus"/>; doesn't start the clock.</summary>
+        public const string GetMiniStatus = "GetMiniStatus";
+
+        /// <summary>
+        /// (string guestId, int protocolVersion) returns <see cref="DailyPuzzleInfo"/> (without a name): today's mini.
+        /// Starts its clock.
+        /// </summary>
+        public const string GetMini = "GetMini";
+
+        /// <summary>(string guestId, int number) returns the seconds played (double): the mini went out of sight.</summary>
+        public const string PauseMini = "PauseMini";
+
+        /// <summary>(string guestId, int number) returns the seconds played (double): the mini is back in sight.</summary>
+        public const string ResumeMini = "ResumeMini";
+
+        /// <summary>(string guestId, int number, byte[] moves) returns <see cref="DailyResult"/> (without a rank).</summary>
+        public const string SubmitMini = "SubmitMini";
 
         // Rated boards (protocol 20): the player and the board each have a rating; every board is dealt once per player.
 
@@ -614,6 +635,20 @@ namespace SharedLogic
 
         /// <summary>The days of the current streak a freeze covered.</summary>
         public int[] Frozen { get; set; }
+    }
+
+    /// <summary>How the player stands on today's mini, for Home.</summary>
+    public class MiniStatus
+    {
+        public int Number { get; set; }
+
+        /// <summary>0 = not solved yet.</summary>
+        public int BestMoves { get; set; }
+        public double BestSeconds { get; set; }
+        public bool Perfect { get; set; }
+
+        public int Streak { get; set; }
+        public double SecondsUntilNext { get; set; }
     }
 
     /// <summary>The answer to <see cref="HubMethods.SubmitDaily"/>.</summary>

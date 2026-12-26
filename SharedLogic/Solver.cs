@@ -54,6 +54,8 @@ namespace SharedLogic
         public const int AllRobots = (1 << Robot.Count) - 1;
 
         private const int Unreachable = 255;
+        // Below every cell, so no slide ever meets it. In a key it reads as 255, always for the same robots.
+        private const int NotInPlay = -1;
 
         private readonly int _width;
         private readonly int _cellCount;
@@ -247,7 +249,11 @@ namespace SharedLogic
         private void Prepare(RobotPositions start, Target target, int movableRobots)
         {
             for (int r = 0; r < Robot.Count; r++)
-                _pos[r] = Index(start[(RobotColor)r]);
+            {
+                GridPos at = start[(RobotColor)r];
+                bool inPlay = at.X >= 0 && at.X < _width && at.Y >= 0 && at.Y * _width < _cellCount;
+                _pos[r] = inPlay ? Index(at) : NotInPlay;
+            }
             _targetCell = Index(target.Position);
             _targetRobot = target.Robot.HasValue ? (int)target.Robot.Value : -1;
 
@@ -259,7 +265,7 @@ namespace SharedLogic
             {
                 for (int r = 0; r < Robot.Count; r++)
                 {
-                    bool movable = (movableRobots & (1 << r)) != 0;
+                    bool movable = (movableRobots & (1 << r)) != 0 && _pos[r] != NotInPlay;
                     bool finishes = _targetRobot < 0 || _targetRobot == r;
                     if (pass == 0 ? movable && finishes : pass == 1 ? movable && !finishes : !movable)
                         _robotOrder[n++] = r;
@@ -376,7 +382,7 @@ namespace SharedLogic
         {
             // With robots standing still, swapping one for a moving one isn't the same position: no sorting.
             if (_restricted)
-                return ((uint)_pos[0] << 24) | ((uint)_pos[1] << 16) | ((uint)_pos[2] << 8) | (uint)_pos[3];
+                return Bytes(_pos[0], _pos[1], _pos[2], _pos[3]);
             if (_targetRobot < 0)
                 return Pack(_pos[0], _pos[1], _pos[2], _pos[3]);
 
@@ -384,7 +390,7 @@ namespace SharedLogic
             if (a > b) Swap(ref a, ref b);
             if (b > c) Swap(ref b, ref c);
             if (a > b) Swap(ref a, ref b);
-            return ((uint)_pos[_targetRobot] << 24) | ((uint)a << 16) | ((uint)b << 8) | (uint)c;
+            return Bytes(_pos[_targetRobot], a, b, c);
         }
 
         private static uint Pack(int a, int b, int c, int d)
@@ -395,8 +401,11 @@ namespace SharedLogic
             if (a > c) Swap(ref a, ref c);
             if (b > d) Swap(ref b, ref d);
             if (b > c) Swap(ref b, ref c);
-            return ((uint)a << 24) | ((uint)b << 16) | ((uint)c << 8) | (uint)d;
+            return Bytes(a, b, c, d);
         }
+
+        private static uint Bytes(int a, int b, int c, int d) =>
+            ((uint)(byte)a << 24) | ((uint)(byte)b << 16) | ((uint)(byte)c << 8) | (byte)d;
 
         private static void Swap(ref int x, ref int y)
         {

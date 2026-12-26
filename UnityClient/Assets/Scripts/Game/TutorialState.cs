@@ -15,7 +15,7 @@ namespace Ricochet.Client.Game
         public const int LessonCount = 6;
 
         /// <summary>Where a robot the lesson doesn't use stands: off the board.</summary>
-        public static readonly GridPos OffBoard = new GridPos(-100, -100);
+        public static readonly GridPos OffBoard = GridPos.OffBoard;
 
         // On your own: a nudge, then the answer is offered, after this long or this many moves without solving it.
         private const float NudgeSeconds = 10f, ShowMeSeconds = 20f;

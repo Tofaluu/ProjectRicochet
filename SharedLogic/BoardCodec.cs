@@ -14,7 +14,7 @@ namespace SharedLogic
     /// walls: 2 bits per cell in row-major order (bit 0 = North, bit 1 = East);
     ///        South and West come from the neighbouring cell, the board edge is implicit
     /// target count, then per target: x, y, robot (0xFF = any robot)
-    /// robots: x, y for Red, Blue, Green, Yellow
+    /// robots: x, y for Red, Blue, Green, Yellow (0xFF, 0xFF = not in play)
     /// active target index
     /// </code>
     /// A 16x16 board with 17 targets is 128 bytes.
@@ -22,7 +22,7 @@ namespace SharedLogic
     public static class BoardCodec
     {
         public const byte FormatVersion = 1;
-        private const byte AnyRobot = 0xFF;
+        private const byte AnyRobot = 0xFF, NotInPlay = 0xFF;
 
         public static byte[] Encode(RoundSetup round)
         {
@@ -62,8 +62,9 @@ namespace SharedLogic
             for (int r = 0; r < Robot.Count; r++)
             {
                 GridPos pos = round.Robots[(RobotColor)r];
-                data[i++] = (byte)pos.X;
-                data[i++] = (byte)pos.Y;
+                bool inPlay = grid.IsInBounds(pos);
+                data[i++] = inPlay ? (byte)pos.X : NotInPlay;
+                data[i++] = inPlay ? (byte)pos.Y : NotInPlay;
             }
 
             data[i++] = (byte)round.TargetIndex;
@@ -109,7 +110,7 @@ namespace SharedLogic
                 grid.AddTarget(new Target(pos, robot == AnyRobot ? (RobotColor?)null : (RobotColor)robot));
             }
 
-            var robots = new RobotPositions(reader.NextPos(grid), reader.NextPos(grid), reader.NextPos(grid), reader.NextPos(grid));
+            var robots = new RobotPositions(reader.NextRobot(grid), reader.NextRobot(grid), reader.NextRobot(grid), reader.NextRobot(grid));
 
             int targetIndex = reader.Next();
             if (targetIndex >= targetCount)
@@ -143,6 +144,16 @@ namespace SharedLogic
                 if (Position + count > _data.Length)
                     throw new FormatException("Board data is truncated.");
                 Position += count;
+            }
+
+            public GridPos NextRobot(GridState grid)
+            {
+                if (Position + 1 < _data.Length && _data[Position] == NotInPlay && _data[Position + 1] == NotInPlay)
+                {
+                    Position += 2;
+                    return GridPos.OffBoard;
+                }
+                return NextPos(grid);
             }
 
             public GridPos NextPos(GridState grid)

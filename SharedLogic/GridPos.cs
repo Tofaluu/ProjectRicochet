@@ -5,6 +5,9 @@ namespace SharedLogic
     /// <summary>An integer cell coordinate. (0, 0) is the bottom-left cell.</summary>
     public readonly struct GridPos : IEquatable<GridPos>
     {
+        /// <summary>Where a robot that isn't in play stands: the others never meet it.</summary>
+        public static readonly GridPos OffBoard = new GridPos(-100, -100);
+
         public readonly int X;
         public readonly int Y;
 

@@ -22,5 +22,20 @@ namespace SharedLogic
                 default: return (15, 16);
             }
         }
+
+        /// <summary>The mini daily's lengths (user, 2026-12-25).</summary>
+        public static (int Min, int Max) MiniLengths(DayOfWeek day)
+        {
+            switch (day)
+            {
+                case DayOfWeek.Monday: return (3, 3);
+                case DayOfWeek.Tuesday: return (4, 4);
+                case DayOfWeek.Wednesday: return (5, 5);
+                case DayOfWeek.Thursday: return (5, 6);
+                case DayOfWeek.Friday: return (6, 7);
+                case DayOfWeek.Saturday: return (7, 7);
+                default: return (8, 8);
+            }
+        }
     }
 }
