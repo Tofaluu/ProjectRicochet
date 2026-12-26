@@ -148,7 +148,8 @@ namespace Ricochet.Client.App
                 Paper = new Color32(0xfb, 0xf0, 0xd9, 255), PaperEdge = new Color32(0xcb, 0xb6, 0x8c, 255), Square = new Color32(0xd9, 0xc7, 0x9f, 255),
                 Star = new Color32(0xc9, 0x7a, 0x0c, 255), StarTile = new Color32(0xf3, 0xc0, 0x4a, 255), Trail = new Color32(0x8f, 0xd9, 0xa8, 255),
                 Gear = new Color32(0xb5, 0x8b, 0x5c, 255), GearEdge = new Color32(0x6b, 0x4a, 0x2c, 255), GearFace = new Color32(0xcb, 0xa8, 0x77, 255),
-                GearHole = new Color32(0x2b, 0x1a, 0x0d, 255);
+                GearHole = new Color32(0x2b, 0x1a, 0x0d, 255),
+                Mug = new Color32(0x3a, 0xa3, 0x9c, 255), MugEdge = new Color32(0x1f, 0x6a, 0x66, 255), MugRim = new Color32(0x6c, 0xc9, 0xc1, 255);
 
             private const float Onto = 19.5f, Length = 0.78f;
             private static readonly float[] Pop = { 0f, 13f, 0.27f, -2.5f, 0.5f, 0f }, Lid = { 0f, 0f, 0.16f, -3f, 0.32f, 0.6f, 0.45f, 0f },
@@ -204,18 +205,16 @@ namespace Ricochet.Client.App
                         _other.style.transformOrigin = new TransformOrigin(28.1f * K, 37.5f * K);
                         break;
                     case NavIconKind.Mini:
+                        // A coffee break's puzzle.
+                        _robot = Robot(Part(this, "nav-lift"), 20.5f, 16f, 12f, theme.RobotColor(RobotColor.Yellow));
                         Part(this, draw: p =>
                         {
-                            Box(p, 3f, 5f, 42f, 41f, 5f, WalnutEdge);
-                            Box(p, 3f, 3f, 42f, 41f, 5f, Walnut);
-                            Box(p, 7f, 7f, 34f, 33f, 1.5f, Maple);
-                            Box(p, 24f, 23.5f, 17f, 16.5f, 0.5f, StarTile);
-                            Line(p, 1.3f, MapleEdge, new Vector2(24f, 7.5f), new Vector2(24f, 39.5f));
-                            Line(p, 1.3f, MapleEdge, new Vector2(7.5f, 23.5f), new Vector2(40.5f, 23.5f));
+                            Line(p, 4.5f, MugEdge, new Vector2(35f, 28f), new Vector2(41.5f, 28f), new Vector2(44f, 30.5f), new Vector2(44f, 35.5f), new Vector2(41.5f, 38f), new Vector2(34f, 38f));
+                            Line(p, 3.5f, Mug, new Vector2(35f, 27f), new Vector2(41.5f, 27f), new Vector2(44f, 29.5f), new Vector2(44f, 34.5f), new Vector2(41.5f, 37f), new Vector2(34f, 37f));
+                            Box(p, 5f, 22f, 31f, 23.5f, 7f, MugEdge);
+                            Box(p, 5f, 20.5f, 31f, 23f, 7f, Mug);
+                            Box(p, 3.5f, 20f, 34f, 5.5f, 2.5f, MugRim);
                         });
-                        Robot(this, 15.5f, 15f, 7.4f, theme.RobotColor(RobotColor.Red));
-                        Robot(this, 32.5f, 15f, 7.4f, theme.RobotColor(RobotColor.Green));
-                        _robot = Robot(Part(this, "nav-start"), 15.5f, 31.8f, 7.4f, theme.RobotColor(RobotColor.Blue), 1f);
                         break;
                     case NavIconKind.Puzzles:
                         Part(this, draw: p =>
@@ -283,16 +282,14 @@ namespace Ricochet.Client.App
                 }
                 else if (active)
                     Play(Pose, Length);
-                else if (_kind == NavIconKind.Puzzles || _kind == NavIconKind.Mini)
-                    Play(t => Move(_robot, Key(t, Back) * Reach, 0f), 0.2f);
+                else if (_kind == NavIconKind.Puzzles)
+                    Play(t => Move(_robot, Key(t, Back), 0f), 0.2f);
                 else
                 {
                     Stop();
                     Pose(Length);
                 }
             }
-
-            private float Reach => _kind == NavIconKind.Mini ? 17f / Onto : 1f; // to the next tile
 
             private void Pose(float t)
             {
@@ -309,8 +306,10 @@ namespace Ricochet.Client.App
                         _other.style.opacity = Key(t, StampShown);
                         break;
                     case NavIconKind.Mini:
+                        Move(_robot, 0f, Key(t, Pop));
+                        break;
                     case NavIconKind.Puzzles:
-                        Move(_robot, _active ? Key(t, Slide, even: true) * Reach : 0f, 0f);
+                        Move(_robot, _active ? Key(t, Slide, even: true) : 0f, 0f);
                         break;
                     case NavIconKind.Friends:
                         Move(_robot, Key(t, Bump), 0f);
