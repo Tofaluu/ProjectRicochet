@@ -73,7 +73,7 @@ namespace Ricochet.Client.App
         // The daily screen hides the board until today's puzzle is on it (no flash of the practice board while it loads).
         private bool BoardHidden => _layout == Layout.Rotate || _tutorial.IsDone || Current == Screen.Puzzles || (Compact && Current == Screen.Home && !_tutorial.IsActive)
             || (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard)
-            || (Current == Screen.Rated && !_rated.ShowingBoard);
+            || (Current == Screen.Rated && !_rated.ShowingBoard) || (Current == Screen.Mini && !_mini.ShowingBoard);
 
         private void InitLayout()
         {
@@ -188,7 +188,6 @@ namespace Ricochet.Client.App
             bool tap = compact || Touch;
             _navDaily.text = compact ? "Daily" : "Daily puzzle";
             _navPlay.text = compact ? "Play" : "Play with friends";
-            _homePlayTitle.text = _shortLabels ? "Friends" : "Play with friends";
             _undo.text = _shortLabels ? "Undo" : "Undo  (Z)";
             _reset.text = _shortLabels ? "Reset" : "Reset  (R)";
             _newBoard.text = compact ? "New" : _shortLabels ? "New board" : "New board  (N)";
@@ -203,7 +202,7 @@ namespace Ricochet.Client.App
         {
             // The goal line and controls wait with the board on the daily screen.
             _stage.style.visibility = (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard)
-                || (Current == Screen.Rated && !_rated.ShowingBoard)
+                || (Current == Screen.Rated && !_rated.ShowingBoard) || (Current == Screen.Mini && !_mini.ShowingBoard)
                 ? Visibility.Hidden : Visibility.Visible;
             Camera camera = Scratchpad.Camera;
             if (camera == null || BoardHidden == _boardCulled)
@@ -347,6 +346,11 @@ namespace Ricochet.Client.App
                         return "Daily puzzle";
                     string so = daily.HasSolved ? $"best {daily.BestMoves}/{daily.ShortestLength}" : _dailyTime.text;
                     return Join($"Daily #{daily.Number}", so, BoardCounter());
+                case Screen.Mini:
+                    DailyState mini = _mini.State;
+                    if (mini.Stage != DailyStage.Playing)
+                        return "Mini daily";
+                    return Join("Mini", mini.HasSolved ? $"best {mini.BestMoves}/{mini.ShortestLength}" : _miniTime.text, BoardCounter());
                 case Screen.Archive:
                     PastPuzzle past = _daily.Archive.Past;
                     return past == null ? "Past puzzles" : Join($"Daily #{past.Number} · {past.Date:MMM d}", BoardCounter());

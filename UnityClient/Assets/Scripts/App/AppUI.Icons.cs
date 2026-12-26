@@ -475,13 +475,7 @@ namespace Ricochet.Client.App
 
             _homeFlame = new StreakFlame(Theme, 26f);
             _homeDailyStreak.parent.Insert(0, _homeFlame);
-            _dailyFlame = new StreakFlame(Theme, 26f);
-            var row = new VisualElement();
-            row.AddToClassList("streak-row");
-            VisualElement tile = _dailyStreak.parent;
-            tile.Insert(tile.IndexOf(_dailyStreak), row);
-            row.Add(_dailyFlame);
-            row.Add(_dailyStreak);
+            _dailyFlame = FlameBeside(_dailyStreak);
 
             void AddIcon(Button tab, NavIconKind kind)
             {
@@ -489,6 +483,18 @@ namespace Ricochet.Client.App
                 tab.Add(icon);
                 _navIcons.Add((tab, icon));
             }
+        }
+
+        private StreakFlame FlameBeside(Label number)
+        {
+            var flame = new StreakFlame(Theme, 26f);
+            var row = new VisualElement();
+            row.AddToClassList("streak-row");
+            VisualElement tile = number.parent;
+            tile.Insert(tile.IndexOf(number), row);
+            row.Add(flame);
+            row.Add(number);
+            return flame;
         }
 
         private void ShowIcons()

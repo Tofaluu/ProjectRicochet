@@ -279,6 +279,7 @@
 .app .tutorial-foot .tutorial-next { flex-grow: 1; margin-right: 0; }
 .app .tutorial-foot .tutorial-wide { flex-grow: 1; margin: 12px 0 0 0; }
 /* The done screen: no board, the card in the middle. */
+.app .link-quiet.tutorial-home { margin: 14px 0 0 0; font-size: 17px; }
 .tutorial-card.is-done .tutorial-face, .tutorial-card.is-done .tutorial-tail { display: none; }
 .tutorial-card.is-done .tutorial-talk { min-height: 0; margin: 0; justify-content: center; }
 .tutorial-card.is-done .tutorial-bubble { margin: 0; padding: 0; background-color: rgba(0, 0, 0, 0); }
@@ -377,16 +378,17 @@
 .home-daily.is-plain .home-daily-mid { justify-content: flex-start; }
 .home-daily.is-plain .home-daily-result { align-items: flex-start; margin-left: 0; }
 .home-daily.is-plain .home-daily-headline, .home-daily.is-plain .home-daily-subline { -unity-text-align: middle-left; }
-/* Friends and practice: two half tiles. */
-.home-links { flex-direction: row; }
-.app .home-link { flex-direction: row; align-items: center; justify-content: flex-start; flex-grow: 1; flex-basis: 0; height: 64px; padding: 0 14px; margin: 0 14px 0 0; border-radius: 10px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); }
-.app .home-link.home-link--last { margin-right: 0; }
-.app .home-link:hover { background-color: var(--panel-2); }
-.home-crew { flex-direction: row; margin-right: 10px; flex-shrink: 0; }
-.home-crew-pawn { background-color: var(--panel); margin-left: -9px; }
-.home-crew-pawn.is-first { margin-left: 0; }
-.home-link .home-link-title { margin: 0; padding: 0; }
-.home-link-title { font-size: 17px; color: var(--text); white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+/* The mini daily: one row, all of it a button. */
+.home-mini { flex-direction: row; align-items: center; padding: 11px 20px 11px 12px; }
+.home-mini:hover { background-color: var(--panel-2); }
+.home-mini-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 12px 0 14px; }
+.home-mini-title { font-size: 20px; margin: 0; padding: 0; color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-mini-sub { font-size: 14px; margin: 0; padding: 0; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
+.home-mini.is-perfect .home-mini-sub { color: var(--good); }
+.home-mini-streak { flex-direction: row; align-items: center; }
+.home-mini-streak .home-daily-streak { font-size: 17px; }
+.app .btn.home-mini-play { height: 46px; min-width: 132px; margin: 0; flex-shrink: 0; }
+.mini-next-in { -unity-text-align: middle-center; }
 .home-daily-foot { flex-direction: row; justify-content: center; align-items: center; margin-top: 12px; }
 .home-daily-freeze { font-size: 14px; margin-left: 7px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 
@@ -631,7 +633,7 @@
 .app--short .home-daily-foot { margin-top: 8px; }
 .app--short .home-rating { padding: 14px 20px; }
 .app.app--short .home-rating .btn.rating-play { margin-top: 10px; }
-.app.app--short .home-link { height: 56px; }
+.app--short .home-mini { padding: 6px 20px 6px 10px; }
 .app.app--short .main--home .btn.tutorial-replay { margin-top: 10px; }
 
 /* ---- Compact layout: phones and tablets held upright (AppUI adds .app--compact; sized in CSS pixels) ----
@@ -704,8 +706,8 @@
 /* The sheet's head already says it. */
 .app--compact .rated-title { display: none; }
 .app--compact .rating-line { width: 104px; }
-.app.app--compact .home-link { margin-right: 10px; padding: 0 12px; height: 58px; }
-.app.app--compact .home-link--last { margin-right: 0; }
+.app.app--compact .home-mini { padding: 10px 14px 10px 10px; }
+.app.app--compact .btn.home-mini-play { min-width: 88px; }
 .app--compact .card { padding: 16px; border-radius: 16px; margin-bottom: 12px; }
 .app--compact .popover { left: 12px; right: 12px; top: 60px; bottom: auto; width: auto; }
 

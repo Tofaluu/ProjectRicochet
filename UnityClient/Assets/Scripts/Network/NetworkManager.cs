@@ -283,6 +283,39 @@ namespace Ricochet.Client.Network
             return await _connection.InvokeAsync<StreakLeaderboard>(HubMethods.GetStreakLeaderboard, guestId);
         }
 
+        // ---- The mini daily ----
+
+        /// <summary>How the player stands on today's mini; doesn't start its clock.</summary>
+        public async Task<MiniStatus> GetMiniStatusAsync(string guestId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<MiniStatus>(HubMethods.GetMiniStatus, guestId, HubMethods.ProtocolVersion);
+        }
+
+        public async Task<DailyPuzzleInfo> GetMiniAsync(string guestId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<DailyPuzzleInfo>(HubMethods.GetMini, guestId, HubMethods.ProtocolVersion);
+        }
+
+        public async Task<double> PauseMiniAsync(string guestId, int number)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<double>(HubMethods.PauseMini, guestId, number);
+        }
+
+        public async Task<double> ResumeMiniAsync(string guestId, int number)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<double>(HubMethods.ResumeMini, guestId, number);
+        }
+
+        public async Task<DailyResult> SubmitMiniAsync(string guestId, int number, IReadOnlyList<Move> moves)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<DailyResult>(HubMethods.SubmitMini, guestId, number, MoveCodec.Encode(moves));
+        }
+
         // ---- Rated boards and the daily reminder (no lobby needed) ----
 
         public async Task<RatingStatus> GetRatingAsync(string guestId)

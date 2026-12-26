@@ -656,6 +656,7 @@ namespace Ricochet.Client.App
             }
             if (_daily.State.IsActive || _daily.Archive.IsOpen)
                 _daily.Close(backToPractice: true);
+            _mini.Close(backToPractice: true);
             _chosen = Screen.Puzzles;
             _rated.Open();
         }

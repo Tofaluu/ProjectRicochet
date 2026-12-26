@@ -22,7 +22,7 @@ namespace Ricochet.Client.App
     /// </summary>
     public partial class AppUI : MonoBehaviour
     {
-        private enum Screen { Home, Play, Practice, Lobby, Match, Daily, Archive, Puzzles, Rated }
+        private enum Screen { Home, Play, Practice, Lobby, Match, Daily, Archive, Puzzles, Rated, Mini }
 
         // Avatar colours, one per player in join order.
 
@@ -53,7 +53,7 @@ namespace Ricochet.Client.App
         private readonly List<VisualElement> _tutorialPegs = new List<VisualElement>();
         private readonly List<VisualElement> _tutorialPawns = new List<VisualElement>();
         private Label _tutorialLine;
-        private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialPuzzle, _tutorialHome;
+        private Button _tutorialSkip, _tutorialShowMe, _tutorialNext, _tutorialMini, _tutorialPuzzle, _tutorialHome;
         private const string TutorialDoneKey = "Ricochet.TutorialDone";
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
@@ -85,7 +85,6 @@ namespace Ricochet.Client.App
         private VisualElement _homeDaily, _homeWeek;
         private Label _homeDailyKicker, _homeDailyCorner, _homeDailyNumber, _homeDailyHeadline, _homeDailySubline;
         private Button _homeDailyPlay, _homeDailyShare;
-        private Label _homePlayTitle;
         private readonly VisualElement[] _homeBars = new VisualElement[7], _homePawns = new VisualElement[7];
         private readonly Label[] _homeLetters = new Label[7];
         // What the card last showed while on Home: to raise the bars once per visit, hop the pawn when today gets solved,
@@ -133,14 +132,17 @@ namespace Ricochet.Client.App
             daily.Init(game);
             var rated = app.AddComponent<RatedController>();
             rated.Init(game);
-            app.AddComponent<AppUI>().Init(game, daily, rated);
+            var mini = app.AddComponent<MiniController>();
+            mini.Init(game, daily.Home.Number);
+            app.AddComponent<AppUI>().Init(game, daily, rated, mini);
         }
 
-        public void Init(GameController game, DailyController daily, RatedController rated)
+        public void Init(GameController game, DailyController daily, RatedController rated, MiniController mini)
         {
             _game = game;
             _daily = daily;
             _rated = rated;
+            _mini = mini;
             _account = new AccountController(game, daily);
             _reminder = new ReminderController(game);
 
@@ -237,6 +239,7 @@ namespace Ricochet.Client.App
             _tutorialSkip = Click("tutorial-skip", () => EndTutorial(finished: false));
             _tutorialShowMe = Click("tutorial-showme", ShowMeTutorial);
             _tutorialNext = Click("tutorial-next", NextTutorialLesson);
+            _tutorialMini = Click("tutorial-mini", () => { EndTutorial(finished: true); OpenMini(); });
             _tutorialPuzzle = Click("tutorial-puzzle", () => { EndTutorial(finished: true); OpenRated(); });
             _tutorialHome = Click("tutorial-home", () => { EndTutorial(finished: true); Choose(Screen.Home); });
             Click("practice-tutorial", StartTutorial);
@@ -347,10 +350,8 @@ namespace Ricochet.Client.App
             _homeDailyPlay = Click("home-daily-play", OpenDaily);
             _homeDailyShare = Click("home-daily-share", ShareFromHome);
             Click("home-daily-again", OpenDaily);
-            Click("home-play", () => Choose(Screen.Play));
-            Click("home-practice", () => Choose(Screen.Practice));
-            _homePlayTitle = _root.Q<Label>("home-play-title");
             BindRated();
+            BindMini();
             Click("play-create", () => _game.CreateLobby(_nameField.value));
             Click("play-join", () => _game.Join(_codeField.value, _nameField.value));
 
@@ -751,9 +752,7 @@ namespace Ricochet.Client.App
                 return;
             }
             _chosen = screen;
-            if (_daily.State.IsActive || _daily.Archive.IsOpen)
-                _daily.Close(backToPractice: true);
-            _rated.Close(backToPractice: true);
+            LeavePuzzles();
         }
 
         private void OpenDaily()
@@ -764,6 +763,7 @@ namespace Ricochet.Client.App
                 return;
             }
             _rated.Close(backToPractice: true);
+            _mini.Close(backToPractice: true);
             _daily.Open();
         }
 
@@ -799,7 +799,7 @@ namespace Ricochet.Client.App
 
         private Screen Current => _game.Match.InLobby ? (_game.Match.Stage == MatchStage.BetweenMatches ? Screen.Lobby : Screen.Match)
             : _daily.State.IsActive ? Screen.Daily : _daily.Archive.IsOpen ? Screen.Archive
-            : _rated.State.IsActive ? Screen.Rated : _chosen;
+            : _rated.State.IsActive ? Screen.Rated : _mini.State.IsActive ? Screen.Mini : _chosen;
 
         // Everything that sets the height of the screen's cards has arrived.
         private bool IsWhole(Screen screen)
@@ -817,6 +817,8 @@ namespace Ricochet.Client.App
                     return _rated.Leaderboard != null;
                 case Screen.Rated:
                     return _rated.State.Stage != RatedStage.Loading || _rated.State.Result != null;
+                case Screen.Mini:
+                    return _mini.State.Stage != DailyStage.Loading;
                 case Screen.Lobby:
                     return _game.Match.Standings.Any(p => p.Name == _game.Match.MyName); // the lobby arrives before the player's name in it
                 default:
@@ -853,7 +855,7 @@ namespace Ricochet.Client.App
                 _enteringSince = Time.unscaledTime;
                 _side.scrollOffset = new Vector2(_side.scrollOffset.x, 0f);
                 if (!_still)
-                    (screen == Screen.Home ? _homeFlame : screen == Screen.Daily ? _dailyFlame : null)?.Flicker();
+                    (screen == Screen.Home ? _homeFlame : screen == Screen.Daily ? _dailyFlame : screen == Screen.Mini ? _miniFlame : null)?.Flicker();
             }
             // The new screen fades up into place, whole: it waits a moment for the server rather than growing in view.
             float waited = Time.unscaledTime - _enteringSince;
@@ -870,7 +872,7 @@ namespace Ricochet.Client.App
             foreach (KeyValuePair<Screen, VisualElement> pair in _screens)
                 pair.Value.EnableInClassList("is-visible", pair.Key == screen);
             _navHome.EnableInClassList("is-active", screen == Screen.Home);
-            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive);
+            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive || screen == Screen.Mini);
             _navPlay.EnableInClassList("is-active", screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match);
             _navPractice.EnableInClassList("is-active", screen == Screen.Practice);
             _navPuzzles.EnableInClassList("is-active", screen == Screen.Puzzles || screen == Screen.Rated);
@@ -880,6 +882,7 @@ namespace Ricochet.Client.App
 
             ShowProfile();
             ShowHome();
+            ShowHomeMini();
             ShowRating(screen);
             ShowIcons();
             ShowNames(screen);
@@ -888,6 +891,8 @@ namespace Ricochet.Client.App
                 ShowDaily();
             else if (screen == Screen.Rated)
                 ShowRated();
+            else if (screen == Screen.Mini)
+                ShowMini();
             else if (screen == Screen.Archive)
                 ShowArchive();
             else if (screen == Screen.Lobby)
@@ -1545,21 +1550,6 @@ namespace Ricochet.Client.App
                 day.Add(_homeLetters[i]);
                 _homeWeek.Add(day);
             }
-            // Play with friends: three of the robots, overlapping.
-            VisualElement crew = _root.Q("home-crew");
-            RobotColor[] colors = { RobotColor.Red, RobotColor.Blue, RobotColor.Yellow };
-            VisualElement solo = Pawn("home-crew-pawn", 26f, new Vector2(1f, 0f), pad: 2f);
-            solo.AddToClassList("is-first");
-            PaintPawn(solo, Theme.RobotColor(RobotColor.Green));
-            _root.Q("home-practice-pawn").Add(solo);
-            for (int i = 0; i < colors.Length; i++)
-            {
-                // Looking right, towards the title.
-                VisualElement pawn = Pawn("home-crew-pawn", 26f, new Vector2(1f, 0f), pad: 2f);
-                pawn.EnableInClassList("is-first", i == 0);
-                PaintPawn(pawn, Theme.RobotColor(colors[i]));
-                crew.Add(pawn);
-            }
             _root.Query(className: "brand-robots").ForEach(FillLogo);
             _still = Viewport.ReducedMotion;
             _app.EnableInClassList("app--still", _still);
@@ -2032,6 +2022,7 @@ namespace Ricochet.Client.App
             _tutorialNext.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             keyGroup.EnableInClassList("has-button", _tutorialNext.style.display == DisplayStyle.Flex || _tutorialShowMe.style.display == DisplayStyle.Flex);
             _tutorialNext.text = _tutorial.Lesson == TutorialState.LessonCount ? "Done" : "Next";
+            _tutorialMini.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialPuzzle.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialHome.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
 
