@@ -443,7 +443,8 @@ namespace Ricochet.Client.App
         private VisualElement _replayShade;
         private RankStage _replayStage;
         private bool _replaying;
-        private float _replayAt;
+        private float _replayAt, _replayShown; // when it began; how far the board has faded in
+        private const float ReplayFadeIn = 0.4f, ReplayFadeOut = 0.35f;
 
         private void SetUpRankReplay()
         {
@@ -473,30 +474,41 @@ namespace Ricochet.Client.App
 
         private void ShowRankReplay(Screen screen)
         {
-            float t = Time.time - _replayAt;
+            if (screen != Screen.Puzzles)
+            {
+                _replaying = false;
+                _replayShown = 0f;
+            }
+            float t = float.IsInfinity(_replayAt) ? -1f : Time.time - _replayAt;
             if (_replaying)
             {
                 var keyboard = UnityEngine.InputSystem.Keyboard.current;
-                _replaying = screen == Screen.Puzzles && !(keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-                    && t < _replayStage.Tune.Leaves + RankStage.Leaving + 0.15f;
+                _replaying = !(keyboard != null && keyboard.escapeKey.wasPressedThisFrame) && t < _replayStage.Tune.Leaves + RankStage.Leaving;
             }
-            _replayShade.EnableInClassList("is-open", _replaying);
-            if (!_replaying)
+            bool open = _replaying || _replayShown > 0f;
+            _replayShade.EnableInClassList("is-open", open);
+            _replayShade.pickingMode = _replayStage.pickingMode = _replaying ? PickingMode.Position : PickingMode.Ignore;
+            if (!open)
             {
                 _replayStage.Hide();
                 return;
-            }
-            if (float.IsInfinity(_replayAt))
-            {
-                t = -1f;
-                if (_replayStage.Warm())
-                    _replayAt = Time.time + 0.6f;
             }
             Rect area = _replayShade.layout;
             if (float.IsNaN(area.width) || area.width < 1f)
                 return;
             float side = Mathf.Min(area.width * 0.94f, area.height * 0.8f, 720f);
             _replayStage.Show(new Rect((area.width - side) / 2f, (area.height - side) / 2f, side, side), t);
+            float shown = Mathf.SmoothStep(0f, 1f, _replayShown);
+            _replayShade.style.opacity = shown;
+            _replayStage.style.scale = new Scale(new Vector3(0.92f + 0.08f * shown, 0.92f + 0.08f * shown, 1f));
+            // A slow frame (the board being made) mustn't skip part of the fade.
+            float step = Mathf.Min(Time.deltaTime, 1f / 30f);
+            _replayShown = Mathf.Clamp01(_replayShown + (_replaying ? step / ReplayFadeIn : -step / ReplayFadeOut));
+            if (!_replaying)
+                return;
+            // Making the notes takes a moment too: only once the board stands still.
+            if (float.IsInfinity(_replayAt) && _replayShown >= 1f && _replayStage.Warm())
+                _replayAt = Time.time + RankStage.Enters + 0.1f;
             _replayStage.PlayMusic(Scratchpad.View, t);
         }
     }
