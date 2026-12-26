@@ -46,6 +46,20 @@ public class MiniBoardTests
             Assert.True(Solver.FewestRobots(board, moves) >= 2);
     }
 
+    [Fact]
+    public void EveryBoardHasOneTargetForAnyRobot()
+    {
+        int rainbow = 0;
+        for (int seed = 0; seed < 200; seed++)
+        {
+            RoundSetup board = BoardCodec.Decode(BoardCodec.Encode(MiniBoard.Generate(new Random(seed), (RobotColor)(seed % 4))));
+            Assert.Single(board.Grid.Targets, t => t.Robot == null);
+            if (board.Target.Robot == null)
+                rainbow++;
+        }
+        Assert.InRange(rainbow, 5, 60);
+    }
+
     private static int BreadthFirst(RoundSetup board, int most)
     {
         var seen = new HashSet<RobotPositions> { board.Robots };

@@ -71,7 +71,7 @@ namespace SharedLogic
                     continue;
                 grid.AddWall(at, Sides[(turn + i) % 4]);
                 grid.AddWall(at, Sides[(turn + i + 1) % 4]);
-                grid.AddTarget(new Target(at, inPlay[i % inPlay.Count]));
+                grid.AddTarget(new Target(at, i == 0 ? (RobotColor?)null : inPlay[i % inPlay.Count])); // one for any robot, as on the big board
                 taken.Add(at);
             }
             // One stub on each side, as on the big board.

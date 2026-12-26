@@ -27,6 +27,22 @@ namespace ClientLogic.Tests
         }
 
         [Fact]
+        public void ARainbowMini_StartsOnARobotThatIsThere()
+        {
+            for (int seed = 0; seed < 200; seed++)
+            {
+                RoundSetup mini = MiniBoard.Generate(new Random(seed), RobotColor.Red);
+                if (mini.Target.Robot != null)
+                    continue;
+                var board = new BoardSession();
+                board.Load(mini, practice: true);
+                Assert.True(board.IsOnBoard(board.Selected));
+                return;
+            }
+            Assert.Fail("No rainbow target in 200 boards.");
+        }
+
+        [Fact]
         public void SelectNext_GoesAlongTheBoard_LeftToRight_TopFirstInAColumn()
         {
             BoardSession board = Loaded();

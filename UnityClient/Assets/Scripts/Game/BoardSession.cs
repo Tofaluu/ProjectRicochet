@@ -117,6 +117,9 @@ namespace Ricochet.Client.Game
             _history.Clear();
             IsSolved = false;
             Selected = Round.Target.Robot ?? RobotColor.Red;
+            // Any robot will do, but a mini board leaves one out.
+            while (!IsOnBoard(Selected) && Selected < RobotColor.Yellow)
+                Selected++;
         }
 
         /// <summary>Whether the robot is in play: a lesson leaves the robots it doesn't use off the board.</summary>
