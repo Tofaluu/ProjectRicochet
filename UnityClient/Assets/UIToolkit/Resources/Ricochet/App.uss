@@ -450,14 +450,16 @@
 .puzzles-trend { margin-top: 14px; }
 .app .btn.puzzles-play { margin-top: 18px; height: 54px; }
 .puzzles-note { margin-top: 6px; white-space: normal; }
-.rank-row { flex-direction: row; align-items: center; padding: 6px 8px; border-radius: 8px; }
+.rank-row { flex-direction: row; align-items: center; padding: 4px 6px 4px 10px; border-radius: 8px; }
 .rank-row.is-me { background-color: var(--input); }
-.rank-row .lb-name { margin-left: 12px; }
-.rank-row.is-ahead { opacity: 0.5; }
-.rank-row.rank-tap:hover, .rank-stars:hover { background-color: var(--input); }
-.rank-stars { border-radius: 8px; margin: -4px 0; }
+.rank-text { flex-grow: 1; flex-shrink: 1; }
+.rank-row .lb-name { margin-left: 0; flex-grow: 0; flex-basis: auto; }
+.rank-from { margin: 0; padding: 0; font-size: 14px; color: var(--muted); }
+.rank-row.is-ahead .rank-text { opacity: 0.55; }
+.rank-tile { padding: 4px; margin-left: 4px; border-radius: 10px; }
 .rank-tap { transition-property: scale; transition-duration: 0.12s; }
-.rank-tap:active { scale: 0.97; }
+.rank-tile.rank-tap:hover { scale: 1.06; }
+.rank-tap:active, .rank-tile.rank-tap:active { scale: 0.95; }
 .lb-badge { margin-right: 10px; }
 .app--compact .puzzle-columns { flex-direction: column; align-items: stretch; }
 .app--compact .puzzle-column { flex-grow: 0; flex-basis: auto; margin-right: 0; }

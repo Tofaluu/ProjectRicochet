@@ -19,14 +19,17 @@ namespace Ricochet.Client.App
             public static readonly Color Gold = new Color32(0xff, 0xcf, 0x5c, 255);
             private static readonly Color Silver = new Color32(0xe4, 0xe8, 0xee, 255),
                 Walnut = new Color32(0x5a, 0x38, 0x20, 255), Edge = new Color32(0xec, 0xde, 0xc1, 255), Ink = new Color32(0x2b, 0x1a, 0x0e, 255),
-                Unpainted = new Color32(0xcf, 0xa5, 0x6e, 255), Purple = new Color32(0x96, 0x64, 0xe0, 255);
+                Unpainted = new Color32(0xcf, 0xa5, 0x6e, 255), Purple = new Color32(0x96, 0x64, 0xe0, 255),
+                Grey = new Color32(0x9a, 0x92, 0x88, 255);
 
             private readonly float _size;
             private readonly GameTheme _theme;
             private readonly VisualElement _over = new VisualElement { pickingMode = PickingMode.Ignore };
             private Lids _lids;
             private VisualElement _pawn;
+            private PlayMark _play;
             private int _level = -1, _stars, _gone;
+            private bool _ahead;
             private float _lastStar = 1f;
             private float? _crown = 0f;
 
@@ -68,6 +71,40 @@ namespace Ricochet.Client.App
                 set => Set(RatingRules.LevelOf(value).Index, RatingRules.DivisionOf(value));
             }
 
+            /// <summary>Not earned yet: grey and faint.</summary>
+            public bool Ahead
+            {
+                set
+                {
+                    if (_ahead == value)
+                        return;
+                    _ahead = value;
+                    style.opacity = value ? 0.35f : 1f;
+                    PaintPawn(_pawn, PawnColor);
+                    MarkDirtyRepaint();
+                    _over.MarkDirtyRepaint();
+                }
+            }
+
+            private Color PawnColor => _ahead ? Grey : RobotColorOf(_theme, _level);
+
+            /// <summary>A play mark in its corner: a tap plays its animation again.</summary>
+            public bool CanPlay
+            {
+                set
+                {
+                    if (value == (_play != null))
+                        return;
+                    if (value)
+                        Add(_play = new PlayMark(Mathf.Max(17f, _size * 0.31f)));
+                    else
+                    {
+                        _play.RemoveFromHierarchy();
+                        _play = null;
+                    }
+                }
+            }
+
             /// <summary>How big the last star is: a new one pops in.</summary>
             public float LastStar
             {
@@ -105,10 +142,12 @@ namespace Ricochet.Client.App
                 _pawn.style.position = Position.Absolute;
                 _pawn.style.left = (_size - across) / 2f;
                 _pawn.style.top = middle - across / 2f;
-                PaintPawn(_pawn, RobotColorOf(_theme, _level));
+                PaintPawn(_pawn, PawnColor);
                 _lids = new Lids(_pawn, across);
                 Add(_pawn);
                 Add(_over);
+                if (_play != null)
+                    Add(_play);
                 MarkDirtyRepaint();
                 _over.MarkDirtyRepaint();
             }
@@ -144,7 +183,7 @@ namespace Ricochet.Client.App
                 painter.ClosePath();
                 painter.fillColor = Walnut;
                 painter.Fill();
-                painter.strokeColor = _level == RatingRules.LevelCount - 1 ? Gold : Edge;
+                painter.strokeColor = _level == RatingRules.LevelCount - 1 && !_ahead ? Gold : Edge;
                 painter.lineWidth = 2.5f * k;
                 painter.Stroke();
             }
@@ -156,11 +195,11 @@ namespace Ricochet.Client.App
                 painter.lineJoin = LineJoin.Round;
                 if (Crowned && _crown is float y)
                 {
-                    painter.fillColor = _level == RatingRules.LevelCount - 1 ? Gold : Silver;
+                    painter.fillColor = _ahead ? Grey : _level == RatingRules.LevelCount - 1 ? Gold : Silver;
                     Shape(new Vector2(12.5f, y + 14.5f), new Vector2(11f, y + 5.5f), new Vector2(16f, y + 9.5f), new Vector2(20f, y + 4.5f),
                         new Vector2(24f, y + 9.5f), new Vector2(29f, y + 5.5f), new Vector2(27.5f, y + 14.5f));
                 }
-                painter.fillColor = Gold;
+                painter.fillColor = _ahead ? Grey : Gold;
                 for (int i = 0; i < _stars; i++)
                 {
                     if ((_gone & 1 << i) != 0)
@@ -188,6 +227,41 @@ namespace Ricochet.Client.App
                     painter.Stroke();
                     painter.Fill();
                 }
+            }
+        }
+
+        private sealed class PlayMark : VisualElement
+        {
+            private static readonly Color Face = new Color32(0xff, 0xc2, 0x33, 255), Rim = new Color32(0x2c, 0x21, 0x1b, 255), Ink = new Color32(0x2b, 0x17, 0x08, 255);
+            private readonly float _side;
+
+            public PlayMark(float side)
+            {
+                _side = side;
+                pickingMode = PickingMode.Ignore;
+                style.position = Position.Absolute;
+                style.right = style.bottom = -side * 0.27f;
+                style.width = style.height = side;
+                style.backgroundColor = Face;
+                style.borderTopWidth = style.borderRightWidth = style.borderBottomWidth = style.borderLeftWidth = 2f;
+                style.borderTopColor = style.borderRightColor = style.borderBottomColor = style.borderLeftColor = Rim;
+                style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = side * 0.33f;
+                generateVisualContent += Draw;
+            }
+
+            private void Draw(MeshGenerationContext context)
+            {
+                Painter2D painter = context.painter2D;
+                painter.fillColor = painter.strokeColor = Ink;
+                painter.lineWidth = _side * 0.06f;
+                painter.lineJoin = LineJoin.Round;
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(0.38f, 0.29f) * _side);
+                painter.LineTo(new Vector2(0.72f, 0.5f) * _side);
+                painter.LineTo(new Vector2(0.38f, 0.71f) * _side);
+                painter.ClosePath();
+                painter.Fill();
+                painter.Stroke();
             }
         }
 
@@ -610,64 +684,43 @@ namespace Ricochet.Client.App
                 RatingLevel level = RatingRules.Level(i);
                 var row = new VisualElement();
                 row.AddToClassList("rank-row");
-                row.Add(new RankBadge(Theme, 32f, i));
+                var text = new VisualElement();
+                text.AddToClassList("rank-text");
                 var name = new Label(level.Name);
                 name.AddToClassList("lb-name");
-                row.Add(name);
-                row.RegisterCallback<ClickEvent>(e =>
-                {
-                    if (HasReached(level.From))
-                        ReplayRank(level.From);
-                });
-                for (int division = 2; i > 0 && i < RatingRules.LevelCount - 1 && division <= RatingRules.Divisions; division++)
-                {
-                    int start = RatingRules.DivisionFrom(level, division);
-                    var stars = new DivisionStars(division);
-                    stars.RegisterCallback<ClickEvent>(e =>
-                    {
-                        e.StopPropagation();
-                        ReplayRank(start);
-                    });
-                    row.Add(stars);
-                    _divisions.Add((start, stars));
-                }
+                text.Add(name);
                 var from = new Label(RatedState.Number(level.From));
-                from.AddToClassList("lb-streak");
-                row.Add(from);
+                from.AddToClassList("rank-from");
+                text.Add(from);
+                row.Add(text);
+                // Everyone starts in the first rank, so that one has nothing to play and one badge will do.
+                int divisions = i > 0 && i < RatingRules.LevelCount - 1 ? RatingRules.Divisions : 1;
+                for (int division = 1; division <= divisions; division++)
+                {
+                    int start = divisions > 1 ? RatingRules.DivisionFrom(level, division) : level.From;
+                    var tile = new VisualElement();
+                    tile.AddToClassList("rank-tile");
+                    var badge = new RankBadge(Theme, 42f, i);
+                    if (i > 0)
+                        badge.RankFrom = start;
+                    tile.Add(badge);
+                    tile.RegisterCallback<ClickEvent>(e =>
+                    {
+                        if (HasReached(start))
+                            ReplayRank(start);
+                    });
+                    row.Add(tile);
+                    _tiles.Add((start, tile, badge));
+                }
                 ranks.Add(row);
                 _ranks.Insert(0, row);
             }
         }
 
-        private readonly List<(int Start, VisualElement Stars)> _divisions = new List<(int Start, VisualElement Stars)>();
+        private readonly List<(int Start, VisualElement Tile, RankBadge Badge)> _tiles = new List<(int Start, VisualElement Tile, RankBadge Badge)>();
         private Label _ranksHint;
 
         private bool HasReached(int rankFrom) => Mathf.Max(_rated.State.Status.Best, _rated.State.Status.RankFrom) >= rankFrom;
-
-        /// <summary>A division's stars in the list of ranks: watches it again.</summary>
-        private sealed class DivisionStars : VisualElement
-        {
-            private const float Star = 6f, Gap = 12.5f, High = 36f, Side = 8f;
-            private readonly int _stars;
-
-            public DivisionStars(int stars)
-            {
-                _stars = stars;
-                AddToClassList("rank-stars");
-                AddToClassList("rank-tap");
-                style.width = 2f * Side + (stars - 1) * Gap + 2f * Star;
-                style.height = High;
-                generateVisualContent += Draw;
-            }
-
-            private void Draw(MeshGenerationContext context)
-            {
-                var pen = new Pen();
-                pen.Begin(context.painter2D, 1f);
-                for (int i = 0; i < _stars; i++)
-                    pen.Star(Side + Star + i * Gap, High / 2f, Star, 0f, RankBadge.Gold, 1f);
-            }
-        }
 
         private void ShowPuzzles()
         {
@@ -684,14 +737,18 @@ namespace Ricochet.Client.App
             for (int i = 0; i < _ranks.Count; i++)
             {
                 _ranks[i].EnableInClassList("is-me", i == rank);
-                bool reached = HasReached(RatingRules.Level(i).From);
-                _ranks[i].EnableInClassList("is-ahead", !reached && i > 0);
-                _ranks[i].EnableInClassList("rank-tap", reached && i > 0 && !_still);
+                _ranks[i].EnableInClassList("is-ahead", !HasReached(RatingRules.Level(i).From));
             }
-            foreach ((int start, VisualElement stars) in _divisions)
-                Display(stars, HasReached(start) && !_still);
+            foreach ((int start, VisualElement tile, RankBadge badge) in _tiles)
+            {
+                bool reached = HasReached(start), plays = reached && start >= RatingRules.Level(1).From && !_still;
+                badge.Ahead = !reached;
+                badge.CanPlay = plays;
+                tile.EnableInClassList("rank-tap", plays);
+            }
             bool any = HasReached(RatingRules.Level(1).From) && !_still;
-            _ranksHint.text = !any ? "" : Compact || Viewport.TouchPrimary ? "Tap to replay" : "Click to replay";
+            _ranksHint.text = !any ? "" : Compact || Viewport.TouchPrimary ? "Tap a badge to replay it" : "Click a badge to replay it";
+            _puzzlesRating.Tile.CanPlay = rank > 0 && !_still;
             _puzzlesRating.Tile.EnableInClassList("rank-tap", rank > 0 && !_still);
 
             RatingLeaderboard board = _rated.Leaderboard;
