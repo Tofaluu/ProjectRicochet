@@ -209,9 +209,9 @@ namespace Ricochet.Client.Game
             switch (Lesson)
             {
                 case 1:
-                    if (Solved) return "Wheee! No\u00A0brakes!";
+                    if (Solved) return "No brakes! Only\u00A0walls\u00A0stop\u00A0me";
                     if (Moves > 0) return "I slide until something stops me! " + (_wayLength == 1 ? "Now\u00A0the\u00A0triangle" : "Follow\u00A0the\u00A0dot");
-                    return touch ? "I only stop at walls! Tap the triangle to slide me there" : "I only stop at walls! Click the triangle to slide me there, or press\u00A0D";
+                    return touch ? "Tap the triangle to slide me there" : "Click the triangle to slide me there, or press\u00A0D";
                 case 2:
                     return Solved ? "Lined up and in!" : Moves == 0 ? "Not lined up yet! Send me down" + key : touch ? "Now swipe me right" : "Now right" + key;
                 case 4:
@@ -222,15 +222,15 @@ namespace Ricochet.Client.Game
                 case 5:
                 case 6:
                     string best = BestMoves == 1 ? "1\u00A0move" : BestMoves + "\u00A0moves";
-                    if (Solved) return Moves <= BestMoves ? best + "! Can’t\u00A0beat\u00A0that" : $"Solved in {Moves}! Best\u00A0is\u00A0" + best;
+                    if (Solved) return Moves <= BestMoves ? best + (Lesson == 3 ? "! Can’t\u00A0beat\u00A0that" : Lesson == 5 ? "! Nice\u00A0teamwork" : "! You’re\u00A0ready") : $"Solved in {Moves}! Best\u00A0is\u00A0" + best;
                     if (Hint is Move hint) return "Send me " + hint.Direction.ToString().ToLowerInvariant() + key;
                     if (Lesson == 6)
                         return !Nudging ? "Big board! Rainbow means any of us. Who needs 1\u00A0move?"
-                            : _wayLength == 1 ? "Psst, I can get there!" : "Tricky! Try\u00A0Reset";
+                            : _wayLength == 1 ? "Ooh, I can get there!" : "Lost? Try\u00A0Reset";
                     if (Lesson == 5 && _wayLength == 1) return "All clear! Now me";
-                    if (!Nudging) return Lesson == 3 ? "Your turn! It takes 2\u00A0moves" : "Your turn! Yellow’s in my\u00A0way";
+                    if (!Nudging) return Lesson == 3 ? "Your turn! It takes 2\u00A0moves" : "Uh oh, Yellow’s in my\u00A0way";
                     if (Lesson == 3) return "Psst, line me up under the triangle first";
-                    return Moves == 0 ? "Psst, move me out of the way" : "Tricky! Try Reset, then move me first";
+                    return Moves == 0 ? "Try moving me out of the way" : "Tricky! Try Reset, then move me first";
                 default:
                     return "Fewest moves wins!";
             }

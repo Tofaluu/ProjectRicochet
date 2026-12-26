@@ -120,13 +120,13 @@ namespace ClientLogic.Tests
             var t = new TutorialState();
             t.Start();
             Assert.Equal(M(G, Direction.Right), t.Hint);
-            Assert.Equal("I only stop at walls! Tap the triangle to slide me there", t.Line(touch: true));
-            Assert.Equal("I only stop at walls! Click the triangle to slide me there, or press\u00A0D", t.Line(touch: false));
+            Assert.Equal("Tap the triangle to slide me there", t.Line(touch: true));
+            Assert.Equal("Click the triangle to slide me there, or press\u00A0D", t.Line(touch: false));
 
             t.Update(After(t.Round, M(G, Direction.Right)), 1, true);
             Assert.True(t.Solved);
             Assert.Null(t.Hint);
-            Assert.Equal("Wheee! No\u00A0brakes!", t.Line(true));
+            Assert.Equal("No brakes! Only\u00A0walls\u00A0stop\u00A0me", t.Line(true));
         }
 
         [Fact]
@@ -254,14 +254,14 @@ namespace ClientLogic.Tests
         public void LessonFive_YellowAsksToBeMoved()
         {
             TutorialState t = At(5);
-            Assert.Equal("Your turn! Yellow’s in my\u00A0way", t.Line(true, G));
+            Assert.Equal("Uh oh, Yellow’s in my\u00A0way", t.Line(true, G));
             Assert.Null(t.Beckoning(G));
             t.Update(After(t.Round, M(Y, Direction.Down)), 1, false, 2f); // a quick player hears it too
             Assert.Equal("All clear! Now me", t.Line(true, Y));
             t.Update(t.Round.Robots, 0, false, 11f);
             Assert.Equal((Y, Y), (t.Speaker, t.Beckoning(G)));
             Assert.Null(t.Beckoning(Y));
-            Assert.Equal("Psst, move me out of the way", t.Line(true, G));
+            Assert.Equal("Try moving me out of the way", t.Line(true, G));
             t.Update(After(t.Round, M(Y, Direction.Up)), 1, false, 12f);
             Assert.Equal(G, t.Speaker);
             Assert.Equal("All clear! Now me", t.Line(true, Y));
@@ -297,7 +297,7 @@ namespace ClientLogic.Tests
             Assert.Null(t.Beckoning(R));
             t.Update(t.Round.Robots, 0, false, 11f);
             Assert.Equal((blue, blue), (t.Speaker, t.Beckoning(R)));
-            Assert.Equal("Psst, I can get there!", t.Line(true, R));
+            Assert.Equal("Ooh, I can get there!", t.Line(true, R));
 
             t.ShowMe();
             t.Update(t.Round.Robots, 0, false, 21f);
@@ -306,7 +306,7 @@ namespace ClientLogic.Tests
             Assert.Equal("Send me up\u00A0(W)", t.Line(false, blue));
             t.Update(After(t.Round, M(blue, Direction.Up)), 1, true, 22f);
             Assert.Equal(blue, t.Speaker);
-            Assert.Equal("1\u00A0move! Can’t\u00A0beat\u00A0that", t.Line(true, blue));
+            Assert.Equal("1\u00A0move! You’re\u00A0ready", t.Line(true, blue));
             t.Update(After(t.Round, M(blue, Direction.Up)), 3, true, 22f);
             Assert.Equal("Solved in 3! Best\u00A0is\u00A01\u00A0move", t.Line(true, blue));
         }
@@ -316,7 +316,7 @@ namespace ClientLogic.Tests
         {
             TutorialState t = At(5);
             t.Update(t.Round.Robots, 2, true, 60f);
-            Assert.Equal("2\u00A0moves! Can’t\u00A0beat\u00A0that", t.Line(true));
+            Assert.Equal("2\u00A0moves! Nice\u00A0teamwork", t.Line(true));
             Assert.False(t.CanShowMe);
             t.Update(t.Round.Robots, 4, true);
             Assert.Equal("Solved in 4! Best\u00A0is\u00A02\u00A0moves", t.Line(true));
