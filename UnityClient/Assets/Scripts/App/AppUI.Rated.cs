@@ -670,6 +670,7 @@ namespace Ricochet.Client.App
             _puzzlesRating = new RatingView(Theme, _root.Q("puzzles-rating-slot"), size: 76f, best: true);
             _puzzlesLine = new RatingLine();
             _root.Q("puzzles-line-slot").Add(_puzzlesLine);
+            PlaceTrend();
             _puzzlesRecent = _root.Q<Label>("puzzles-recent");
             _puzzlesPlay = Click("puzzles-play", OpenRated);
             _puzzlesRows = _root.Q("puzzles-rows");
@@ -719,6 +720,16 @@ namespace Ricochet.Client.App
 
         private readonly List<(int Start, VisualElement Tile, RankBadge Badge)> _tiles = new List<(int Start, VisualElement Tile, RankBadge Badge)>();
         private Label _ranksHint;
+
+        // The month's line: beside the rating, or on a row of its own where the card is narrow.
+        private void PlaceTrend()
+        {
+            VisualElement trend = _root.Q("puzzles-trend");
+            if (Compact || _medium)
+                _puzzlesPlay.parent.Insert(1, trend);
+            else
+                _puzzlesRating.Tile.parent.Add(trend);
+        }
 
         private bool HasReached(int rankFrom) => Mathf.Max(_rated.State.Status.Best, _rated.State.Status.RankFrom) >= rankFrom;
 

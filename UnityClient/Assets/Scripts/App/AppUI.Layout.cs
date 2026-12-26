@@ -141,6 +141,7 @@ namespace Ricochet.Client.App
                     _app.Insert(0, _nav);
                 // One column: the leaderboard comes before the ranks.
                 _root.Q(layout == Layout.Compact ? "puzzles-right" : "puzzles-left").Add(_root.Q("puzzles-ranks-card"));
+                PlaceTrend();
                 ApplyLayoutTexts();
                 // Touch screens scroll the panel by dragging: no scrollbar beside the cards.
                 _side.verticalScrollerVisibility = layout == Layout.Compact ? ScrollerVisibility.Hidden : _desktopScroller;
@@ -153,6 +154,7 @@ namespace Ricochet.Client.App
             {
                 _medium = medium;
                 _app.EnableInClassList("app--medium", medium);
+                PlaceTrend();
             }
             // Wide, short windows (a laptop browser): Home closes up so it fits without a scrollbar.
             _app.EnableInClassList("app--short", _layout == Layout.Desktop && _root.layout.height < ShortBelowHeight);

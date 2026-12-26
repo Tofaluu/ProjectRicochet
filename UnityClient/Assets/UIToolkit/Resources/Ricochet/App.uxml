@@ -161,20 +161,20 @@
                         <ui:VisualElement name="practice-puzzle-row" class="setting-row gap-s" />
                         <ui:VisualElement name="practice-stepper-slot" />
                     </ui:VisualElement>
-                    <ui:VisualElement class="card">
-                        <ui:Label text="HOW TO PLAY" class="h3 gap-s" />
-                        <ui:Label text="Robots stop at walls and other robots. Get the marked robot to its target in the fewest moves." class="body gap-m" />
-                        <ui:Label text="Click a robot, then a dot to move it, or drag it." class="muted small gap-s" />
-                        <!-- Keys, one per row (1-4 and Tab still pick robots too; left out to keep it short). Hidden on touch screens. -->
-                        <ui:VisualElement name="practice-keys" class="key-list">
-                            <ui:VisualElement class="key-row"><ui:Label text="Q / E" class="key-name" /><ui:Label text="Next robot left / right" class="key-what" /></ui:VisualElement>
-                            <ui:VisualElement class="key-row"><ui:Label text="Arrows / WASD" class="key-name" /><ui:Label text="Move" class="key-what" /></ui:VisualElement>
-                            <ui:VisualElement class="key-row"><ui:Label text="Z" class="key-name" /><ui:Label text="Undo" class="key-what" /></ui:VisualElement>
-                            <ui:VisualElement class="key-row"><ui:Label text="R" class="key-name" /><ui:Label text="Reset" class="key-what" /></ui:VisualElement>
-                            <ui:VisualElement class="key-row"><ui:Label text="N" class="key-name" /><ui:Label text="New board" class="key-what" /></ui:VisualElement>
-                            <ui:VisualElement class="key-row"><ui:Label text="H" class="key-name" /><ui:Label text="Shortest solution" class="key-what" /></ui:VisualElement>
+                    <ui:VisualElement class="card card--last">
+                        <ui:VisualElement class="row row--spread howto-head">
+                            <ui:Label text="HOW TO PLAY" class="h3" />
+                            <ui:Button name="practice-tutorial" text="Try the tutorial" class="btn btn--small" />
                         </ui:VisualElement>
-                        <ui:Button name="practice-tutorial" text="Try the tutorial" class="btn btn--small tutorial-replay" />
+                        <ui:Label text="Robots stop at walls and other robots. Get the marked robot to its target in the fewest moves." class="body howto-text" />
+                        <ui:Label text="Click a robot, then a dot to move it, or drag it." class="muted small howto-text" />
+                        <!-- 1-4 pick robots too; left out to keep it short. Hidden on touch screens. -->
+                        <ui:VisualElement name="practice-keys" class="key-list">
+                            <ui:VisualElement class="key-row"><ui:VisualElement class="key-caps"><ui:Label text="Tab" class="key-cap key-cap--wide" /></ui:VisualElement><ui:Label text="Pick a robot (or Q, E)" class="key-what" /></ui:VisualElement>
+                            <ui:VisualElement class="key-row"><ui:VisualElement class="key-caps"><ui:Label text="W" class="key-cap" /><ui:Label text="A" class="key-cap" /><ui:Label text="S" class="key-cap" /><ui:Label text="D" class="key-cap" /></ui:VisualElement><ui:Label text="Move (or arrows)" class="key-what" /></ui:VisualElement>
+                            <ui:VisualElement class="key-row"><ui:VisualElement class="key-half"><ui:Label text="Z" class="key-cap" /><ui:Label text="Undo" class="key-what" /></ui:VisualElement><ui:VisualElement class="key-half"><ui:Label text="R" class="key-cap" /><ui:Label text="Reset" class="key-what" /></ui:VisualElement></ui:VisualElement>
+                            <ui:VisualElement class="key-row"><ui:VisualElement class="key-half"><ui:Label text="N" class="key-cap" /><ui:Label text="New board" class="key-what" /></ui:VisualElement><ui:VisualElement class="key-half"><ui:Label text="H" class="key-cap" /><ui:Label text="Shortest" class="key-what" /></ui:VisualElement></ui:VisualElement>
+                        </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -189,14 +189,16 @@
                     <ui:VisualElement class="card">
                         <ui:Label text="Got a code?" class="h2 gap-m" />
                         <!-- The field lies over the tiles with its own text hidden: they show what's typed. -->
-                        <ui:VisualElement class="code-entry">
-                            <ui:VisualElement name="play-code-tiles" class="code-tiles" picking-mode="Ignore" />
-                            <ui:TextField name="play-code" max-length="8" class="field code-field" />
+                        <ui:VisualElement class="row">
+                            <ui:VisualElement class="code-entry">
+                                <ui:VisualElement name="play-code-tiles" class="code-tiles" picking-mode="Ignore" />
+                                <ui:TextField name="play-code" max-length="8" class="field code-field" />
+                            </ui:VisualElement>
+                            <ui:Button name="play-join" text="Join" class="btn play-join" />
                         </ui:VisualElement>
-                        <ui:Button name="play-join" text="Join" class="btn play-join" />
                         <ui:Label name="play-status" text="" class="notice" />
                     </ui:VisualElement>
-                    <ui:VisualElement class="card playing-as">
+                    <ui:VisualElement class="card card--last playing-as">
                         <ui:VisualElement name="play-pawn" />
                         <ui:VisualElement class="playing-as-text">
                             <ui:Label text="Your name" class="field-label" />
@@ -289,13 +291,13 @@
                         <ui:VisualElement name="puzzles-left" class="puzzle-column">
                             <ui:VisualElement class="card">
                                 <ui:VisualElement name="puzzles-rating-slot" class="puzzles-rating" />
-                                <ui:VisualElement class="row row--spread puzzles-trend">
+                                <ui:VisualElement name="puzzles-trend" class="row row--spread puzzles-trend">
                                     <ui:Label name="puzzles-recent" text="" class="muted small" />
                                     <ui:VisualElement name="puzzles-line-slot" />
                                 </ui:VisualElement>
                                 <ui:Button name="puzzles-play" text="Play" class="btn btn--daily puzzles-play" />
                             </ui:VisualElement>
-                            <ui:VisualElement name="puzzles-ranks-card" class="card">
+                            <ui:VisualElement name="puzzles-ranks-card" class="card card--last">
                                 <ui:VisualElement class="row row--spread gap-s">
                                     <ui:Label text="RANKS" class="h3" />
                                     <ui:Label name="puzzles-ranks-hint" text="" class="muted small" />
@@ -304,7 +306,7 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
                         <ui:VisualElement name="puzzles-right" class="puzzle-column puzzle-column--last">
-                            <ui:VisualElement class="card">
+                            <ui:VisualElement class="card card--last puzzles-board">
                                 <ui:Label text="LEADERBOARD" class="h3 gap-s" />
                                 <ui:VisualElement name="puzzles-rows" />
                                 <ui:Label name="puzzles-board-note" text="" class="muted small puzzles-note" />
@@ -397,7 +399,10 @@
 
                 <!-- Lobby: the waiting room before a match, and the results after one. AppUI orders the cards for each. -->
                 <ui:VisualElement name="screen-lobby" class="screen">
-                    <ui:Label name="lobby-title" text="Lobby" class="h1 gap-s" />
+                    <ui:VisualElement class="row row--spread gap-s">
+                        <ui:Label name="lobby-title" text="Lobby" class="h1 lobby-title" />
+                        <ui:Button name="lobby-leave" text="Leave lobby" class="link-quiet lobby-leave" />
+                    </ui:VisualElement>
                     <ui:Label name="lobby-sub" text="" class="muted body gap-m" />
                     <ui:VisualElement name="lobby-standings" class="card card--gold podium-card">
                         <ui:VisualElement name="lobby-podium" class="podium" />
@@ -423,7 +428,7 @@
                         <ui:Label text="Boards" class="h2 gap-m" />
                         <ui:VisualElement name="history-list" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="lobby-settings" class="card">
+                    <ui:VisualElement name="lobby-settings" class="card card--last">
                         <ui:VisualElement class="row row--spread">
                             <ui:VisualElement class="settings-summary">
                                 <ui:Label name="lobby-settings-goal" text="" class="setting-label" />
@@ -433,7 +438,7 @@
                         </ui:VisualElement>
                         <ui:VisualElement name="lobby-settings-list" class="settings-list" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="lobby-settings-view" class="card">
+                    <ui:VisualElement name="lobby-settings-view" class="card card--last">
                         <ui:VisualElement class="row row--spread">
                             <ui:VisualElement class="settings-summary">
                                 <ui:Label name="lobby-settings-view-goal" text="" class="setting-label" />
@@ -444,7 +449,6 @@
                         <ui:VisualElement name="lobby-settings-view-list" class="settings-list" />
                     </ui:VisualElement>
                     <ui:Label name="lobby-feedback" text="" class="notice gap-m" />
-                    <ui:Button name="lobby-leave" text="Leave lobby" class="link-quiet" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-match" class="screen">

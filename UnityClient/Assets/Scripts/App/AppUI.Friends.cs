@@ -285,10 +285,10 @@ namespace Ricochet.Client.App
             _settingsOpen = false;
             VisualElement screen = _screens[Screen.Lobby];
             VisualElement[] order = finished
-                ? new[] { _lobbyTitle, _lobbySub, _lobbyStandings, _lobbyStandingsList, _lobbyStart, _lobbyHistory, _lobbySettings, _lobbySettingsView,
-                    _lobbyCodeCard, _lobbyPlayersCard, _lobbyFeedback, _lobbyLeave }
-                : new[] { _lobbyTitle, _lobbySub, _lobbyStandings, _lobbyStandingsList, _lobbyCodeCard, _lobbyPlayersCard, _lobbyStart, _lobbyHistory,
-                    _lobbySettings, _lobbySettingsView, _lobbyFeedback, _lobbyLeave };
+                ? new[] { _lobbyTitle.parent, _lobbySub, _lobbyStandings, _lobbyStandingsList, _lobbyStart, _lobbyHistory, _lobbySettings, _lobbySettingsView,
+                    _lobbyCodeCard, _lobbyPlayersCard, _lobbyFeedback }
+                : new[] { _lobbyTitle.parent, _lobbySub, _lobbyStandings, _lobbyStandingsList, _lobbyCodeCard, _lobbyPlayersCard, _lobbyStart, _lobbyHistory,
+                    _lobbySettings, _lobbySettingsView, _lobbyFeedback };
             foreach (VisualElement element in order)
                 screen.Add(element); // re-adding moves it to the end
         }
