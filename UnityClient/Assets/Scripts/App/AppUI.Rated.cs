@@ -561,7 +561,7 @@ namespace Ricochet.Client.App
         private Label _speedGone, _ratedHeadline, _ratedDetail, _ratedFacts, _ratedNotice, _ratedLevelTitle, _ratedLevelNumber, _ratedLevelChange;
         private VisualElement _speedFill, _sheetBar, _sheetBarFill, _puzzlesRows;
         private RatingLine _puzzlesLine;
-        private Label _puzzlesRecent, _puzzlesBoardNote;
+        private Label _ratedStakes, _puzzlesRecent, _puzzlesBoardNote;
         private readonly List<VisualElement> _ranks = new List<VisualElement>();
         private RatingLeaderboard _shownRatingBoard;
         private readonly List<VisualElement> _levelPawns = new List<VisualElement>(), _levelSteps = new List<VisualElement>();
@@ -594,6 +594,7 @@ namespace Ricochet.Client.App
             Click("daily-one-more", OpenRated);
 
             _ratedNowCard = _root.Q("rated-now");
+            _ratedStakes = _root.Q<Label>("rated-stakes");
             _ratedBoardCard = _root.Q("rated-board");
             _ratedResultCard = _root.Q("rated-result");
             _ratedLevelCard = _root.Q("rated-level");
@@ -893,6 +894,7 @@ namespace Ricochet.Client.App
                 float left = rated.SpeedLeft(Time.time);
                 _speedFill.style.width = Length.Percent(left * 100f);
                 ShowSheetBar(rated.Status, left);
+                _ratedStakes.text = RatedState.Stakes(rated.Status);
                 _speedGone.text = left > 0f ? "" : "Gone";
                 _ratedGiveUp.text = Time.time < _giveUpAskedUntil
                     ? $"Sure? {(Touch ? "Tap" : "Click")} again to give up" : "Give up and see the shortest";

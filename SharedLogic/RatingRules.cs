@@ -193,6 +193,16 @@ namespace SharedLogic
             new[] { -1, -0.7, -0.4, -0.1, 1 },
         };
 
+        /// <summary>How many moves over the shortest start to cost points at that rating.</summary>
+        public static int LosesFrom(int rating)
+        {
+            double[] shares = Shares[LevelOf(rating).Index];
+            int over = 1;
+            while (shares[(int)RatedOutcome.Shortest - over] > 0)
+                over++;
+            return over;
+        }
+
         /// <summary>
         /// A new board's rating from what the solver knows: longer solutions, ones needing more robots and ones with few
         /// alternatives are harder.

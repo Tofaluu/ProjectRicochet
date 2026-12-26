@@ -198,6 +198,22 @@ public class RatingRulesTests
         Assert.True(Simulate(0, RatedOutcome.TwoOver, 1).Late < 1000);
     }
 
+    [Theory]
+    [InlineData(300, 3)]
+    [InlineData(700, 3)]
+    [InlineData(1000, 2)]
+    [InlineData(1900, 2)]
+    [InlineData(2300, 1)]
+    public void LosesFrom_IsWhereALongerSolveStartsToCost(int rating, int over)
+    {
+        Assert.Equal(over, RatingRules.LosesFrom(rating));
+        var player = new Rating(rating, 60);
+        var board = new Rating(rating, RatingRules.BoardDeviation);
+        Assert.True(RatingRules.After(player, board, RatedOutcome.Shortest - over).Value < rating);
+        if (over > 1)
+            Assert.True(RatingRules.After(player, board, RatedOutcome.Shortest - over + 1).Value > rating);
+    }
+
     // The average rating over plays 1000-1500 and 2500-3000.
     private static (double Early, double Late) Simulate(int skill, RatedOutcome? always, int seed)
     {

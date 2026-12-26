@@ -11,6 +11,13 @@ namespace ClientLogic.Tests
         private static readonly RoundSetup Setup = BoardGenerator.GenerateRound(new Random(3));
         private static readonly Move[] Best = Solver.Solve(Setup).Moves;
 
+        [Fact]
+        public void Stakes_SayWhatALongerSolveCosts()
+        {
+            Assert.Equal("Your first solve counts. 3 or more moves over the shortest loses points", RatedState.Stakes(Status(300, 300)));
+            Assert.Equal("Your first solve counts. Only the shortest wins points", RatedState.Stakes(Status(2300, 2300)));
+        }
+
         private static RatedState Playing()
         {
             var state = new RatedState();
