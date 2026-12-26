@@ -989,7 +989,8 @@ namespace Ricochet.Client.Board
             if (robot.Moving)
             {
                 Vector3 from = robot.Root.localPosition;
-                float speed = _slideSpeed * (robot.LastRewind != null ? RewindSlideSpeed : 1f);
+                // As fast on screen on a small board, whose tiles are bigger: the trail needs the time to be seen.
+                float speed = _slideSpeed * _round.Grid.Width / 16f * (robot.LastRewind != null ? RewindSlideSpeed : 1f);
                 Vector3 to = Vector3.MoveTowards(from, robot.Destination, speed * Time.deltaTime);
                 SpawnGhosts(robot, from, to);
                 robot.Root.localPosition = to;
@@ -1298,11 +1299,12 @@ namespace Ricochet.Client.Board
             _waveColor = color;
             _leftAt = float.PositiveInfinity;
             bool ownSolve = _mode == BoardMode.Practice || _mode == BoardMode.Round;
+            // A player's solution replayed has the end music too, but not the shortest shown to someone who missed it.
+            bool music = ownSolve || _mode == BoardMode.PlayerReplay;
             Cheer(robot, at, ownSolve);
             if (PlayerSettings.BigBurst)
             {
-                // Replays too (with the boom); the success chime is only for the player's own solve.
-                Explode(at, color, ownSolve);
+                Explode(at, color, music);
                 robot.Exploded = true;
                 robot.ExplodedAt = Time.time;
                 return;
@@ -1319,14 +1321,13 @@ namespace Ricochet.Client.Board
                 Spawn(spark ? ShapeSprites.Circle : star, spark ? Color.white : light, at + direction * 0.4f,
                     direction * Random.Range(4.5f, 7.5f), spark ? 0.14f : 0.32f, 0.04f, Random.Range(0.55f, 0.85f), EffectOrder);
             }
-            // Only for the player's own solve; replays (theirs or the shortest) just show the burst.
-            if (_mode == BoardMode.Practice || _mode == BoardMode.Round)
+            if (music)
                 PlayWin();
         }
 
         // Unless turned off (PlayerSettings.BigBurst), reaching the target (own solve or a replay): a flash, two
         // shockwaves, a shower of stars, sparks and confetti in the robots' colours, smoke, a boom and a short shake.
-        private void Explode(Vector3 at, Color color, bool ownSolve)
+        private void Explode(Vector3 at, Color color, bool music)
         {
             Color light = Color.Lerp(color, Color.white, 0.35f);
             Spawn(ShapeSprites.SoftCircle, new Color(1f, 1f, 1f, 0.9f), at, Vector3.zero, 0.8f, 4.5f, 0.35f, EffectOrder);
@@ -1351,9 +1352,9 @@ namespace Ricochet.Client.Board
                 Spawn(ShapeSprites.SoftCircle, Colors.Dust, at + drift * 0.15f, drift, 0.6f, 1.8f, Random.Range(0.7f, 1f), EffectOrder);
             }
             _shakeUntil = Time.time + ShakeSeconds;
-            if (ownSolve)
+            if (music)
                 PlayWin();
-            Play(BoardSounds.Boom, ownSolve ? 0.35f : 0.8f); // softer under the tune
+            Play(BoardSounds.Boom, music ? 0.35f : 0.8f); // softer under the tune
         }
 
         // ---- The board as an instrument: a solve's tune, and with PlayerSettings.MusicalBoard every move ----
@@ -1394,7 +1395,7 @@ namespace Ricochet.Client.Board
             _lit.Add((CreateRounded("Lit", 0.03f, colour, CellCenter(cell), new Vector2(0.96f, 0.96f), BlockShadowOrder), Time.time, colour));
         }
 
-        // The player's own solve: the home note rings on, or for the shortest their whole tune comes back.
+        // A player's solve: the home note rings on, or for the shortest their whole tune comes back.
         private void PlayWin()
         {
             if (_grand)
