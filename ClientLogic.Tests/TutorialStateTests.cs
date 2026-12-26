@@ -65,7 +65,7 @@ namespace ClientLogic.Tests
         public void EachLesson_IsSolvedInItsBestMoves(int lesson, int best)
         {
             RoundSetup round = TutorialState.Board(lesson);
-            Assert.Equal(8, round.Grid.Width);
+            Assert.Equal(lesson == 6 ? 16 : 8, round.Grid.Width);
             List<Move[]> shortest = Shortest(round, OnBoard(round), 8);
             Assert.NotEmpty(shortest);
             Assert.Equal(best, shortest[0].Length);
@@ -291,9 +291,9 @@ namespace ClientLogic.Tests
             TutorialState t = At(6);
             RobotColor blue = RobotColor.Blue;
             Assert.Null(t.Round.Target.Robot);
-            Assert.Equal(new[] { M(blue, Direction.Left) }, Assert.Single(Shortest(t.Round, OnBoard(t.Round), 1)));
+            Assert.Equal(new[] { M(blue, Direction.Up) }, Assert.Single(Shortest(t.Round, OnBoard(t.Round), 1)));
             Assert.Equal(R, t.Speaker);
-            Assert.Equal("Rainbow means any of us! Who can get there in 1\u00A0move?", t.Line(true, R));
+            Assert.Equal("Big board! Rainbow means any of us. Who needs 1\u00A0move?", t.Line(true, R));
             Assert.Null(t.Beckoning(R));
             t.Update(t.Round.Robots, 0, false, 11f);
             Assert.Equal((blue, blue), (t.Speaker, t.Beckoning(R)));
@@ -301,13 +301,13 @@ namespace ClientLogic.Tests
 
             t.ShowMe();
             t.Update(t.Round.Robots, 0, false, 21f);
-            Assert.Equal(M(blue, Direction.Left), t.Hint);
+            Assert.Equal(M(blue, Direction.Up), t.Hint);
             Assert.Equal("I can help! Tap\u00A0me", t.Line(true, R));
-            Assert.Equal("Send me left\u00A0(A)", t.Line(false, blue));
-            t.Update(After(t.Round, M(blue, Direction.Left)), 1, true, 22f);
+            Assert.Equal("Send me up\u00A0(W)", t.Line(false, blue));
+            t.Update(After(t.Round, M(blue, Direction.Up)), 1, true, 22f);
             Assert.Equal(blue, t.Speaker);
             Assert.Equal("1\u00A0move! Can’t\u00A0beat\u00A0that", t.Line(true, blue));
-            t.Update(After(t.Round, M(blue, Direction.Left)), 3, true, 22f);
+            t.Update(After(t.Round, M(blue, Direction.Up)), 3, true, 22f);
             Assert.Equal("Solved in 3! Best\u00A0is\u00A01\u00A0move", t.Line(true, blue));
         }
 
