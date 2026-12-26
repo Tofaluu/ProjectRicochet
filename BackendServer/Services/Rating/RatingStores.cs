@@ -32,6 +32,9 @@ namespace BackendServer.Services
         /// <summary>The player's plays since then, oldest first, after the last one before (without solutions).</summary>
         Task<IReadOnlyList<RatedPlayRecord>> GetHistoryAsync(string guestId, DateTime sinceUtc);
 
+        /// <summary>The player's first solve that took the rating as shown from under <paramref name="rating"/> to it or past it.</summary>
+        Task<RatedPlayRecord?> GetCrossingAsync(string guestId, int rating);
+
         /// <summary>Everyone's finished boards, under the rank they held.</summary>
         Task<IReadOnlyList<PuzzleResult>> GetResultsAsync();
     }
@@ -158,6 +161,14 @@ namespace BackendServer.Services
                 int first = plays.FindIndex(p => p.AtUtc >= sinceUtc);
                 return Task.FromResult<IReadOnlyList<RatedPlayRecord>>(plays.Skip(Math.Max(0, first < 0 ? plays.Count - 1 : first - 1)).ToList());
             }
+        }
+
+        public Task<RatedPlayRecord?> GetCrossingAsync(string guestId, int rating)
+        {
+            double line = rating - 0.5; // shown rounded
+            lock (_gate)
+                return Task.FromResult(_plays.Values.Where(p => p.GuestId == guestId && p.Solution != null && p.RatingBefore < line && p.RatingAfter >= line)
+                    .OrderBy(p => p.AtUtc).FirstOrDefault());
         }
 
         public Task<IReadOnlyList<PuzzleResult>> GetResultsAsync()
@@ -324,6 +335,15 @@ namespace BackendServer.Services
             if (before != null)
                 history.Insert(0, before);
             return history;
+        }
+
+        public async Task<RatedPlayRecord?> GetCrossingAsync(string guestId, int rating)
+        {
+            double line = rating - 0.5; // shown rounded
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.RatedPlays.AsNoTracking()
+                .Where(p => p.GuestId == guestId && p.Solution != null && p.RatingBefore < line && p.RatingAfter >= line)
+                .OrderBy(p => p.AtUtc).FirstOrDefaultAsync();
         }
 
         public async Task<IReadOnlyList<PuzzleResult>> GetResultsAsync()

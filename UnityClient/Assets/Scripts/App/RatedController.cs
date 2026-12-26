@@ -31,6 +31,9 @@ namespace Ricochet.Client.App
         private float _leaderboardAt = -1000f;
         private int _leaderboardPlayed;
 
+        private readonly Dictionary<int, RankBoard> _rankBoards = new Dictionary<int, RankBoard>();
+        private readonly HashSet<int> _rankBoardsAsked = new HashSet<int>();
+
         public RatedState State { get; private set; } = new RatedState();
         /// <summary>Null until it's loaded.</summary>
         public RatingLeaderboard Leaderboard { get; private set; }
@@ -165,6 +168,34 @@ namespace Ricochet.Client.App
             _statusAt = -1000f;
             Leaderboard = null;
             _leaderboardAt = -1000f;
+            _rankBoards.Clear();
+        }
+
+        /// <summary>The board that took the player to a rank; null while it isn't known (<see cref="LoadRankBoard"/>).</summary>
+        public RankBoard RankBoardOf(int rankFrom) => _rankBoards.TryGetValue(rankFrom, out RankBoard board) ? board : null;
+
+        public bool IsLoadingRankBoard(int rankFrom) => _rankBoardsAsked.Contains(rankFrom);
+
+        public async void LoadRankBoard(int rankFrom)
+        {
+            if (_rankBoards.ContainsKey(rankFrom) || !_rankBoardsAsked.Add(rankFrom))
+                return;
+            RatedState state = State;
+            try
+            {
+                Network.ServerUrl = _game.ServerUrl;
+                RankBoard board = await Network.GetRankBoardAsync(GuestIdentity.Id, rankFrom);
+                if (state == State && board?.Board != null && board.Board.Length > 0)
+                    _rankBoards[rankFrom] = board;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Rated] " + NetworkManager.DescribeError(e));
+            }
+            finally
+            {
+                _rankBoardsAsked.Remove(rankFrom);
+            }
         }
 
         public async void Next()

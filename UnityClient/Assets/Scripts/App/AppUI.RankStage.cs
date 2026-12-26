@@ -126,6 +126,8 @@ namespace Ricochet.Client.App
                 style.height = board.height;
                 if (_badge == null || Mathf.Abs(board.width - _side) > 1f)
                     Size(board.width);
+                else if (_remake && _ownBoard)
+                    MakeBoard();
 
                 _time = t;
                 bool on = t > -Enters && t < _scene.Tune.Leaves + Leaving + 0.05f;
@@ -199,21 +201,39 @@ namespace Ricochet.Client.App
 
             // ---- A board of its own ----
 
-            private static readonly (RobotColor Robot, int X, int Y)[] Rests =
+            // For a rank whose own board isn't known: robots, and corners of walls (the tile, and its sides).
+            private static readonly (RobotColor Robot, int X, int Y)[] PlainRobots =
                 { (RobotColor.Blue, 9, 5), (RobotColor.Green, 12, 12), (RobotColor.Red, 2, 10), (RobotColor.Yellow, 4, 4) };
-            // A corner of walls in each: the tile, and its sides.
-            private static readonly (int X, int Y, bool West, bool North)[] Walls =
+            private static readonly (int X, int Y, bool West, bool North)[] PlainWalls =
             {
                 (4, 4, true, true), (11, 2, false, true), (2, 9, true, false), (13, 6, false, false), (6, 12, false, true), (10, 10, true, true),
                 (12, 13, true, false), (9, 4, false, false), (1, 1, false, false), (14, 11, true, true), (6, 1, true, false), (3, 14, false, true),
             };
+            private readonly List<(RobotColor Robot, int X, int Y)> _robots = new List<(RobotColor Robot, int X, int Y)>();
+            private RoundSetup _round;
+            private RobotPositions _ends;
+            private bool _remake;
+
+            /// <summary>The board to play on, with its robots where <paramref name="moves"/> left them; null = a plain one.</summary>
+            public void SetBoard(RoundSetup round, Move[] moves)
+            {
+                _round = round;
+                _remake = true;
+                if (round == null)
+                    return;
+                _ends = round.Robots;
+                foreach (Move move in moves)
+                    if (GameRules.TryMove(round.Grid, _ends, move, out RobotPositions next))
+                        _ends = next;
+            }
+
             private VisualElement _board;
 
             private void ShowResting(float t)
             {
                 for (int i = 0; i < _resting.Count; i++)
                 {
-                    (RobotColor robot, int x, int y) = Rests[i];
+                    (RobotColor robot, int x, int y) = _robots[i];
                     if (t >= 0f && Array.IndexOf(_scene.Cast, robot) >= 0)
                     {
                         _resting[i].Hide();
@@ -227,6 +247,7 @@ namespace Ricochet.Client.App
 
             private void MakeBoard()
             {
+                _remake = false;
                 _board?.RemoveFromHierarchy();
                 _board = Layer();
                 _shaken.Insert(0, _board);
@@ -239,17 +260,57 @@ namespace Ricochet.Client.App
                         tiles.Add((x + 0.02f) * _tile, (y + 0.02f) * _tile, 0.96f * _tile, BoardView.Tile);
                 _board.Add(tiles);
                 Raised(7.07f, 7.07f, 1.86f, 1.86f, 0.25f);
-                foreach ((int x, int y, bool west, bool north) in Walls)
+                _robots.Clear();
+                if (_round == null)
                 {
-                    Raised(x - 0.1f, (north ? y : y + 1) - 0.1f, 1.2f, 0.2f, 0.06f);
-                    Raised((west ? x : x + 1) - 0.1f, y - 0.1f, 0.2f, 1.2f, 0.06f);
+                    foreach ((int x, int y, bool west, bool north) in PlainWalls)
+                    {
+                        Wall(x, north ? y : y + 1, upright: false);
+                        Wall(west ? x : x + 1, y, upright: true);
+                    }
+                    _robots.AddRange(PlainRobots);
                 }
+                else
+                    MakeRound();
                 _resting.Clear();
                 var slot = Layer();
                 slot.style.left = slot.style.top = Pad * _tile;
                 _board.Add(slot);
-                for (int i = 0; i < Rests.Length; i++)
+                for (int i = 0; i < _robots.Count; i++)
                     _resting.Add(new Actor(slot, _tile));
+
+                // Its rows go up, the panel's down. The centre block and the frame have no walls of their own.
+                void MakeRound()
+                {
+                    GridState grid = _round.Grid;
+                    for (int x = 0; x < 16; x++)
+                        for (int y = 0; y < 16; y++)
+                        {
+                            Walls walls = grid.GetWalls(new GridPos(x, y));
+                            if ((walls & Walls.North) != 0 && y < 15 && !InBlock(x, y) && !InBlock(x, y + 1))
+                                Wall(x, 15 - y, upright: false);
+                            if ((walls & Walls.East) != 0 && x < 15 && !InBlock(x, y) && !InBlock(x + 1, y))
+                                Wall(x + 1, 15 - y, upright: true);
+                        }
+                    Target target = _round.Target;
+                    var symbol = new VisualElement { pickingMode = PickingMode.Ignore };
+                    symbol.style.position = Position.Absolute;
+                    symbol.style.left = (Pad + target.Position.X + 0.14f) * _tile;
+                    symbol.style.top = (Pad + 15 - target.Position.Y + 0.14f) * _tile;
+                    symbol.style.width = symbol.style.height = 0.72f * _tile;
+                    symbol.style.opacity = 0.5f; // reached
+                    symbol.style.backgroundImage = new StyleBackground(target.Robot.HasValue
+                        ? ShapeSprites.TargetSymbol(target.Robot) : ShapeSprites.AnyTargetSymbol(_theme.RobotColors));
+                    symbol.style.unityBackgroundImageTintColor = target.Robot.HasValue ? _theme.TargetColor(target) : Color.white;
+                    _board.Add(symbol);
+                    foreach (RobotColor robot in new[] { RobotColor.Red, RobotColor.Blue, RobotColor.Green, RobotColor.Yellow })
+                        if (grid.IsInBounds(_ends[robot]))
+                            _robots.Add((robot, _ends[robot].X, 15 - _ends[robot].Y));
+                }
+
+                bool InBlock(int x, int y) => x >= 7 && x <= 8 && y >= 7 && y <= 8;
+
+                void Wall(int x, int y, bool upright) => Raised(x - 0.1f, y - 0.1f, upright ? 0.2f : 1.2f, upright ? 1.2f : 0.2f, 0.06f);
 
                 void Raised(float x, float y, float width, float height, float radius)
                 {
@@ -442,7 +503,11 @@ namespace Ricochet.Client.App
 
         private VisualElement _replayShade;
         private RankStage _replayStage;
+        private Label _replayNote; // only under the player's own board
         private bool _replaying;
+        private int _replayAsked; // a rank whose board is on its way
+        private float _replayAskedAt;
+        private const float ReplayBoardWait = 1f;
         private float _replayAt, _replayShown; // when it began; how far the board has faded in
         private const float ReplayFadeIn = 0.4f, ReplayFadeOut = 0.35f;
 
@@ -450,8 +515,12 @@ namespace Ricochet.Client.App
         {
             _replayShade = new VisualElement();
             _replayShade.AddToClassList("rank-replay");
+            _replayShade.style.opacity = 0f; // the first frame has no layout yet to fade from
             _replayStage = new RankStage(Theme, StopRankReplay, ownBoard: true);
             _replayShade.Add(_replayStage);
+            _replayNote = new Label("The puzzle that got you here") { pickingMode = PickingMode.Ignore };
+            _replayNote.AddToClassList("rank-replay-note");
+            _replayShade.Add(_replayNote);
             _replayShade.RegisterCallback<PointerDownEvent>(e =>
             {
                 e.StopPropagation();
@@ -462,10 +531,31 @@ namespace Ricochet.Client.App
 
         private void ReplayRank(int rankFrom)
         {
-            int level = RatingRules.LevelOf(rankFrom).Index;
-            if (level == 0 || _still)
+            if (RatingRules.LevelOf(rankFrom).Index == 0 || _still || _replaying)
                 return;
+            _rated.LoadRankBoard(rankFrom);
+            (_replayAsked, _replayAskedAt) = (rankFrom, Time.time);
+        }
+
+        private void StartRankReplay(int rankFrom)
+        {
+            RoundSetup round = null;
+            Move[] moves = null;
+            RankBoard board = _rated.RankBoardOf(rankFrom);
+            try
+            {
+                if (board != null)
+                    (round, moves) = (BoardCodec.Decode(board.Board), MoveCodec.Decode(board.Solution));
+            }
+            catch (FormatException)
+            {
+                round = null;
+            }
+            if (round != null && (round.Grid.Width != 16 || round.Grid.Height != 16))
+                round = null;
+            _replayStage.SetBoard(round, moves);
             _replayStage.Set(rankFrom, RatingRules.DivisionOf(rankFrom) < 2);
+            Display(_replayNote, round != null);
             _replaying = true;
             _replayAt = float.PositiveInfinity;
         }
@@ -478,6 +568,13 @@ namespace Ricochet.Client.App
             {
                 _replaying = false;
                 _replayShown = 0f;
+                _replayAsked = 0;
+            }
+            // The board it was earned on, unless the server takes too long.
+            if (_replayAsked != 0 && _replayShown <= 0f && (!_rated.IsLoadingRankBoard(_replayAsked) || Time.time - _replayAskedAt > ReplayBoardWait))
+            {
+                StartRankReplay(_replayAsked);
+                _replayAsked = 0;
             }
             float t = float.IsInfinity(_replayAt) ? -1f : Time.time - _replayAt;
             if (_replaying)
@@ -498,6 +595,7 @@ namespace Ricochet.Client.App
                 return;
             float side = Mathf.Min(area.width * 0.94f, area.height * 0.8f, 720f);
             _replayStage.Show(new Rect((area.width - side) / 2f, (area.height - side) / 2f, side, side), t);
+            _replayNote.style.top = (area.height + side) / 2f + 10f;
             float shown = Mathf.SmoothStep(0f, 1f, _replayShown);
             _replayShade.style.opacity = shown;
             _replayStage.style.scale = new Scale(new Vector3(0.92f + 0.08f * shown, 0.92f + 0.08f * shown, 1f));

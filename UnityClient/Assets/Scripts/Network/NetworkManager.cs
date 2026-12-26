@@ -361,6 +361,12 @@ namespace Ricochet.Client.Network
             return await _connection.InvokeAsync<RatingLeaderboard>(HubMethods.GetRatingLeaderboard, guestId);
         }
 
+        public async Task<RankBoard> GetRankBoardAsync(string guestId, int rankFrom)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<RankBoard>(HubMethods.GetRankBoard, guestId, rankFrom);
+        }
+
         /// <summary>The player's first solution, or no moves to give up.</summary>
         public async Task<RatedResult> FinishRatedBoardAsync(string guestId, long boardId, IReadOnlyList<Move> moves)
         {

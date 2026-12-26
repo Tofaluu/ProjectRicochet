@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 23;
+        public const int ProtocolVersion = 24;
 
         // Client -> server
 
@@ -176,6 +176,12 @@ namespace SharedLogic
 
         /// <summary>(string guestId) returns <see cref="RatingLeaderboard"/>.</summary>
         public const string GetRatingLeaderboard = "GetRatingLeaderboard";
+
+        /// <summary>
+        /// (string guestId, int rankFrom) returns <see cref="RankBoard"/>: the board that first took the player to that rank
+        /// (as in <see cref="RatingStatus.RankFrom"/>). Protocol 24.
+        /// </summary>
+        public const string GetRankBoard = "GetRankBoard";
 
         // The daily reminder (protocol 20): one message a day, only if the day's puzzle isn't solved yet.
 
@@ -523,6 +529,16 @@ namespace SharedLogic
         public string Name { get; set; }
 
         public RatingStatus Status { get; set; }
+    }
+
+    /// <summary>The board behind a rank (<see cref="HubMethods.GetRankBoard"/>); both empty if it isn't known.</summary>
+    public class RankBoard
+    {
+        /// <summary><see cref="BoardCodec"/> bytes.</summary>
+        public byte[] Board { get; set; }
+
+        /// <summary>The player's solution, <see cref="MoveCodec"/> bytes.</summary>
+        public byte[] Solution { get; set; }
     }
 
     /// <summary>The highest puzzle ratings (<see cref="HubMethods.GetRatingLeaderboard"/>).</summary>

@@ -185,6 +185,14 @@ namespace BackendServer.Services
             };
         }
 
+        /// <summary>The board that first took the player over a rank's start, with their solution.</summary>
+        public async Task<RankBoard> GetRankBoardAsync(string guestId, int rankFrom)
+        {
+            RatedPlayRecord? play = await _store.GetCrossingAsync(_daily.Player(guestId), rankFrom);
+            RatedBoardRecord? board = play == null ? null : await _store.GetBoardAsync(play.BoardId);
+            return new RankBoard { Board = board?.Board ?? Array.Empty<byte>(), Solution = board == null ? Array.Empty<byte>() : play!.Solution! };
+        }
+
         /// <param name="moveData">The solution's <see cref="MoveCodec"/> bytes; empty = giving up.</param>
         public async Task<RatedResult> FinishAsync(string guestId, long boardId, byte[] moveData)
         {

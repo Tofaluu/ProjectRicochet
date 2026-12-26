@@ -173,6 +173,9 @@ namespace BackendServer.Hubs
         [HubMethodName(HubMethods.GetRatingLeaderboard)]
         public Task<RatingLeaderboard> GetRatingLeaderboard(string guestId) => _rating.GetLeaderboardAsync(guestId);
 
+        [HubMethodName(HubMethods.GetRankBoard)]
+        public Task<RankBoard> GetRankBoard(string guestId, int rankFrom) => _rating.GetRankBoardAsync(guestId, rankFrom);
+
         [HubMethodName(HubMethods.FinishRatedBoard)]
         public Task<RatedResult> FinishRatedBoard(string guestId, long boardId, byte[] moves) =>
             _rating.FinishAsync(guestId, boardId, moves);

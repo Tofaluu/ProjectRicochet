@@ -116,6 +116,32 @@ public class RatingTests
     });
 
     [Fact]
+    public Task ARanksBoard_IsTheOneThatFirstReachedIt() => OnBothAsync(async store =>
+    {
+        var (rating, _, _, time) = await CreateAsync(store);
+        async Task<(RatedBoard Board, byte[] Moves, RatedResult Result)> SolveAt(double at)
+        {
+            await store.SavePlayerAsync(new RatedPlayerRecord { GuestId = Alice, Rating = at, Deviation = 60, Best = at, Played = 40 });
+            RatedBoard board = await rating.GetBoardAsync(Alice);
+            byte[] moves = Shortest(board);
+            time.Advance(TimeSpan.FromMinutes(1));
+            return (board, moves, await rating.FinishAsync(Alice, board.Id, moves));
+        }
+        Assert.Empty((await rating.GetRankBoardAsync(Alice, 400)).Board);
+        await SolveAt(320); // still under it
+        Assert.Empty((await rating.GetRankBoardAsync(Alice, 400)).Board);
+        var first = await SolveAt(399);
+        await SolveAt(450); // past it already
+        await SolveAt(398); // lost and reached again
+        Assert.True(first.Result.Status.Rating >= 400);
+        RankBoard reached = await rating.GetRankBoardAsync(Alice, 400);
+        Assert.Equal(first.Board.Board, reached.Board);
+        Assert.Equal(first.Moves, reached.Solution);
+        Assert.Empty((await rating.GetRankBoardAsync(Alice, 600)).Board);
+        Assert.Empty((await rating.GetRankBoardAsync(Bob, 400)).Board);
+    });
+
+    [Fact]
     public Task GivingUp_Loses_AndTheBestStays() => OnBothAsync(async store =>
     {
         var (rating, _, _, time) = await CreateAsync(store);

@@ -421,6 +421,7 @@
 /* A new rank, big over the board. Sizes come from the board's. */
 .rank-replay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(20, 13, 8, 0.82); display: none; }
 .rank-replay.is-open { display: flex; }
+.rank-replay-note { position: absolute; left: 0; right: 0; margin: 0; padding: 0; color: #fbf0d9; font-size: 16px; -unity-text-align: upper-center; }
 .rank-moment-name, .rank-moment-line { margin: 0; padding: 0; white-space: nowrap; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .btn.rating-play { margin-top: 14px; }
 .daily-rating { border-top-width: 1px; border-color: var(--line); padding-top: 14px; margin-bottom: 16px; }
