@@ -187,6 +187,7 @@ namespace Ricochet.Client.App
             _shortLabels = compact || _medium || Touch;
             bool tap = compact || Touch;
             _navDaily.text = compact ? "Daily" : "Daily puzzle";
+            _navMini.text = compact ? "Mini" : "Mini daily";
             _navPlay.text = compact ? "Play" : "Play with friends";
             _homePlayTitle.text = _shortLabels ? "Friends" : "Play with friends";
             _undo.text = _shortLabels ? "Undo" : "Undo  (Z)";

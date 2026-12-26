@@ -680,7 +680,7 @@
 .avatar-pawn { margin: 0 auto; }
 
 .app--compact .nav { width: auto; flex-direction: row; flex-shrink: 0; padding: 6px 6px; border-top-width: 1px; border-color: var(--panel-2); }
-.app--compact .nav .brand, .app--compact .nav .spacer, .app--compact #nav-mini, .app--compact #nav-settings, .app--compact .nav .profile { display: none; }
+.app--compact .nav .brand, .app--compact .nav .spacer, .app--compact #nav-practice, .app--compact #nav-settings, .app--compact .nav .profile { display: none; }
 .app--compact .nav-item { flex-grow: 1; flex-basis: 0; height: 56px; margin: 0 2px; padding: 0 0 4px 0; font-size: 12px; -unity-text-align: lower-center; }
 .app--compact .nav-icon { left: 50%; top: 4px; margin-left: -15px; }
 .app--compact .nav-item:hover .nav-lift, .app--compact .nav-item:hover .nav-left, .app--compact .nav-item:hover .nav-right, .app--compact .nav-item:hover .nav-start { translate: 0 0; }

@@ -876,8 +876,8 @@ namespace Ricochet.Client.App
             _main.EnableInClassList("main--puzzles", screen == Screen.Puzzles);
             foreach (KeyValuePair<Screen, VisualElement> pair in _screens)
                 pair.Value.EnableInClassList("is-visible", pair.Key == screen);
-            _navHome.EnableInClassList("is-active", screen == Screen.Home);
-            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive || (Compact && screen == Screen.Mini));
+            _navHome.EnableInClassList("is-active", screen == Screen.Home || (Compact && screen == Screen.Practice)); // no Practice tab there
+            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive);
             _navMini.EnableInClassList("is-active", screen == Screen.Mini);
             _navPlay.EnableInClassList("is-active", screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match);
             _navPractice.EnableInClassList("is-active", screen == Screen.Practice);
