@@ -15,7 +15,7 @@ namespace ClientLogic.Tests
         {
             for (int level = 1; level < RatingRules.LevelCount; level++)
                 Check(RankFanfare.Rank(level), RankLeaves);
-            for (int level = 2; level < RatingRules.LevelCount - 1; level++)
+            for (int level = 1; level < RatingRules.LevelCount - 1; level++)
                 for (int stars = 1; stars <= RatingRules.Divisions; stars++)
                     Check(RankFanfare.Division(level, stars), DivisionLeaves);
         }
@@ -44,6 +44,7 @@ namespace ClientLogic.Tests
         {
             for (int stars = 1; stars <= 3; stars++)
                 Assert.Equal(stars, RankFanfare.Division(2, stars).Count(n => n.Pitch == 10));
+            Assert.All(RankFanfare.Division(1, 2), n => Assert.Equal(RobotColor.Green, n.Robot));
         }
     }
 }

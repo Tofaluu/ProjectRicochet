@@ -73,7 +73,7 @@ namespace Ricochet.Client.Game
         public static List<Note> Division(int level, int stars)
         {
             var notes = new List<Note>();
-            string robots = level == 3 ? "rb" : level == 4 ? "r" : "b";
+            string robots = level == 1 ? "g" : level == 3 ? "rb" : level == 4 ? "r" : "b";
             Add(notes, 0f, 0.2f, robots, 0.5f, 5, 7, 8);
             for (int i = 0; i < stars; i++)
             {

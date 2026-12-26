@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 namespace Ricochet.Client.App
 {
     // A new rank, a new division, or losing one. A rank reached for the first time takes over the board for a moment, and so
-    // does a division from Skilled on (a little shorter); the rest plays on the result card.
+    // does a division from Apprentice on (a little shorter); the rest plays on the result card.
     public partial class AppUI
     {
         // Seconds into it: the old badge bursts into the new one, the crown starts to fall, it leaves the board, it's over.

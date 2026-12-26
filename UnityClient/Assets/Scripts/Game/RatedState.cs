@@ -53,9 +53,9 @@ namespace Ricochet.Client.Game
         public RatingLevel NewLevel { get; private set; }
 
         // From here on a division takes long enough to be a moment of its own.
-        private const int FirstBigDivisionLevel = 2;
+        private const int FirstBigDivisionLevel = 1;
 
-        /// <summary>Reached for the first time and worth the whole board: any rank, and from Skilled on any division.</summary>
+        /// <summary>Reached for the first time and worth the whole board: any rank, and from Apprentice on any division.</summary>
         public bool IsBigMoment => NewLevel != null || (RankMove > 0 && RatingRules.LevelOf(Result.Status.RankFrom).Index >= FirstBigDivisionLevel
             && Result.Status.RankFrom > RatingRules.RankAt(Result.BestBefore));
 
