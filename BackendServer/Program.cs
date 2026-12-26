@@ -33,6 +33,7 @@ if (!string.IsNullOrWhiteSpace(dailyDatabase))
     builder.Services.AddSingleton<IUsageStore, EfUsageStore>();
     builder.Services.AddSingleton<IAccountStore, EfAccountStore>();
     builder.Services.AddSingleton<IRatingStore, EfRatingStore>();
+    builder.Services.AddSingleton<IMiniStore, EfMiniStore>();
     builder.Services.AddSingleton<IReminderStore, EfReminderStore>();
     builder.Services.AddSingleton<IFeedbackStore, EfFeedbackStore>();
 }
@@ -42,15 +43,18 @@ else
     builder.Services.AddSingleton<IUsageStore, InMemoryUsageStore>();
     builder.Services.AddSingleton<IAccountStore, InMemoryAccountStore>();
     builder.Services.AddSingleton<IRatingStore, InMemoryRatingStore>();
+    builder.Services.AddSingleton<IMiniStore, InMemoryMiniStore>();
     builder.Services.AddSingleton<IReminderStore, InMemoryReminderStore>();
     builder.Services.AddSingleton<IFeedbackStore, InMemoryFeedbackStore>();
 }
 builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IRatingStore>());
+builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IMiniStore>());
 builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IReminderStore>());
 builder.Services.AddSingleton<IGuestStore>(services => services.GetRequiredService<IFeedbackStore>());
 builder.Services.AddSingleton<UsageService>();
 builder.Services.AddSingleton<FeedbackService>();
 builder.Services.AddSingleton<DailyService>();
+builder.Services.AddSingleton<MiniService>();
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddHttpClient(nameof(AccountMail), client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHttpClient(nameof(PasswordBreachCheck), client =>

@@ -82,6 +82,9 @@ namespace BackendServer.Services
         private DateTime NextResetUtc(DateOnly day) =>
             TimeZoneInfo.ConvertTimeToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), _zone);
 
+        /// <summary>How long the puzzles of <paramref name="now"/> are still up.</summary>
+        public TimeSpan UntilNext(DateTime now) => NextResetUtc(DayAt(now)) - now;
+
         /// <param name="name">The device's name: a new player's name, else only saved with <paramref name="rename"/>.</param>
         /// <param name="connectionId">The caller's connection: its clock pauses if the connection drops (null = never).</param>
         /// <param name="rename">
@@ -221,7 +224,7 @@ namespace BackendServer.Services
                 ?? throw new HubException("Open today's puzzle first.");
             DailyPuzzleRecord puzzle = await _store.GetPuzzleAsync(number)
                 ?? throw new HubException("Open today's puzzle first.");
-            Move[] moves = CheckSolution(puzzle, moveData);
+            Move[] moves = CheckSolution(puzzle.Board, moveData);
 
             double seconds = entry.Played(now);
             bool improved = entry.BestMoves == 0 || moves.Length < entry.BestMoves;
@@ -330,7 +333,7 @@ namespace BackendServer.Services
         {
             guestId = Player(guestId);
             DailyPuzzleRecord puzzle = await PastPuzzleAsync(number);
-            Move[] moves = CheckSolution(puzzle, moveData);
+            Move[] moves = CheckSolution(puzzle.Board, moveData);
             DateTime now = UtcNow;
             DailyArchiveRecord play = await _store.GetArchiveEntryAsync(number, guestId)
                 ?? new DailyArchiveRecord { Number = number, GuestId = guestId, OpenedUtc = now };
@@ -406,7 +409,8 @@ namespace BackendServer.Services
             return await _store.GetPuzzleAsync(number) ?? throw new HubException("There's no puzzle for that day.");
         }
 
-        private Move[] CheckSolution(DailyPuzzleRecord puzzle, byte[] moveData)
+        /// <summary>The solution's moves; refuses anything that doesn't solve the board.</summary>
+        public Move[] CheckSolution(byte[] board, byte[] moveData)
         {
             if (moveData == null || moveData.Length == 0 || moveData.Length > _options.MaxSolutionMoves)
                 throw new HubException("That isn't a valid solution.");
@@ -419,7 +423,7 @@ namespace BackendServer.Services
             {
                 throw new HubException("That isn't a valid solution.");
             }
-            RoundSetup round = BoardCodec.Decode(puzzle.Board);
+            RoundSetup round = BoardCodec.Decode(board);
             if (GameRules.ValidateSolution(round.Grid, round.Robots, round.Target, moves) != SolutionResult.Valid)
                 throw new HubException("That isn't a valid solution.");
             return moves;

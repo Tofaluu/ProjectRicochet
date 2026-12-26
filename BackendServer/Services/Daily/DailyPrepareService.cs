@@ -12,12 +12,14 @@ namespace BackendServer.Services
         private readonly TimeProvider _time;
         private readonly ILogger<DailyPrepareService> _log;
         private readonly DailyOptions _options;
+        private readonly MiniService _mini;
 
-        public DailyPrepareService(DailyService daily, TimeProvider time, ILogger<DailyPrepareService> log,
+        public DailyPrepareService(DailyService daily, TimeProvider time, ILogger<DailyPrepareService> log, MiniService mini,
             Microsoft.Extensions.Options.IOptions<DailyOptions> options)
         {
             _options = options.Value;
             _daily = daily;
+            _mini = mini;
             _time = time;
             _log = log;
         }
@@ -37,6 +39,9 @@ namespace BackendServer.Services
                 try
                 {
                     int today = _daily.TodaysNumber;
+                    // The minis take a moment; a hard daily can keep the search busy for half an hour.
+                    for (int number = Math.Max(1, today); number <= today + 1; number++)
+                        await _mini.EnsurePuzzleAsync(number);
                     if (today >= 1)
                         await _daily.EnsurePuzzleAsync(today);
                     if (today + 1 >= 1)

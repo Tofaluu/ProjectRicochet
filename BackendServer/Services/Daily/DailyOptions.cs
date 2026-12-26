@@ -36,6 +36,9 @@ namespace BackendServer.Services
         public int? MinMoves { get; set; }
         public int? MaxMoves { get; set; }
 
+        /// <summary>For testing: every mini's length.</summary>
+        public int? MiniMoves { get; set; }
+
         /// <summary>For testing: how many robots every shortest solution must move (else the weekday's; 1 when the length is overridden).</summary>
         public int? MinRobots { get; set; }
 

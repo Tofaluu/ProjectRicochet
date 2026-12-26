@@ -217,7 +217,7 @@ public class UsageTests
         Assert.Equal(1, summary.Days[8].BackNextDay);
         Assert.Equal(2, summary.Days[8].BackWithinWeek);
         Assert.Equal(new[] { 3, 2, 0, 0, 0, 1, 0, 1 }, summary.Tutorial.Select(t => t.Players));
-        Assert.Equal(new UsageShare("Puzzles", 1, 2), summary.Modes[1]);
+        Assert.Equal(new UsageShare("Puzzles", 1, 2), summary.Modes[2]);
         Assert.Contains("33%", UsagePage.Render(summary));
         Assert.Contains("within a week (2 of 3)", UsagePage.Render(summary));
     }

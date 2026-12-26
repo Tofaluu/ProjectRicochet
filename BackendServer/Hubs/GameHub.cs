@@ -17,9 +17,12 @@ namespace BackendServer.Hubs
         private readonly AccountService _accounts;
         private readonly RatingService _rating;
         private readonly ReminderService _reminders;
+        private readonly MiniService _mini;
 
-        public GameHub(LobbyManager lobbies, DailyService daily, AccountService accounts, RatingService rating, ReminderService reminders)
+        public GameHub(LobbyManager lobbies, DailyService daily, AccountService accounts, RatingService rating, ReminderService reminders,
+            MiniService mini)
         {
+            _mini = mini;
             _rating = rating;
             _reminders = reminders;
             _lobbies = lobbies;
@@ -121,6 +124,29 @@ namespace BackendServer.Hubs
         [HubMethodName(HubMethods.GetStreakLeaderboard)]
         public Task<StreakLeaderboard> GetStreakLeaderboard(string guestId) => _daily.GetStreakLeaderboardAsync(guestId);
 
+        [HubMethodName(HubMethods.GetMiniStatus)]
+        public Task<MiniStatus> GetMiniStatus(string guestId, int protocolVersion)
+        {
+            CheckVersion(protocolVersion);
+            return _mini.GetStatusAsync(guestId);
+        }
+
+        [HubMethodName(HubMethods.GetMini)]
+        public Task<DailyPuzzleInfo> GetMini(string guestId, int protocolVersion)
+        {
+            CheckVersion(protocolVersion);
+            return _mini.GetAsync(guestId, Context.ConnectionId);
+        }
+
+        [HubMethodName(HubMethods.PauseMini)]
+        public Task<double> PauseMini(string guestId, int number) => _mini.PauseAsync(guestId, number, Context.ConnectionId);
+
+        [HubMethodName(HubMethods.ResumeMini)]
+        public Task<double> ResumeMini(string guestId, int number) => _mini.ResumeAsync(guestId, number, Context.ConnectionId);
+
+        [HubMethodName(HubMethods.SubmitMini)]
+        public Task<DailyResult> SubmitMini(string guestId, int number, byte[] moves) => _mini.SubmitAsync(guestId, number, moves);
+
         [HubMethodName(HubMethods.GetRating)]
         public Task<RatingStatus> GetRating(string guestId, int protocolVersion)
         {
@@ -182,6 +208,7 @@ namespace BackendServer.Hubs
             await _lobbies.DisconnectAsync(Context.ConnectionId);
             await _daily.DisconnectedAsync(Context.ConnectionId);
             await _rating.DisconnectedAsync(Context.ConnectionId);
+            await _mini.DisconnectedAsync(Context.ConnectionId);
             await base.OnDisconnectedAsync(exception);
         }
     }

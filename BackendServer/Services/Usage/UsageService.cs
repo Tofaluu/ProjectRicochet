@@ -161,7 +161,7 @@ namespace BackendServer.Services
             "tutorial_lesson_1", "tutorial_lesson_2", "tutorial_lesson_3", "tutorial_lesson_4", "tutorial_lesson_5",
             "tutorial_lesson_6",
             // Rated boards finished; the daily reminder turned on, and the game opened from one.
-            "rated_board", "reminder_on", "reminder_open",
+            "rated_board", "reminder_on", "reminder_open", "mini_open", "mini_solve",
         };
         /// <summary>Written by the server itself (<see cref="AccountService"/>), never accepted from the game.</summary>
         public const string AccountNew = "account_new", SignIn = "sign_in";
@@ -322,7 +322,7 @@ namespace BackendServer.Services
             {
                 Modes = new[]
                 {
-                    Share("Daily puzzle", "daily_solve"), Share("Puzzles", "rated_board"),
+                    Share("Daily puzzle", "daily_solve"), Share("Mini daily", "mini_solve"), Share("Puzzles", "rated_board"),
                     Share("Play with friends", "lobby_join"), Share("Practice", "practice_solve"),
                 },
                 Tutorial = new[]

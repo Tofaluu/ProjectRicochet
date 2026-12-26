@@ -240,6 +240,64 @@ namespace BackendServer.Migrations
                     b.ToTable("feedback", (string)null);
                 });
 
+            modelBuilder.Entity("BackendServer.Services.MiniEntryRecord", b =>
+                {
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GuestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("BestMoves")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("BestSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<byte[]>("BestSolution")
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTime?>("ClockSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("OpenedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("PlayedSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime?>("SolvedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Number", "GuestId");
+
+                    b.HasIndex("GuestId");
+
+                    b.ToTable("mini_entries", (string)null);
+                });
+
+            modelBuilder.Entity("BackendServer.Services.MiniPuzzleRecord", b =>
+                {
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Board")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Shortest")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Number");
+
+                    b.ToTable("mini_puzzles", (string)null);
+                });
+
             modelBuilder.Entity("BackendServer.Services.OnlinePeakRecord", b =>
                 {
                     b.Property<DateOnly>("Day")

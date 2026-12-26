@@ -89,7 +89,7 @@ namespace BackendServer.Services
             html.Append("</div></section>\n");
 
             html.Append("<section><h2>What they play</h2><p>Different players in the last ").Append(days.Count).Append(" days.</p>");
-            string[] units = { "solve", "puzzle", "lobby join", "solve" };
+            string[] units = { "solve", "solve", "puzzle", "lobby join", "solve" };
             int most = Math.Max(1, summary.Modes.Select(m => m.Players).DefaultIfEmpty(0).Max());
             for (int i = 0; i < summary.Modes.Count; i++)
                 Bar(html, summary.Modes[i], most, Count(summary.Modes[i].Times, units[i]));
@@ -215,6 +215,8 @@ namespace BackendServer.Services
                 case "visit": return "Opened the game" + many;
                 case "daily_open": return "Opened the daily" + many;
                 case "daily_solve": return "Solved the daily";
+                case "mini_open": return "Opened the mini" + many;
+                case "mini_solve": return "Solved the mini";
                 case "rated_board": return "Finished " + Count(times, "puzzle");
                 case "practice_solve": return "Solved " + Count(times, "practice board");
                 case "lobby_join": return "Joined a lobby" + many;
