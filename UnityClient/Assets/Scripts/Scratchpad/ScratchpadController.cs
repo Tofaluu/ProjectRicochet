@@ -546,6 +546,7 @@ namespace Ricochet.Client.Scratchpad
 
         /// <summary>"Finding a board..." while a practice board is being searched for, else null.</summary>
         public string SearchStatus => _search == null ? null
+            : !PuzzleMode ? "Finding a board..."
             : _search.Longest == null ? $"Finding a {_search.MinMoves}-move board..."
             : $"Finding a {_search.MinMoves}-move board...\nclosest so far: {_search.LongestMoves.Length}";
 
@@ -568,21 +569,58 @@ namespace Ricochet.Client.Scratchpad
                 _plainPractice = value;
                 if (!Session.IsPractice || Session.IsReplaying)
                     return;
-                if (PuzzleMode ? _shownShortest != PlayerSettings.PracticeMoves : _shownShortest > 0 || _search != null)
-                    NewBoard();
+                DealIfUnfit();
             }
         }
 
-        private bool _plainPractice;
+        /// <summary>With <see cref="PlainPractice"/>: mini boards (a lobby set to them).</summary>
+        public bool PlainMini
+        {
+            get => _plainMini;
+            set
+            {
+                if (_plainMini == value)
+                    return;
+                _plainMini = value;
+                if (Session.IsPractice && !Session.IsReplaying)
+                    DealIfUnfit();
+            }
+        }
+
+        private void DealIfUnfit()
+        {
+            if (_tutorial)
+                return;
+            if (!RightSize || (PuzzleMode ? _shownShortest != PlayerSettings.PracticeMoves : _shownShortest > 0 || _search != null))
+                NewBoard();
+        }
+
+        private bool RightSize => Session.Round != null && Session.Round.Grid.Width == (MiniMode ? MiniBoard.Size : BoardGenerator.BoardSize);
+
+        private bool _plainPractice, _plainMini;
         // The tutorial's board is shown (ShowTutorial; any other board clears it).
         private bool _tutorial, _celebrateShortest;
         private bool PuzzleMode => PlayerSettings.PracticeExact && !_plainPractice;
+        private bool MiniMode => _plainPractice ? _plainMini : PlayerSettings.PracticeMini;
+
+        public void SetPracticeMini(bool on)
+        {
+            if (PlayerSettings.PracticeMini == on)
+                return;
+            PlayerSettings.PracticeMini = on;
+            if (Session.IsPractice)
+                NewBoard();
+        }
 
         public void SetPracticeExact(bool on)
         {
             PlayerSettings.PracticeExact = on;
             if (!on)
+            {
                 CancelSearch();
+                if (Session.IsPractice && !RightSize)
+                    NewBoard();
+            }
             else if (Session.IsPractice && _shownShortest != PlayerSettings.PracticeMoves)
                 NewBoard();
         }
@@ -600,7 +638,8 @@ namespace Ricochet.Client.Scratchpad
         private void NewBoard()
         {
             _searchSeed = _seed != 0 ? _seed : Random.Range(1, int.MaxValue);
-            if (!PuzzleMode)
+            bool mini = MiniMode;
+            if (!PuzzleMode && !mini)
             {
                 // Any random board, its length unknown.
                 RoundSetup generated = BoardGenerator.GenerateRound(new System.Random(_searchSeed));
@@ -610,11 +649,14 @@ namespace Ricochet.Client.Scratchpad
             if (Session.Round == null)
             {
                 // Nothing on screen yet (the game just started): a random board to dim while searching.
-                RoundSetup placeholder = BoardGenerator.GenerateRound(new System.Random(_searchSeed));
+                RoundSetup placeholder = mini ? MiniBoard.Generate(new System.Random(_searchSeed), RobotColor.Green)
+                    : BoardGenerator.GenerateRound(new System.Random(_searchSeed));
                 Show(BoardCodec.Decode(BoardCodec.Encode(placeholder)), practice: true, _searchSeed, deal: false); // dimmed while searching
             }
+            // A mini of any length is searched for too: many random ones are trivial or can't be solved.
             int moves = PlayerSettings.PracticeMoves;
-            _search = new BoardSearch(moves, new System.Random(_searchSeed), PracticeSolverLimit, maxMoves: moves);
+            _search = new BoardSearch(PuzzleMode ? moves : MatchSettings.DefaultMinMoves, new System.Random(_searchSeed), PracticeSolverLimit,
+                maxMoves: PuzzleMode ? moves : MiniBoard.MaxMoves, mini: mini);
             _searchStarted = Time.realtimeSinceStartup;
             _dragging = false;
             StepSearch(); // usually done at once: no dimmed frame
@@ -633,7 +675,7 @@ namespace Ricochet.Client.Scratchpad
                     _search = null;
                     // Go through the wire format so the scratchpad sees exactly what a networked client would.
                     Show(BoardCodec.Decode(BoardCodec.Encode(found)), practice: true, _searchSeed);
-                    _shownShortest = shortest;
+                    _shownShortest = PuzzleMode ? shortest : 0;
                     return;
                 }
             } while (Time.realtimeSinceStartup - sliceStart < SearchSliceSeconds);

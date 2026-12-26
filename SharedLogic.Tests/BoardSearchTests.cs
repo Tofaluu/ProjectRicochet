@@ -4,6 +4,21 @@ namespace SharedLogic.Tests;
 
 public class BoardSearchTests
 {
+    [Fact]
+    public void Minis_ComeInEveryLengthOfTheRange()
+    {
+        var lengths = new HashSet<int>();
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var search = new BoardSearch(2, new Random(seed), null, maxMoves: 99, mini: true);
+            while (!search.Step()) { }
+            Assert.Equal(MiniBoard.Size, search.Longest.Grid.Width);
+            Assert.Equal(search.LongestMoves.Length, Solver.Solve(search.Longest).Moves.Length);
+            lengths.Add(search.LongestMoves.Length);
+        }
+        Assert.Equal(new[] { 2, 3, 4, 5, 6, 7, 8 }, lengths.OrderBy(l => l));
+    }
+
     private static BoardSearch Run(int minMoves, int seed, TimeSpan? solverTimeLimit = null)
     {
         var search = new BoardSearch(minMoves, new Random(seed), solverTimeLimit);

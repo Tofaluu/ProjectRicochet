@@ -267,7 +267,7 @@ namespace Ricochet.Client.App
                 MatchSettings s = _game.Match.Settings;
                 if (s == null)
                     return;
-                goal.text = $"First to {s.PointsToWin}";
+                goal.text = s.Mini ? $"Mini boards  ·  first to {s.PointsToWin}" : $"First to {s.PointsToWin}";
                 line.text = (s.RoundLimitSeconds > 0 ? $"{s.RoundLimitSeconds / 60} min a board" : "No time limit") + "  ·  "
                     + (s.MinMoves == s.MaxMoves ? $"{s.MinMoves} moves" : $"{s.MinMoves} to {s.MaxMoves} moves");
                 Display(list, _settingsOpen);

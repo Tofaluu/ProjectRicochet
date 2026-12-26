@@ -299,6 +299,7 @@ namespace Ricochet.Client.App
             ShowBestSolution = settings.ShowBestSolution,
             MinMoves = settings.MinMoves,
             MaxMoves = settings.MaxMoves,
+            Mini = settings.Mini,
         };
 
         // Reaching the target sends the solution if it can take the lead; either way the board then goes

@@ -26,7 +26,7 @@ namespace BackendServer.Services
         /// Time to find a first solution before the board ends unsolved (no point); 0 = no limit. The
         /// first solution starts the normal timer instead, so it never cuts a race short.
         /// </summary>
-        public int RoundLimitSeconds { get; set; } = 300;
+        public int RoundLimitSeconds { get; set; } = MatchSettings.DefaultRoundLimitSeconds;
 
         /// <summary>First player to this many points wins the match.</summary>
         public int PointsToWin { get; set; } = 5;
@@ -537,7 +537,7 @@ namespace BackendServer.Services
             // The board is generated during the countdown (a slow solve just stretches the wait). Not
             // awaited, so the host's StartMatch call returns straight away.
             MatchSettings settings = lobby.Settings;
-            Task<PreparedRound> prepare = Task.Run(() => PrepareRound(settings.MinMoves, settings.MaxMoves));
+            Task<PreparedRound> prepare = Task.Run(() => PrepareRound(settings));
             RunInBackground(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(_options.CountdownSeconds), _time);
@@ -924,7 +924,7 @@ namespace BackendServer.Services
 
             // Prepare the next board while everyone watches the replays (unless the match is over).
             MatchSettings settings = lobby.Settings; // locked during a match
-            Task<PreparedRound>? next = matchWinner == null ? Task.Run(() => PrepareRound(settings.MinMoves, settings.MaxMoves)) : null;
+            Task<PreparedRound>? next = matchWinner == null ? Task.Run(() => PrepareRound(settings)) : null;
 
             IClientProxy group = _hub.Clients.Group(lobby.Code);
             await group.SendAsync(HubMethods.RoundEnded, result);
@@ -994,12 +994,14 @@ namespace BackendServer.Services
         /// up, the longest board found that isn't past the maximum is dealt (if none was solved in time yet, the solver's time limit is dropped), so every dealt
         /// board has a known shortest solution (instant end on it, its replay, the history). Runs outside the lock.
         /// </summary>
-        private PreparedRound PrepareRound(int minMoves, int maxMoves)
+        private PreparedRound PrepareRound(MatchSettings settings)
         {
+            int minMoves = settings.MinMoves, maxMoves = settings.MaxMoves;
             int seed;
             lock (_gate)
                 seed = _random.Next();
-            var search = new BoardSearch(minMoves, new Random(seed), TimeSpan.FromSeconds(_options.SolverTimeLimitSeconds), maxMoves);
+            var search = new BoardSearch(minMoves, new Random(seed), TimeSpan.FromSeconds(_options.SolverTimeLimitSeconds), maxMoves,
+                mini: settings.Mini);
             var budget = TimeSpan.FromSeconds(_options.BoardSearchSeconds);
 
             var clock = Stopwatch.StartNew();

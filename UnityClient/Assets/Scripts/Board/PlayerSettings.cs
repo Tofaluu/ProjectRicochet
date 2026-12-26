@@ -14,6 +14,7 @@ namespace Ricochet.Client.Board
         private const string BigBurstPrefKey = "Ricochet.BigBurst";
         private const string MovePreviewPrefKey = "Ricochet.MovePreview";
         private const string PracticeExactPrefKey = "Ricochet.PracticeExact";
+        private const string PracticeMiniPrefKey = "Ricochet.PracticeMini";
         private const string PracticeMovesPrefKey = "Ricochet.PracticeMoves";
         private const string PalettePrefKey = "Ricochet.Palette";
         private const string MusicalBoardPrefKey = "Ricochet.MusicalBoard";
@@ -61,6 +62,15 @@ namespace Ricochet.Client.Board
             set => Set(PracticeExactPrefKey, value);
         }
 
+        /// <summary>Practice on mini boards instead of full ones.</summary>
+        public static bool PracticeMini
+        {
+            get => Get(PracticeMiniPrefKey, false);
+            set => Set(PracticeMiniPrefKey, value);
+        }
+
+        public static int PracticeMaxMoves => PracticeMini ? MiniBoard.MaxMoves : MatchSettings.MaxMinMoves;
+
         /// <summary>
         /// With <see cref="PracticeExact"/>, practice boards' shortest solution is exactly this long ("solve in N"; lobbies use a minimum instead, so
         /// players don't know the best length). Same range as a lobby's min moves.
@@ -68,10 +78,10 @@ namespace Ricochet.Client.Board
         public static int PracticeMoves
         {
             get => Mathf.Clamp(PlayerPrefs.GetInt(PracticeMovesPrefKey, DefaultPracticeMoves),
-                MatchSettings.MinMinMoves, MatchSettings.MaxMinMoves);
+                MatchSettings.MinMinMoves, PracticeMaxMoves);
             set
             {
-                PlayerPrefs.SetInt(PracticeMovesPrefKey, Mathf.Clamp(value, MatchSettings.MinMinMoves, MatchSettings.MaxMinMoves));
+                PlayerPrefs.SetInt(PracticeMovesPrefKey, Mathf.Clamp(value, MatchSettings.MinMinMoves, PracticeMaxMoves));
                 PlayerPrefs.Save();
             }
         }

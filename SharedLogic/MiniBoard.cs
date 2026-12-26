@@ -3,10 +3,12 @@ using System.Collections.Generic;
 
 namespace SharedLogic
 {
-    /// <summary>The mini daily's boards: 8x8 with three robots, more corner walls than a quarter of the big board has.</summary>
+    /// <summary>The mini boards: 8x8 with three robots, more corner walls than a quarter of the big board has.</summary>
     public static class MiniBoard
     {
         public const int Size = 8;
+        /// <summary>Longer minis are too rare to look for while a player waits.</summary>
+        public const int MaxMoves = 8;
         private const int Corners = 8;
 
         private static readonly Direction[] Sides = { Direction.Up, Direction.Right, Direction.Down, Direction.Left };
@@ -34,17 +36,20 @@ namespace SharedLogic
                 SolverResult result = Solver.Solve(board, maxMoves: moves);
                 if (!result.Solved || result.Moves.Length != moves)
                     continue;
-                if (i < tries)
-                {
-                    if (moves >= 5 && Solver.FewestRobots(board, moves) < 2)
-                        continue;
-                    int most = moves >= 8 ? 12 : 4;
-                    if (Solver.CountShortest(board, moves, most + 1) > most)
-                        continue;
-                }
+                if (i < tries && !IsGood(board, moves))
+                    continue;
                 shortest = result.Moves;
                 return board;
             }
+        }
+
+        /// <summary>A second robot is needed from 5 moves up, and there are few ways to solve it in <paramref name="moves"/>, its shortest.</summary>
+        public static bool IsGood(RoundSetup board, int moves)
+        {
+            if (moves >= 5 && Solver.FewestRobots(board, moves) < 2)
+                return false;
+            int most = moves >= 8 ? 12 : 4;
+            return Solver.CountShortest(board, moves, most + 1) <= most;
         }
 
         // Null when the walls made a pocket.

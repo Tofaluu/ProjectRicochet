@@ -397,6 +397,7 @@ namespace Ricochet.Client.App
                     _game.Join(_codeField.value, _nameField.value);
             });
 
+            AddBoardChoice(_root.Q("practice-board-row"), () => PlayerSettings.PracticeMini, mini => Scratchpad.SetPracticeMini(mini));
             AddSwitch(_root.Q("practice-puzzle-row"), "Pick the length", () => PlayerSettings.PracticeExact,
                 () => Scratchpad.SetPracticeExact(!PlayerSettings.PracticeExact));
             AddStepper(_root.Q("practice-stepper-slot"));
@@ -473,6 +474,7 @@ namespace Ricochet.Client.App
             // The host's settings, in groups: steppers send the change at once (the server clamps it and echoes it back).
             VisualElement list = _root.Q("lobby-settings-list");
             AddSettingsGroup(list, "Match", first: true);
+            AddBoardChoice(AddRow(list), () => _game.Match.Settings != null && _game.Match.Settings.Mini, mini => EditSettings(s => s.UseMini(mini)));
             AddSettingStepper(list, "Points to win", s => s.PointsToWin, (s, v) => s.PointsToWin = v, 1,
                 MatchSettings.MinPointsToWin, MatchSettings.MaxPointsToWin, v => v.ToString());
             AddSettingsGroup(list, "Timers");
@@ -487,9 +489,9 @@ namespace Ricochet.Client.App
             AddSettingHint(list, "Each shorter solution starts it again.");
             AddSettingsGroup(list, "Boards");
             AddSettingStepper(list, "Fewest moves", s => s.MinMoves, (s, v) => s.MinMoves = v, 1,
-                MatchSettings.MinMinMoves, MatchSettings.MaxMinMoves, v => v.ToString());
+                MatchSettings.MinMinMoves, MatchSettings.MaxMinMoves, v => v.ToString(), LongestBoard);
             AddSettingStepper(list, "Most moves", s => s.MaxMoves, (s, v) => s.MaxMoves = v, 1,
-                MatchSettings.MinMinMoves, MatchSettings.MaxMinMoves, v => v.ToString());
+                MatchSettings.MinMinMoves, MatchSettings.MaxMinMoves, v => v.ToString(), LongestBoard);
             AddSettingsGroup(list, "During a round");
             AddSwitch(AddRow(list), "Watch the best so far", () => _game.Match.Settings != null && _game.Match.Settings.ShowBestSolution,
                 () => EditSettings(s => s.ShowBestSolution = !s.ShowBestSolution));
@@ -497,12 +499,15 @@ namespace Ricochet.Client.App
 
             // Everyone else sees the same settings, read-only.
             VisualElement view = _root.Q("lobby-settings-view-list");
+            AddSettingValue(view, "Board", s => s.Mini ? "Mini" : "Full");
             AddSettingValue(view, "Points to win", s => s.PointsToWin.ToString());
             AddSettingValue(view, "Round timer", s => LimitText(s.RoundLimitSeconds));
             AddSettingValue(view, "Countdown after a solution", s => $"{s.FirstTimerSeconds} s");
             AddSettingValue(view, "Board moves", s => s.MinMoves == s.MaxMoves ? s.MinMoves.ToString() : $"{s.MinMoves} to {s.MaxMoves}");
             AddSettingValue(view, "Watch the best so far", s => s.ShowBestSolution ? "On" : "Off");
         }
+
+        private static int LongestBoard(MatchSettings settings) => settings.Mini ? MiniBoard.MaxMoves : MatchSettings.MaxMinMoves;
 
         private static string LimitText(int seconds) => seconds <= 0 ? "No limit" : $"{seconds / 60} min";
 
@@ -539,16 +544,16 @@ namespace Ricochet.Client.App
         }
 
         private void AddSettingStepper(VisualElement parent, string label, Func<MatchSettings, int> get, Action<MatchSettings, int> set,
-            int step, int min, int max, Func<int, string> format)
+            int step, int min, int max, Func<int, string> format, Func<MatchSettings, int> most = null)
         {
             VisualElement row = AddRow(parent);
             row.Add(SettingLabel(label));
-            row.Add(MiniStepper(get, set, step, min, max, format));
+            row.Add(MiniStepper(get, set, step, min, most ?? (_ => max), format));
         }
 
         // A - value + stepper for one setting.
-        private VisualElement MiniStepper(Func<MatchSettings, int> get, Action<MatchSettings, int> set, int step, int min, int max,
-            Func<int, string> format)
+        private VisualElement MiniStepper(Func<MatchSettings, int> get, Action<MatchSettings, int> set, int step, int min,
+            Func<MatchSettings, int> max, Func<int, string> format)
         {
             var stepper = new VisualElement();
             stepper.AddToClassList("mini-stepper");
@@ -560,8 +565,8 @@ namespace Ricochet.Client.App
             AddShadow(plus);
             var value = new Label();
             value.AddToClassList("mini-stepper-value");
-            minus.clicked += () => { EditSettings(s => set(s, Step(get(s), -step, min, max))); minus.Blur(); };
-            plus.clicked += () => { EditSettings(s => set(s, Step(get(s), step, min, max))); plus.Blur(); };
+            minus.clicked += () => { EditSettings(s => set(s, Step(get(s), -step, min, max(s)))); minus.Blur(); };
+            plus.clicked += () => { EditSettings(s => set(s, Step(get(s), step, min, max(s)))); plus.Blur(); };
             stepper.Add(minus);
             stepper.Add(value);
             stepper.Add(plus);
@@ -573,7 +578,7 @@ namespace Ricochet.Client.App
                 int current = get(settings);
                 value.text = format(current);
                 minus.SetEnabled(current > min);
-                plus.SetEnabled(current < max);
+                plus.SetEnabled(current < max(settings));
             });
             return stepper;
         }
@@ -684,6 +689,31 @@ namespace Ricochet.Client.App
             };
             row.Add(button);
             _switches.Add((button, isOn));
+        }
+
+        // Full or mini boards.
+        private void AddBoardChoice(VisualElement row, Func<bool> isMini, Action<bool> choose)
+        {
+            row.Add(SettingLabel("Board"));
+            var choice = new VisualElement();
+            choice.AddToClassList("seg");
+            row.Add(choice);
+            Add("Full", false);
+            Add("Mini", true);
+
+            void Add(string text, bool mini)
+            {
+                var button = new Button { text = text };
+                button.AddToClassList("seg-btn");
+                button.clicked += () =>
+                {
+                    if (isMini() != mini)
+                        choose(mini);
+                    button.Blur();
+                };
+                choice.Add(button);
+                _switches.Add((button, () => isMini() == mini));
+            }
         }
 
         private void AddStepper(VisualElement slot)
@@ -872,6 +902,7 @@ namespace Ricochet.Client.App
             ShowBoardVisibility();
             // Picking a length is the Practice side's: Play with friends and the lobby get plain random boards.
             Scratchpad.PlainPractice = screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match;
+            Scratchpad.PlainMini = _game.Match.InLobby && _game.Match.Settings != null && _game.Match.Settings.Mini;
             _main.EnableInClassList("main--home", screen == Screen.Home);
             _main.EnableInClassList("main--puzzles", screen == Screen.Puzzles);
             foreach (KeyValuePair<Screen, VisualElement> pair in _screens)
@@ -912,7 +943,7 @@ namespace Ricochet.Client.App
                 int moves = PlayerSettings.PracticeMoves;
                 value.text = $"Solve in {moves}";
                 minus.SetEnabled(PlayerSettings.PracticeExact && moves > MatchSettings.MinMinMoves);
-                plus.SetEnabled(PlayerSettings.PracticeExact && moves < MatchSettings.MaxMinMoves);
+                plus.SetEnabled(PlayerSettings.PracticeExact && moves < PlayerSettings.PracticeMaxMoves);
             }
 
             ShowSheet(screen);

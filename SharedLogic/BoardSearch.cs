@@ -24,12 +24,18 @@ namespace SharedLogic
         private RoundSetup _current;
         private int _currentLength;
         private int _step;
+        private readonly bool _mini;
+        private readonly int _miniMoves;
 
         /// <param name="minRobots">
         /// Only boards whose every shortest solution moves at least this many robots count as found
         /// (<see cref="Solver.FewestRobots"/>); 1 = any.
         /// </param>
-        public BoardSearch(int minMoves, Random random, TimeSpan? solverTimeLimit, int maxMoves = int.MaxValue, int minRobots = 1)
+        /// <param name="mini">
+        /// Looks for a <see cref="MiniBoard"/> instead, of one length picked from the range up front (short ones are so
+        /// much more common that the first board in range would nearly always be one).
+        /// </param>
+        public BoardSearch(int minMoves, Random random, TimeSpan? solverTimeLimit, int maxMoves = int.MaxValue, int minRobots = 1, bool mini = false)
         {
             if (random == null) throw new ArgumentNullException(nameof(random));
             if (maxMoves < minMoves) throw new ArgumentOutOfRangeException(nameof(maxMoves));
@@ -39,6 +45,13 @@ namespace SharedLogic
             MinRobots = minRobots;
             _random = random;
             _solverTimeLimit = solverTimeLimit;
+            _mini = mini;
+            if (mini)
+            {
+                MaxMoves = Math.Min(maxMoves, MiniBoard.MaxMoves);
+                MinMoves = Math.Min(minMoves, MaxMoves);
+                _miniMoves = random.Next(MinMoves, MaxMoves + 1);
+            }
         }
 
         public int MinMoves { get; }
@@ -72,6 +85,8 @@ namespace SharedLogic
         {
             if (Found)
                 return true;
+            if (_mini)
+                return StepMini(noTimeLimit);
             if (_current == null || _step > ClimbSteps)
             {
                 _current = BoardGenerator.GenerateRound(_random);
@@ -105,6 +120,23 @@ namespace SharedLogic
                     LongestMoves = solved.Moves;
                     Found = true;
                 }
+            }
+            return Found;
+        }
+
+        // Minis are quick to make and solve: a fresh one every time.
+        private bool StepMini(bool noTimeLimit)
+        {
+            RoundSetup board = MiniBoard.Generate(_random, (RobotColor)_random.Next(Robot.Count));
+            SolverResult solved = Solver.Solve(board, maxMoves: _miniMoves, timeLimit: noTimeLimit ? null : _solverTimeLimit);
+            Solves++;
+            if (!solved.Solved)
+                return false;
+            Found = solved.Moves.Length == _miniMoves && MiniBoard.IsGood(board, _miniMoves);
+            if (Found || Longest == null || solved.Moves.Length > LongestMoves.Length)
+            {
+                Longest = board;
+                LongestMoves = solved.Moves;
             }
             return Found;
         }

@@ -59,6 +59,40 @@ public class MinMovesTests
     }
 
     [Fact]
+    public async Task AMiniLobby_DealsMiniBoards_WithinItsShorterRange()
+    {
+        var h = new LobbyHarness();
+        TestClient alice = await h.JoinAsync("Alice");
+        TestClient bob = await h.JoinAsync("Bob");
+        MatchSettings settings = alice.State.Settings;
+        settings.UseMini(true);
+        settings.MaxMoves = 12;
+        await h.Manager.UpdateSettingsAsync(alice.ConnectionId, settings);
+        Assert.True(bob.State.Settings.Mini);
+        Assert.Equal(MiniBoard.MaxMoves, bob.State.Settings.MaxMoves);
+        await h.StartMatchAsync(alice);
+
+        for (int board = 1; board <= 3; board++)
+        {
+            Assert.Equal(MiniBoard.Size, alice.Board.Grid.Width);
+            Assert.InRange(Solver.Solve(alice.Board).Moves.Length, MatchSettings.DefaultMinMoves, MiniBoard.MaxMoves);
+            await alice.SubmitShortestAsync();
+            await h.AdvanceUntil(() => alice.Count(HubMethods.RoundStarted) == board + 1, "the next board");
+        }
+    }
+
+    [Fact]
+    public void SwitchingToMini_KeepsATimeLimitTheHostPicked()
+    {
+        var settings = new MatchSettings { RoundLimitSeconds = MatchSettings.DefaultRoundLimitSeconds, MinMoves = 5, MaxMoves = 15 };
+        settings.UseMini(true);
+        Assert.Equal((MatchSettings.MiniRoundLimitSeconds, 3, 8), (settings.RoundLimitSeconds, settings.MinMoves, settings.MaxMoves));
+        settings.RoundLimitSeconds = 0;
+        settings.UseMini(false);
+        Assert.Equal((0, 3, 15), (settings.RoundLimitSeconds, settings.MinMoves, settings.MaxMoves));
+    }
+
+    [Fact]
     public async Task DealtBoards_NeedAtLeastTheMinimum()
     {
         var (h, alice) = await MatchWithMinimum(12);

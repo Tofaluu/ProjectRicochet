@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 22;
+        public const int ProtocolVersion = 23;
 
         // Client -> server
 
@@ -351,6 +351,7 @@ namespace SharedLogic
         // The range for both ends of the board length (MinMoves..MaxMoves). Boards of 16+ moves are too rare to
         // find while players wait (about 1 in 2400 random boards).
         public const int MinMinMoves = 2, MaxMinMoves = 15, DefaultMinMoves = 3, DefaultMaxMoves = MaxMinMoves;
+        public const int DefaultRoundLimitSeconds = 300, MiniRoundLimitSeconds = 120;
 
         public GameMode Mode { get; set; }
         public int PointsToWin { get; set; }
@@ -382,11 +383,29 @@ namespace SharedLogic
         /// <summary>See <see cref="MinMoves"/>; 0 (unset) = <see cref="DefaultMaxMoves"/>; never below the minimum.</summary>
         public int MaxMoves { get; set; }
 
+        /// <summary>8x8 boards with three robots (<see cref="MiniBoard"/>), up to <see cref="MiniBoard.MaxMoves"/> moves.</summary>
+        public bool Mini { get; set; }
+
+        /// <summary>Switches the kind of board, with the lengths that suit it, and the time limit unless the host picked their own.</summary>
+        public void UseMini(bool mini)
+        {
+            if (Mini == mini)
+                return;
+            if (RoundLimitSeconds == (Mini ? MiniRoundLimitSeconds : DefaultRoundLimitSeconds))
+                RoundLimitSeconds = mini ? MiniRoundLimitSeconds : DefaultRoundLimitSeconds;
+            Mini = mini;
+            MinMoves = DefaultMinMoves;
+            MaxMoves = mini ? MiniBoard.MaxMoves : DefaultMaxMoves;
+        }
+
         /// <param name="maxMinMoves">The highest board length allowed (a dev server can allow longer boards); defaults to <see cref="MaxMinMoves"/>.</param>
         public MatchSettings Clamped(int maxMinMoves = MaxMinMoves)
         {
+            if (Mini)
+                maxMinMoves = Clamp(maxMinMoves, MinMinMoves, MiniBoard.MaxMoves);
             return new MatchSettings
             {
+                Mini = Mini,
                 Mode = GameMode.Classic, // the only mode so far
                 PointsToWin = Clamp(PointsToWin, MinPointsToWin, MaxPointsToWin),
                 FirstTimerSeconds = Clamp(FirstTimerSeconds, MinTimerSeconds, MaxTimerSeconds),

@@ -157,6 +157,7 @@
                     <ui:Label text="Practice" class="h1 gap-s" />
                     <ui:VisualElement class="card">
                         <ui:Label text="BOARDS" class="h3 gap-s" />
+                        <ui:VisualElement name="practice-board-row" class="setting-row" />
                         <ui:VisualElement name="practice-puzzle-row" class="setting-row gap-s" />
                         <ui:VisualElement name="practice-stepper-slot" />
                     </ui:VisualElement>
