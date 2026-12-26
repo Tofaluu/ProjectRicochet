@@ -296,7 +296,10 @@
                                 <ui:Button name="puzzles-play" text="Play" class="btn btn--daily puzzles-play" />
                             </ui:VisualElement>
                             <ui:VisualElement name="puzzles-ranks-card" class="card">
-                                <ui:Label text="RANKS" class="h3 gap-s" />
+                                <ui:VisualElement class="row row--spread gap-s">
+                                    <ui:Label text="RANKS" class="h3" />
+                                    <ui:Label name="puzzles-ranks-hint" text="" class="muted small" />
+                                </ui:VisualElement>
                                 <ui:VisualElement name="puzzles-ranks" />
                             </ui:VisualElement>
                         </ui:VisualElement>

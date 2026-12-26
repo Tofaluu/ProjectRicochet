@@ -305,6 +305,8 @@ namespace Ricochet.Client.App
             private readonly float _size;
             private bool _posed;
 
+            public RankBadge Tile => _tile;
+
             public RatingView(GameTheme theme, VisualElement slot, bool line = false, float size = 44f, bool best = false)
             {
                 _size = size;
@@ -598,6 +600,10 @@ namespace Ricochet.Client.App
             _puzzlesPlay = Click("puzzles-play", OpenRated);
             _puzzlesRows = _root.Q("puzzles-rows");
             _puzzlesBoardNote = _root.Q<Label>("puzzles-board-note");
+            SetUpRankReplay();
+            _puzzlesRating.Tile.pickingMode = PickingMode.Position;
+            _puzzlesRating.Tile.RegisterCallback<ClickEvent>(e => ReplayRank(_rated.State.Status.RankFrom));
+            _ranksHint = _root.Q<Label>("puzzles-ranks-hint");
             VisualElement ranks = _root.Q("puzzles-ranks");
             for (int i = RatingRules.LevelCount - 1; i >= 0; i--)
             {
@@ -608,11 +614,58 @@ namespace Ricochet.Client.App
                 var name = new Label(level.Name);
                 name.AddToClassList("lb-name");
                 row.Add(name);
+                row.RegisterCallback<ClickEvent>(e =>
+                {
+                    if (HasReached(level.From))
+                        ReplayRank(level.From);
+                });
+                for (int division = 2; i > 0 && i < RatingRules.LevelCount - 1 && division <= RatingRules.Divisions; division++)
+                {
+                    int start = RatingRules.DivisionFrom(level, division);
+                    var stars = new DivisionStars(division);
+                    stars.RegisterCallback<ClickEvent>(e =>
+                    {
+                        e.StopPropagation();
+                        ReplayRank(start);
+                    });
+                    row.Add(stars);
+                    _divisions.Add((start, stars));
+                }
                 var from = new Label(RatedState.Number(level.From));
                 from.AddToClassList("lb-streak");
                 row.Add(from);
                 ranks.Add(row);
                 _ranks.Insert(0, row);
+            }
+        }
+
+        private readonly List<(int Start, VisualElement Stars)> _divisions = new List<(int Start, VisualElement Stars)>();
+        private Label _ranksHint;
+
+        private bool HasReached(int rankFrom) => Mathf.Max(_rated.State.Status.Best, _rated.State.Status.RankFrom) >= rankFrom;
+
+        /// <summary>A division's stars in the list of ranks: watches it again.</summary>
+        private sealed class DivisionStars : VisualElement
+        {
+            private const float Star = 6f, Gap = 12.5f, High = 36f, Side = 8f;
+            private readonly int _stars;
+
+            public DivisionStars(int stars)
+            {
+                _stars = stars;
+                AddToClassList("rank-stars");
+                AddToClassList("rank-tap");
+                style.width = 2f * Side + (stars - 1) * Gap + 2f * Star;
+                style.height = High;
+                generateVisualContent += Draw;
+            }
+
+            private void Draw(MeshGenerationContext context)
+            {
+                var pen = new Pen();
+                pen.Begin(context.painter2D, 1f);
+                for (int i = 0; i < _stars; i++)
+                    pen.Star(Side + Star + i * Gap, High / 2f, Star, 0f, RankBadge.Gold, 1f);
             }
         }
 
@@ -629,7 +682,17 @@ namespace Ricochet.Client.App
             _puzzlesPlay.text = PuzzleWaiting ? "Back to your puzzle" : "Play";
             int rank = RatingRules.LevelOf(status.RankFrom).Index;
             for (int i = 0; i < _ranks.Count; i++)
+            {
                 _ranks[i].EnableInClassList("is-me", i == rank);
+                bool reached = HasReached(RatingRules.Level(i).From);
+                _ranks[i].EnableInClassList("is-ahead", !reached && i > 0);
+                _ranks[i].EnableInClassList("rank-tap", reached && i > 0 && !_still);
+            }
+            foreach ((int start, VisualElement stars) in _divisions)
+                Display(stars, HasReached(start) && !_still);
+            bool any = HasReached(RatingRules.Level(1).From) && !_still;
+            _ranksHint.text = !any ? "" : Compact || Viewport.TouchPrimary ? "Tap to replay" : "Click to replay";
+            _puzzlesRating.Tile.EnableInClassList("rank-tap", rank > 0 && !_still);
 
             RatingLeaderboard board = _rated.Leaderboard;
             if (board == null)
@@ -682,7 +745,6 @@ namespace Ricochet.Client.App
                 AskToLeave(OpenRated);
                 return;
             }
-            {
             if (_daily.State.IsActive || _daily.Archive.IsOpen)
                 _daily.Close(backToPractice: true);
             _mini.Close(backToPractice: true);
@@ -714,7 +776,8 @@ namespace Ricochet.Client.App
             if (screen == Screen.Home && !_tutorial.IsActive)
                 _rated.RefreshLeaderboard(); // ready before Puzzles is opened
             if (screen != Screen.Rated)
-                _rankMoment.Hide();
+                HideRankMoment();
+            ShowRankReplay(screen);
             // The profile picture: the rank badge once there is a rank, a plain robot before that.
             _profileTile.RankFrom = _topbarTile.RankFrom = screen == Screen.Rated && RankPending(_rated.State) ? _rated.State.Result.RankBefore : status.RankFrom;
             foreach (VisualElement avatar in new[] { _profileAvatar, _topbarAvatar })
