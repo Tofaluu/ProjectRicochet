@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- The picture shown when a link to the game is shared: 1200x630, saved as UnityClient/Assets/WebGLTemplates/Ricochet/preview.png. -->
+<html lang="en"><head><meta charset="utf-8"><title>Link preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&display=block">
+<style>
+body{margin:0;width:1200px;height:630px;overflow:hidden;background:#1f1914;color:#fbf0d9;font:700 38px/1.28 Nunito,sans-serif}
+canvas{position:absolute;left:0;top:0}
+div{position:absolute;left:64px;top:205px;width:440px}
+h1{font:800 92px/1 Nunito,sans-serif;margin:0 0 26px;letter-spacing:-.01em}
+p{margin:0}
+</style></head><body><canvas id="c" width="1200" height="630"></canvas>
+<div><h1>Ricochet</h1><p>Slide the robots.<br>Find the shortest way.</p></div>
+<script>
+{
+const g=document.getElementById('c').getContext('2d'),T=84,X=560,Y=-21;
+const RED='#e0484d',BLUE='#3d7be0',GREEN='#3fae5f',YELLOW='#f0b429';
+const mix=(a,b,q)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-q)+parseInt(b.substr(i,2),16)*q).toString(16).padStart(2,'0')).join('');
+const box=(x,y,w,h,r,c)=>{g.beginPath();g.roundRect(X+x*T,Y+y*T,w*T,h*T,r*T);g.fillStyle=c;g.fill()};
+const disc=(x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+function robot(x,y,c,lx,ly){
+  const s=T*1.04,cx=X+(x+.5)*T,cy=Y+(y+.5)*T;
+  g.save();g.globalAlpha=.28;g.translate(cx,cy+s*.17);disc(0,0,s*.46,'#3c1e0a');g.restore();
+  disc(cx,cy+s*.05,s*.45,mix(c,'#000000',.35));disc(cx,cy,s*.45,c);disc(cx,cy-s*.03,s*.35,mix(c,'#000000',.2));disc(cx,cy-s*.03,s*.3,mix(c,'#ffffff',.18));
+  for(const d of[-.115,.115]){g.beginPath();g.ellipse(cx+d*s,cy-s*.05,s*.1,s*.118,0,0,7);g.fillStyle='#fff';g.fill();
+    g.beginPath();g.ellipse(cx+(d+lx*.035)*s,cy+(ly*.045-.05)*s,s*.05,s*.06,0,0,7);g.fillStyle='#291708';g.fill()}
+}
+const wall=(x,y,up)=>{box(x-.1,y-.1,up?.2:1.2,up?1.2:.2,.06,'#4a2b15');box(x-.06,y-.08,up?.12:1.12,up?1.12:.12,.05,'#7d4a24')};
+box(-.42,-.4,12,12,.3,'#4a2b15');box(-.32,-.3,12,12,.25,'#6b3f1f');box(-.06,-.06,12,12,.08,'#c79f66');
+for(let x=0;x<9;x++)for(let y=0;y<9;y++)box(x+.02,y+.02,.96,.96,.03,'#e4c189');
+// Two moves: green right until blue stops it, then up into the corner with its target.
+[[1,5],[2,5],[3,5],[4,5]].forEach(([x,y],i)=>{g.globalAlpha=.3+i*.14;box(x+.02,y+.02,.96,.96,.05,GREEN)});
+[[5,5],[5,4],[5,3]].forEach(([x,y],i)=>{g.globalAlpha=.72+i*.07;box(x+.02,y+.02,.96,.96,.05,GREEN)});
+g.globalAlpha=.4;box(5.02,2.02,.96,.96,.05,GREEN);g.globalAlpha=1;
+const tx=X+5.5*T,ty=Y+2.54*T;g.beginPath();[[0,-.3],[.32,.24],[-.32,.24]].forEach(p=>g.lineTo(tx+p[0]*T,ty+p[1]*T));g.closePath();g.fillStyle=g.strokeStyle='#23793d';g.lineJoin='round';g.lineWidth=T*.1;g.stroke();g.fill();
+g.strokeStyle='#fff';g.lineWidth=T*.09;g.lineCap='round';g.setLineDash([1,T*.25]);g.beginPath();g.moveTo(X+2.2*T,Y+5.5*T);g.lineTo(X+5.5*T,Y+5.5*T);g.lineTo(X+5.5*T,Y+3.25*T);g.stroke();g.setLineDash([]);
+wall(5,2,false);wall(6,2,true);wall(2,1,false);wall(2,1,true);wall(3,7,true);wall(2,8,false);
+robot(1,5,GREEN,1,0);robot(6,5,BLUE,-1,0);robot(3,2,RED,1,.6);robot(1,3,YELLOW,.5,1);
+}
+</script></body></html>

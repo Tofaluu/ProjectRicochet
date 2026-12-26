@@ -11,7 +11,7 @@ bundle="$stage/bundle"
 mkdir "$bundle"
 tar -xzf - -C "$bundle"
 
-for file in index.html privacy.html sw.js manifest.webmanifest icon-192.png icon-512.png Build/WebGL.loader.js Build/WebGL.framework.js.gz Build/WebGL.data.gz Build/WebGL.wasm.gz; do
+for file in index.html privacy.html sw.js manifest.webmanifest icon-192.png icon-512.png preview.png Build/WebGL.loader.js Build/WebGL.framework.js.gz Build/WebGL.data.gz Build/WebGL.wasm.gz; do
     if [[ ! -s "$bundle/$file" ]]; then
         echo "Missing build file: $file" >&2
         exit 1
@@ -43,7 +43,8 @@ if [[ ! -d "$release" ]]; then
     mv -T -- "$bundle" "$release" || [[ -d "$release" ]]
 fi
 # The notifications' service worker only reaches the whole site from its root; the manifest and its icons go with it.
-for file in sw.js manifest.webmanifest icon-192.png icon-512.png; do
+# Shared links find their picture there too.
+for file in sw.js manifest.webmanifest icon-192.png icon-512.png preview.png; do
     cp -- "$release/$file" "$stage/$file"
     mv -fT -- "$stage/$file" "$web_root/$file"
 done
