@@ -271,7 +271,10 @@
                         </ui:VisualElement>
                         <ui:Label name="mini-detail" text="" class="muted body gap-m" />
                         <ui:VisualElement name="mini-squares" class="squares gap-m" />
-                        <ui:Button name="mini-on" text="" class="btn btn--daily" />
+                        <ui:VisualElement class="row daily-actions">
+                            <ui:Button name="mini-on" text="" class="btn btn--daily daily-one-more" />
+                            <ui:Button name="mini-share" text="Share" class="btn daily-share" />
+                        </ui:VisualElement>
                         <ui:Button name="mini-retry" text="Try again" class="btn btn--primary" />
                         <ui:Label name="mini-notice" text="" class="notice" />
                     </ui:VisualElement>

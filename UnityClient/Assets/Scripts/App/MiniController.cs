@@ -23,7 +23,7 @@ namespace Ricochet.Client.App
         private GameController _game;
         private ScratchpadController.SavedBoard _practice, _attempt;
         private bool _statusLoading;
-        private float _statusAt = -1000f, _sentAt, _missUntil, _noticeUntil;
+        private float _statusAt = -1000f, _sentAt, _missUntil, _noticeUntil, _copiedUntil;
         private string _miss, _notice;
 
         public DailyState State { get; private set; } = new DailyState();
@@ -33,6 +33,7 @@ namespace Ricochet.Client.App
         public bool SendingSlowly => State.Submitting && Time.time > _sentAt + SlowSend;
         /// <summary>For a moment after a solve that isn't shorter than the best: what to say, else null.</summary>
         public string Miss => Time.time < _missUntil ? _miss : null;
+        public bool Copied => Time.time < _copiedUntil;
         public string Notice => Time.time < _noticeUntil ? _notice : null;
 
         private ScratchpadController Scratchpad => _game.Scratchpad;
@@ -293,6 +294,12 @@ namespace Ricochet.Client.App
                 else if (state.IsActive)
                     state.OnFailed(message);
             }
+        }
+
+        public void Share()
+        {
+            if (ShareImage.ShareText(State.ShareText(DailyController.ShareLink, mini: true)) != ShareRoute.Sheet)
+                _copiedUntil = Time.time + 1.5f;
         }
 
         // Midnight passed.

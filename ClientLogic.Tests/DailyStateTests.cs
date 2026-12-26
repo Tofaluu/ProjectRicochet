@@ -120,6 +120,8 @@ namespace ClientLogic.Tests
             // blue, green, red, yellow, blue, green, red, yellow, blue
             Assert.Equal("\U0001F7E6\U0001F7E9\U0001F7E5\U0001F7E8\U0001F7E6\U0001F7E9\U0001F7E5\U0001F7E8\U0001F7E6", lines[1]);
 
+            Assert.StartsWith("Ricochet Mini No. 12 · ", daily.ShareText("x", mini: true));
+
             // A new best brings its own moves.
             daily.OnSubmitted(new DailyResult
             {

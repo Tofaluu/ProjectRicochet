@@ -21,7 +21,7 @@ namespace Ricochet.Client.App
     public class DailyController : MonoBehaviour
     {
         private const float SolvedResetDelay = 0.9f;
-        private const string ShareLink = "https://ricochet.thomasliu.dev";
+        internal const string ShareLink = "https://ricochet.thomasliu.dev";
         // The last streak and puzzle seen, for the home screen's card before today's puzzle is opened (opening it
         // starts the clock, so it isn't fetched just to show the card).
         private const string StreakPrefKey = "Ricochet.DailyStreak";

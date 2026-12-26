@@ -13,7 +13,7 @@ namespace Ricochet.Client.App
         private VisualElement _homeMini, _homeMiniStreakRow, _miniStats, _miniSquares, _miniBoard, _miniRows;
         private Label _homeMiniTitle, _homeMiniSub, _homeMiniStreak;
         private Label _miniHeader, _miniHeadline, _miniMoves, _miniMovesLabel, _miniTime, _miniStreak, _miniDetail, _miniNotice, _miniNextIn, _miniBoardEmpty;
-        private Button _homeMiniPlay, _miniOn, _miniRetry, _miniAll;
+        private Button _homeMiniPlay, _miniOn, _miniShare, _miniRetry, _miniAll;
         private StreakFlame _homeMiniFlame, _miniFlame;
         private string _shownMiniSquares, _shownMiniRows;
         private bool _allMiniRows;
@@ -57,6 +57,7 @@ namespace Ricochet.Client.App
                 else
                     OpenRated();
             });
+            _miniShare = Click("mini-share", _mini.Share);
             _miniRetry = Click("mini-retry", _mini.Open);
             _daily.PlayerChanging += _mini.ChangePlayer;
         }
@@ -143,8 +144,9 @@ namespace Ricochet.Client.App
                 : solved && !mini.IsPerfect ? $"{mini.BestMoves} moves in {DailyState.Clock(mini.BestSeconds)}. It can be shorter." : "";
             Display(_miniDetail, _miniDetail.text.Length > 0);
             FillSquares(_miniSquares, solved ? mini.BestSolution : new Move[0], ref _shownMiniSquares);
-            Display(_miniOn, solved);
-            _miniOn.text = DailyWaits ? "Play today's daily" : "Play a puzzle";
+            Display(_miniOn.parent, solved);
+            _miniOn.text = DailyWaits ? "Today's daily" : "Play a puzzle";
+            _miniShare.text = _mini.Copied ? "Copied!" : "Share";
             Display(_miniRetry, error);
             _miniNotice.text = _mini.Notice ?? "";
             Display(_miniNotice, _miniNotice.text.Length > 0);

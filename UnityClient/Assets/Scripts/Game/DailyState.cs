@@ -184,9 +184,9 @@ namespace Ricochet.Client.Game
         /// The Wordle-style result to paste anywhere: a square per move of the player's best solution in the colour
         /// of the robot moved - the shape of the solution (which robots, how many moves) without the moves themselves.
         /// </summary>
-        public string ShareText(string link)
+        public string ShareText(string link, bool mini = false)
         {
-            var text = new StringBuilder($"Ricochet No. {Number} · {BestMoves}/{ShortestLength}{(IsPerfect ? " \u2713" : "")} · {Clock(BestSeconds)}");
+            var text = new StringBuilder($"Ricochet {(mini ? "Mini " : "")}No. {Number} · {BestMoves}/{ShortestLength}{(IsPerfect ? " \u2713" : "")} · {Clock(BestSeconds)}");
             text.Append('\n');
             foreach (Move move in BestSolution)
                 text.Append(Square(move.Robot));
