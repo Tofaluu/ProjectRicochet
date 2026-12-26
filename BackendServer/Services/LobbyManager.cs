@@ -67,6 +67,9 @@ namespace BackendServer.Services
         /// </summary>
         public double BoardSearchSeconds { get; set; } = 20;
 
+        /// <summary>Lobbies searching for a board at once; more wait their turn. A long search can take ~80 MB and a whole core.</summary>
+        public int MaxBoardSearches { get; set; } = 2;
+
         /// <summary>Highest <see cref="MatchSettings.MinMoves"/> / <see cref="MatchSettings.MaxMoves"/> a host may pick. Raise it only on a dev server (with a longer search).</summary>
         public int MaxMinMoves { get; set; } = MatchSettings.MaxMinMoves;
 
@@ -205,6 +208,8 @@ namespace BackendServer.Services
         private readonly TimeProvider _time;
         private readonly ILogger<LobbyManager> _log;
 
+        private readonly SemaphoreSlim _searches;
+
         public LobbyManager(IHubContext<GameHub> hub, IOptions<GameOptions> options, TimeProvider time,
             ILogger<LobbyManager> log)
         {
@@ -212,6 +217,7 @@ namespace BackendServer.Services
             _options = options.Value;
             _time = time;
             _log = log;
+            _searches = new SemaphoreSlim(Math.Max(1, _options.MaxBoardSearches));
             _random = _options.Seed.HasValue ? new Random(_options.Seed.Value) : new Random();
         }
 
@@ -537,17 +543,17 @@ namespace BackendServer.Services
             // The board is generated during the countdown (a slow solve just stretches the wait). Not
             // awaited, so the host's StartMatch call returns straight away.
             MatchSettings settings = lobby.Settings;
-            Task<PreparedRound> prepare = Task.Run(() => PrepareRound(settings));
+            Task<PreparedRound?> prepare = PrepareRoundAsync(lobby, settings);
             RunInBackground(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(_options.CountdownSeconds), _time);
-                PreparedRound prepared = await prepare;
+                PreparedRound? prepared = await prepare;
                 await DealRoundAsync(lobby, prepared, () => lobby.MatchId == matchId);
             });
         }
 
         /// <summary>Deals <paramref name="prepared"/> unless the lobby closed or <paramref name="stillWanted"/> (checked under the lock) is false.</summary>
-        private async Task DealRoundAsync(Lobby lobby, PreparedRound prepared, Func<bool> stillWanted)
+        private async Task DealRoundAsync(Lobby lobby, PreparedRound? prepared, Func<bool> stillWanted)
         {
             int round;
             byte[] board;
@@ -555,7 +561,7 @@ namespace BackendServer.Services
             double? limit;
             lock (_gate)
             {
-                if (lobby.Closed || !stillWanted())
+                if (lobby.Closed || prepared == null || !stillWanted())
                     return;
                 StartNewRoundLocked(lobby, prepared, UtcNow);
                 round = lobby.RoundNumber;
@@ -924,7 +930,7 @@ namespace BackendServer.Services
 
             // Prepare the next board while everyone watches the replays (unless the match is over).
             MatchSettings settings = lobby.Settings; // locked during a match
-            Task<PreparedRound>? next = matchWinner == null ? Task.Run(() => PrepareRound(settings)) : null;
+            Task<PreparedRound?>? next = matchWinner == null ? PrepareRoundAsync(lobby, settings) : null;
 
             IClientProxy group = _hub.Clients.Group(lobby.Code);
             await group.SendAsync(HubMethods.RoundEnded, result);
@@ -968,7 +974,7 @@ namespace BackendServer.Services
 
             await group.SendAsync(HubMethods.RoundCountdown, _options.CountdownSeconds);
             await Task.Delay(TimeSpan.FromSeconds(_options.CountdownSeconds), _time);
-            PreparedRound prepared = await next;
+            PreparedRound? prepared = await next;
             await DealRoundAsync(lobby, prepared, () => lobby.RoundNumber == roundNumber);
         }
 
@@ -986,6 +992,25 @@ namespace BackendServer.Services
             if (shortest > 0 && (winner == 0 || winner > shortest))
                 seconds += result.ReplayPauseSeconds + shortest * result.ShortestReplayStepSeconds;
             return TimeSpan.FromSeconds(seconds);
+        }
+
+        /// <summary>The next board, once it's this lobby's turn to search; null if everyone has left by then.</summary>
+        private async Task<PreparedRound?> PrepareRoundAsync(Lobby lobby, MatchSettings settings)
+        {
+            await _searches.WaitAsync();
+            try
+            {
+                lock (_gate)
+                {
+                    if (lobby.Closed)
+                        return null;
+                }
+                return await Task.Run(() => PrepareRound(settings));
+            }
+            finally
+            {
+                _searches.Release();
+            }
         }
 
         /// <summary>
