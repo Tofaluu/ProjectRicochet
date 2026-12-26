@@ -462,6 +462,8 @@
 #puzzles-rows .lb-row { flex-grow: 1; min-height: 39px; max-height: 50px; padding: 4px 8px; }
 #puzzles-rows .lb-row Label { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 .app--short #puzzles-rows .lb-row { min-height: 38px; }
+/* Beside the title: under the cards it made the page scroll. */
+.app.app--short #puzzles-feedback { position: absolute; right: 0; top: 4px; margin: 0; }
 .app--compact #puzzles-rows .lb-row { min-height: 48px; }
 .app .btn.puzzles-play { margin-top: 18px; height: 54px; }
 .puzzles-note { margin-top: 6px; white-space: normal; }

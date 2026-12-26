@@ -881,6 +881,9 @@ namespace Ricochet.Client.App
             Screen screen = Current;
             if (_scrolledFor != screen)
             {
+                // Home, Play with friends and Practice share a board: a replay ends with the screen it was watched on.
+                if (_scrolledFor != null && screen is (Screen.Home or Screen.Play or Screen.Practice) && Session.CanStopReplay)
+                    Scratchpad.Perform(ControlAction.Reset);
                 // A new screen starts at its top (the panel's scroll would otherwise carry over from the last one).
                 _scrolledFor = screen;
                 _scrollGliding = false;
