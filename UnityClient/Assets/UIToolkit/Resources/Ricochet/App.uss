@@ -378,6 +378,16 @@
 .home-daily.is-plain .home-daily-mid { justify-content: flex-start; }
 .home-daily.is-plain .home-daily-result { align-items: flex-start; margin-left: 0; }
 .home-daily.is-plain .home-daily-headline, .home-daily.is-plain .home-daily-subline { -unity-text-align: middle-left; }
+/* Friends and practice: two half tiles. */
+.home-links { flex-direction: row; }
+.app .home-link { flex-direction: row; align-items: center; justify-content: flex-start; flex-grow: 1; flex-basis: 0; height: 64px; padding: 0 14px; margin: 0 14px 0 0; border-radius: 10px; background-color: var(--panel); border-width: 2px; border-color: var(--card-border); }
+.app .home-link.home-link--last { margin-right: 0; }
+.app .home-link:hover { background-color: var(--panel-2); }
+.home-crew { flex-direction: row; margin-right: 10px; flex-shrink: 0; }
+.home-crew-pawn { background-color: var(--panel); margin-left: -9px; }
+.home-crew-pawn.is-first { margin-left: 0; }
+.home-link .home-link-title { margin: 0; padding: 0; }
+.home-link-title { font-size: 17px; color: var(--text); white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 /* The mini daily: one row, all of it a button. */
 .home-mini { flex-direction: row; align-items: center; padding: 11px 20px 11px 12px; }
 .home-mini:hover { background-color: var(--panel-2); }
@@ -623,18 +633,23 @@
 .app--medium .main--home .side { width: 440px; margin-left: 0; margin-right: 24px; }
 
 /* ---- Short: wide, low windows (AppUI adds .app--short). Home fits without scrolling: less space, same text. ---- */
-.app--short .main--home .card { margin-bottom: 12px; }
-.app--short .home-daily { padding: 16px 22px; }
+.app--short .main--home .card { margin-bottom: 9px; }
+.app--short .home-daily { padding: 11px 22px; }
 .app--short .home-daily-mid { margin-top: 4px; }
-.app--short .home-week { margin-top: 8px; }
-.app.app--short .btn.home-daily-play { margin-top: 12px; height: 50px; }
+.app--short .home-week { margin-top: 5px; }
+.app.app--short .btn.home-daily-play { margin-top: 12px; height: 44px; }
 .app--short .home-daily-done { margin-top: 12px; }
-.app.app--short .home-daily-done .btn { height: 50px; }
-.app--short .home-daily-foot { margin-top: 8px; }
-.app--short .home-rating { padding: 14px 20px; }
-.app.app--short .home-rating .btn.rating-play { margin-top: 10px; }
+.app.app--short .home-daily-done .btn { height: 44px; }
+.app--short .home-daily-foot { margin-top: 5px; }
+.app--short .home-rating { padding: 12px 20px; }
+.app--short .home-rating { flex-direction: row; align-items: center; }
+.app--short #home-rating-slot { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.app.app--short .home-rating .btn.rating-play { margin: 0 0 0 16px; height: 46px; min-width: 132px; flex-shrink: 0; }
+.app--short .home-rating .rating-line { width: 104px; }
+.app--short.app--medium .home-rating .rating-side { display: none; }
+.app.app--short .home-link { height: 50px; }
 .app--short .home-mini { padding: 6px 20px 6px 10px; }
-.app.app--short .main--home .btn.tutorial-replay { margin-top: 10px; }
+.app.app--short .main--home .btn.tutorial-replay { margin-top: 8px; }
 
 /* ---- Compact layout: phones and tablets held upright (AppUI adds .app--compact; sized in CSS pixels) ----
    Top bar, the board with its controls, the screen's panel below it, the nav as a bottom tab bar. Everything here is
@@ -665,7 +680,7 @@
 .avatar-pawn { margin: 0 auto; }
 
 .app--compact .nav { width: auto; flex-direction: row; flex-shrink: 0; padding: 6px 6px; border-top-width: 1px; border-color: var(--panel-2); }
-.app--compact .nav .brand, .app--compact .nav .spacer, .app--compact #nav-settings, .app--compact .nav .profile { display: none; }
+.app--compact .nav .brand, .app--compact .nav .spacer, .app--compact #nav-mini, .app--compact #nav-settings, .app--compact .nav .profile { display: none; }
 .app--compact .nav-item { flex-grow: 1; flex-basis: 0; height: 56px; margin: 0 2px; padding: 0 0 4px 0; font-size: 12px; -unity-text-align: lower-center; }
 .app--compact .nav-icon { left: 50%; top: 4px; margin-left: -15px; }
 .app--compact .nav-item:hover .nav-lift, .app--compact .nav-item:hover .nav-left, .app--compact .nav-item:hover .nav-right, .app--compact .nav-item:hover .nav-start { translate: 0 0; }
@@ -706,6 +721,8 @@
 /* The sheet's head already says it. */
 .app--compact .rated-title { display: none; }
 .app--compact .rating-line { width: 104px; }
+.app.app--compact .home-link { margin-right: 10px; padding: 0 12px; height: 58px; }
+.app.app--compact .home-link--last { margin-right: 0; }
 .app.app--compact .home-mini { padding: 10px 14px 10px 10px; }
 .app.app--compact .btn.home-mini-play { min-width: 88px; }
 .app--compact .card { padding: 16px; border-radius: 16px; margin-bottom: 12px; }

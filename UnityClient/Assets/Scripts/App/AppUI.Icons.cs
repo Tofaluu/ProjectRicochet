@@ -13,7 +13,7 @@ namespace Ricochet.Client.App
     {
         private const float IconSize = 30f;
 
-        private enum NavIconKind { Home, Daily, Puzzles, Friends, Practice, Settings }
+        private enum NavIconKind { Home, Daily, Mini, Puzzles, Friends, Practice, Settings }
 
         private enum FlameState { Waiting, Lit, Frozen }
 
@@ -203,6 +203,20 @@ namespace Ricochet.Client.App
                         _other = Part(this, draw: p => Box(p, 25.6f, 35.5f, 5f, 4f, 1.2f, done));
                         _other.style.transformOrigin = new TransformOrigin(28.1f * K, 37.5f * K);
                         break;
+                    case NavIconKind.Mini:
+                        Part(this, draw: p =>
+                        {
+                            Box(p, 3f, 5f, 42f, 41f, 5f, WalnutEdge);
+                            Box(p, 3f, 3f, 42f, 41f, 5f, Walnut);
+                            Box(p, 7f, 7f, 34f, 33f, 1.5f, Maple);
+                            Box(p, 24f, 23.5f, 17f, 16.5f, 0.5f, StarTile);
+                            Line(p, 1.3f, MapleEdge, new Vector2(24f, 7.5f), new Vector2(24f, 39.5f));
+                            Line(p, 1.3f, MapleEdge, new Vector2(7.5f, 23.5f), new Vector2(40.5f, 23.5f));
+                        });
+                        Robot(this, 15.5f, 15f, 7.4f, theme.RobotColor(RobotColor.Red));
+                        Robot(this, 32.5f, 15f, 7.4f, theme.RobotColor(RobotColor.Green));
+                        _robot = Robot(Part(this, "nav-start"), 15.5f, 31.8f, 7.4f, theme.RobotColor(RobotColor.Blue), 1f);
+                        break;
                     case NavIconKind.Puzzles:
                         Part(this, draw: p =>
                         {
@@ -269,14 +283,16 @@ namespace Ricochet.Client.App
                 }
                 else if (active)
                     Play(Pose, Length);
-                else if (_kind == NavIconKind.Puzzles)
-                    Play(t => Move(_robot, Key(t, Back), 0f), 0.2f);
+                else if (_kind == NavIconKind.Puzzles || _kind == NavIconKind.Mini)
+                    Play(t => Move(_robot, Key(t, Back) * Reach, 0f), 0.2f);
                 else
                 {
                     Stop();
                     Pose(Length);
                 }
             }
+
+            private float Reach => _kind == NavIconKind.Mini ? 17f / Onto : 1f; // to the next tile
 
             private void Pose(float t)
             {
@@ -292,8 +308,9 @@ namespace Ricochet.Client.App
                         Size(_other, size, size);
                         _other.style.opacity = Key(t, StampShown);
                         break;
+                    case NavIconKind.Mini:
                     case NavIconKind.Puzzles:
-                        Move(_robot, _active ? Key(t, Slide, even: true) : 0f, 0f);
+                        Move(_robot, _active ? Key(t, Slide, even: true) * Reach : 0f, 0f);
                         break;
                     case NavIconKind.Friends:
                         Move(_robot, Key(t, Bump), 0f);
@@ -468,6 +485,7 @@ namespace Ricochet.Client.App
         {
             AddIcon(_navHome, NavIconKind.Home);
             AddIcon(_navDaily, NavIconKind.Daily);
+            AddIcon(_navMini, NavIconKind.Mini);
             AddIcon(_navPuzzles, NavIconKind.Puzzles);
             AddIcon(_navPlay, NavIconKind.Friends);
             AddIcon(_navPractice, NavIconKind.Practice);

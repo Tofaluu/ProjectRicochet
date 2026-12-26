@@ -57,7 +57,7 @@ namespace Ricochet.Client.App
         private const string TutorialDoneKey = "Ricochet.TutorialDone";
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
-        private Button _navHome, _navDaily, _navPuzzles, _navPlay, _navPractice, _navSettings;
+        private Button _navHome, _navDaily, _navMini, _navPuzzles, _navPlay, _navPractice, _navSettings;
         private Button _undo, _reset, _newBoard, _shortest, _replayPause;
         private readonly Dictionary<Screen, VisualElement> _screens = new Dictionary<Screen, VisualElement>();
         private VisualElement _dailySquares, _dailyRows, _dailyStats, _dailyBoard;
@@ -85,6 +85,7 @@ namespace Ricochet.Client.App
         private VisualElement _homeDaily, _homeWeek;
         private Label _homeDailyKicker, _homeDailyCorner, _homeDailyNumber, _homeDailyHeadline, _homeDailySubline;
         private Button _homeDailyPlay, _homeDailyShare;
+        private Label _homePlayTitle;
         private readonly VisualElement[] _homeBars = new VisualElement[7], _homePawns = new VisualElement[7];
         private readonly Label[] _homeLetters = new Label[7];
         // What the card last showed while on Home: to raise the bars once per visit, hop the pawn when today gets solved,
@@ -264,6 +265,7 @@ namespace Ricochet.Client.App
 
             _navHome = Click("nav-home", () => Choose(Screen.Home));
             _navDaily = Click("nav-daily", OpenDaily);
+            _navMini = Click("nav-mini", OpenMini);
             _navPuzzles = Click("nav-puzzles", () => Choose(Screen.Puzzles));
             _navPlay = Click("nav-play", () => Choose(Screen.Play));
             _navPractice = Click("nav-practice", () => Choose(Screen.Practice));
@@ -350,6 +352,9 @@ namespace Ricochet.Client.App
             _homeDailyPlay = Click("home-daily-play", OpenDaily);
             _homeDailyShare = Click("home-daily-share", ShareFromHome);
             Click("home-daily-again", OpenDaily);
+            Click("home-play", () => Choose(Screen.Play));
+            Click("home-practice", () => Choose(Screen.Practice));
+            _homePlayTitle = _root.Q<Label>("home-play-title");
             BindRated();
             BindMini();
             Click("play-create", () => _game.CreateLobby(_nameField.value));
@@ -872,7 +877,8 @@ namespace Ricochet.Client.App
             foreach (KeyValuePair<Screen, VisualElement> pair in _screens)
                 pair.Value.EnableInClassList("is-visible", pair.Key == screen);
             _navHome.EnableInClassList("is-active", screen == Screen.Home);
-            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive || screen == Screen.Mini);
+            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive || (Compact && screen == Screen.Mini));
+            _navMini.EnableInClassList("is-active", screen == Screen.Mini);
             _navPlay.EnableInClassList("is-active", screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match);
             _navPractice.EnableInClassList("is-active", screen == Screen.Practice);
             _navPuzzles.EnableInClassList("is-active", screen == Screen.Puzzles || screen == Screen.Rated);
@@ -1547,6 +1553,21 @@ namespace Ricochet.Client.App
                 _homeLetters[i].AddToClassList("home-day-letter");
                 day.Add(_homeLetters[i]);
                 _homeWeek.Add(day);
+            }
+            // Play with friends: three of the robots, overlapping.
+            VisualElement crew = _root.Q("home-crew");
+            RobotColor[] colors = { RobotColor.Red, RobotColor.Blue, RobotColor.Yellow };
+            VisualElement solo = Pawn("home-crew-pawn", 26f, new Vector2(1f, 0f), pad: 2f);
+            solo.AddToClassList("is-first");
+            PaintPawn(solo, Theme.RobotColor(RobotColor.Green));
+            _root.Q("home-practice-pawn").Add(solo);
+            for (int i = 0; i < colors.Length; i++)
+            {
+                // Looking right, towards the title.
+                VisualElement pawn = Pawn("home-crew-pawn", 26f, new Vector2(1f, 0f), pad: 2f);
+                pawn.EnableInClassList("is-first", i == 0);
+                PaintPawn(pawn, Theme.RobotColor(colors[i]));
+                crew.Add(pawn);
             }
             _root.Query(className: "brand-robots").ForEach(FillLogo);
             _still = Viewport.ReducedMotion;

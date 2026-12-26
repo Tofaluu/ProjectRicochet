@@ -18,6 +18,7 @@
             </ui:VisualElement>
             <ui:Button name="nav-home" text="Home" class="nav-item" />
             <ui:Button name="nav-daily" text="Daily puzzle" class="nav-item" />
+            <ui:Button name="nav-mini" text="Mini daily" class="nav-item" />
             <ui:Button name="nav-puzzles" text="Puzzles" class="nav-item" />
             <ui:Button name="nav-play" text="Play with friends" class="nav-item" />
             <ui:Button name="nav-practice" text="Practice" class="nav-item" />
@@ -139,6 +140,16 @@
                         <ui:Button name="home-rated" text="Play a puzzle" class="btn rating-play" />
                     </ui:VisualElement>
 
+                    <ui:VisualElement class="home-links">
+                        <ui:Button name="home-play" class="home-link">
+                            <ui:VisualElement name="home-crew" class="home-crew" picking-mode="Ignore" />
+                            <ui:Label name="home-play-title" text="Play with friends" class="home-link-title" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="home-practice" class="home-link home-link--last">
+                            <ui:VisualElement name="home-practice-pawn" class="home-crew" picking-mode="Ignore" />
+                            <ui:Label text="Practice" class="home-link-title" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
                     <ui:Button name="home-tutorial" text="Play the tutorial" class="btn btn--ghost btn--small tutorial-replay" />
                 </ui:VisualElement>
 

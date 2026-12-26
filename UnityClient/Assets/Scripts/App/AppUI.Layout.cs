@@ -25,7 +25,7 @@ namespace Ricochet.Client.App
         private const float CompactMaxZoom = 1.25f;     // ...up to this
         private const float SheetHeadHeight = 48f;      // the sheet's handle + summary row
         private const float SheetEase = 14f;            // how fast the sheet slides (per second, exponential)
-        private const float ShortBelowHeight = 860f;   // panel units
+        private const float ShortBelowHeight = 960f;   // panel units
         private const float MediumBelowWidth = 1400f;   // panel units: a narrower desktop layout (tablets held sideways)
 
         private Layout _layout = Layout.Desktop;
@@ -188,6 +188,7 @@ namespace Ricochet.Client.App
             bool tap = compact || Touch;
             _navDaily.text = compact ? "Daily" : "Daily puzzle";
             _navPlay.text = compact ? "Play" : "Play with friends";
+            _homePlayTitle.text = _shortLabels ? "Friends" : "Play with friends";
             _undo.text = _shortLabels ? "Undo" : "Undo  (Z)";
             _reset.text = _shortLabels ? "Reset" : "Reset  (R)";
             _newBoard.text = compact ? "New" : _shortLabels ? "New board" : "New board  (N)";

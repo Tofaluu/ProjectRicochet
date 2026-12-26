@@ -694,7 +694,7 @@ namespace Ricochet.Client.App
             if (screen == Screen.Home)
             {
                 _homeRating.Show(status);
-                _homeRated.text = PuzzleWaiting ? "Back to your puzzle" : "Play a puzzle";
+                _homeRated.text = PuzzleWaiting ? "Keep going" : "Play a puzzle";
             }
             else if (screen == Screen.Puzzles)
                 ShowPuzzles();
