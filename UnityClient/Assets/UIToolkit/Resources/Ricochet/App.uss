@@ -771,7 +771,7 @@
 .app--medium .lb-moves { width: 28px; }
 .app--medium .lb-time { width: 56px; margin-left: 0; }
 .app .seg-btn.is-on, .app .seg-btn.is-on:hover { background-color: var(--panel-hover); color: var(--text); }
-.lb-streak { flex-shrink: 0; width: 84px; font-size: 15px; -unity-text-align: middle-right; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.lb-streak { flex-shrink: 0; width: 66px; font-size: 15px; -unity-text-align: middle-right; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 /* "active" (the longest streak is still going) or "now on N" (a newer one is). */
 .lb-streak-tag { flex-shrink: 0; margin-left: 6px; font-size: 13px; color: var(--muted); -unity-text-align: middle-right; }
 .lb-streak-tag.is-active { color: var(--action); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
