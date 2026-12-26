@@ -567,8 +567,6 @@ namespace Ricochet.Client.Scratchpad
                 if (_plainPractice == value)
                     return;
                 _plainPractice = value;
-                if (!Session.IsPractice || Session.IsReplaying)
-                    return;
                 DealIfUnfit();
             }
         }
@@ -582,14 +580,13 @@ namespace Ricochet.Client.Scratchpad
                 if (_plainMini == value)
                     return;
                 _plainMini = value;
-                if (Session.IsPractice && !Session.IsReplaying)
-                    DealIfUnfit();
+                DealIfUnfit();
             }
         }
 
         private void DealIfUnfit()
         {
-            if (_tutorial)
+            if (_tutorial || !Session.IsPractice || (Session.IsReplaying && RightSize))
                 return;
             if (!RightSize || (PuzzleMode ? _shownShortest != PlayerSettings.PracticeMoves : _shownShortest > 0 || _search != null))
                 NewBoard();
