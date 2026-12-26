@@ -123,15 +123,15 @@ namespace SharedLogic
         /// <summary>(string guestId) returns <see cref="StreakLeaderboard"/>: the longest streaks ever, marking those still going.</summary>
         public const string GetStreakLeaderboard = "GetStreakLeaderboard";
 
-        // The mini daily (protocol 22): a small board a day with its own clock and streak, no leaderboard. It shares the
+        // The mini daily (protocol 22): a small board a day with its own clock, streak and leaderboard. It shares the
         // daily's day numbers.
 
         /// <summary>(string guestId, int protocolVersion) returns <see cref="MiniStatus"/>; doesn't start the clock.</summary>
         public const string GetMiniStatus = "GetMiniStatus";
 
         /// <summary>
-        /// (string guestId, int protocolVersion) returns <see cref="DailyPuzzleInfo"/> (without a name): today's mini.
-        /// Starts its clock.
+        /// (string guestId, string name, bool nameChanged, int protocolVersion) returns <see cref="DailyPuzzleInfo"/>: today's
+        /// mini. Starts its clock; the name works as in <see cref="GetDaily"/>.
         /// </summary>
         public const string GetMini = "GetMini";
 
@@ -143,6 +143,9 @@ namespace SharedLogic
 
         /// <summary>(string guestId, int number, byte[] moves) returns <see cref="DailyResult"/> (without a rank).</summary>
         public const string SubmitMini = "SubmitMini";
+
+        /// <summary>(string guestId, int number) returns <see cref="DailyLeaderboard"/>: a day's mini.</summary>
+        public const string GetMiniLeaderboard = "GetMiniLeaderboard";
 
         // Rated boards (protocol 20): the player and the board each have a rating; every board is dealt once per player.
 

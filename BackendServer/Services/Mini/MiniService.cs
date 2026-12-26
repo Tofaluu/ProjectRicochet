@@ -7,7 +7,7 @@ namespace BackendServer.Services
 {
     /// <summary>
     /// The mini daily: a small board with three robots every day (<see cref="MiniBoard"/>), changing with the daily and
-    /// following its rules (fewest moves, a clock that pauses out of sight, solutions checked here), with its own streak.
+    /// following its rules (fewest moves, a clock that pauses out of sight, solutions checked here), with its own streak and leaderboard.
     /// </summary>
     public class MiniService
     {
@@ -52,12 +52,13 @@ namespace BackendServer.Services
             };
         }
 
-        public async Task<DailyPuzzleInfo> GetAsync(string guestId, string? connectionId = null)
+        public async Task<DailyPuzzleInfo> GetAsync(string guestId, string? connectionId = null, string name = "", bool rename = false)
         {
             guestId = _daily.Player(guestId);
             DateTime now = UtcNow;
             int number = Today(now);
             MiniPuzzleRecord puzzle = await EnsurePuzzleAsync(number);
+            string storedName = await _daily.SettleNameAsync(guestId, name, rename);
             MiniEntryRecord entry = await _store.GetEntryAsync(number, guestId)
                 ?? new MiniEntryRecord { Number = number, GuestId = guestId, OpenedUtc = now };
             await StartClockAsync(entry, now, connectionId);
@@ -76,6 +77,29 @@ namespace BackendServer.Services
                 Streak = streak.Current,
                 FreezeReady = streak.FreezeReady,
                 Frozen = streak.Frozen.ToArray(),
+                Name = storedName,
+            };
+        }
+
+        public async Task<DailyLeaderboard> GetLeaderboardAsync(string guestId, int number)
+        {
+            guestId = _daily.Player(guestId);
+            if (number < 1 || number > Today(UtcNow))
+                throw new HubException("There's no such mini.");
+            (IReadOnlyList<MiniEntryRecord> top, int players) = await _store.GetLeaderboardAsync(number, _options.LeaderboardSize);
+            MiniEntryRecord? mine = await _store.GetEntryAsync(number, guestId);
+            var entries = new List<DailyLeaderboardEntry>();
+            foreach (MiniEntryRecord entry in top)
+                entries.Add(new DailyLeaderboardEntry
+                {
+                    Name = await _daily.ListedNameAsync(entry.GuestId), Moves = entry.BestMoves, Seconds = entry.BestSeconds, IsMe = entry.GuestId == guestId,
+                });
+            return new DailyLeaderboard
+            {
+                Number = number,
+                Top = entries.ToArray(),
+                MyRank = mine?.BestMoves > 0 ? await _store.GetRankAsync(number, mine.BestMoves, mine.BestSeconds) : 0,
+                Players = players,
             };
         }
 

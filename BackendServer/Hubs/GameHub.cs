@@ -132,10 +132,10 @@ namespace BackendServer.Hubs
         }
 
         [HubMethodName(HubMethods.GetMini)]
-        public Task<DailyPuzzleInfo> GetMini(string guestId, int protocolVersion)
+        public Task<DailyPuzzleInfo> GetMini(string guestId, string name, bool nameChanged, int protocolVersion)
         {
             CheckVersion(protocolVersion);
-            return _mini.GetAsync(guestId, Context.ConnectionId);
+            return _mini.GetAsync(guestId, Context.ConnectionId, name, nameChanged);
         }
 
         [HubMethodName(HubMethods.PauseMini)]
@@ -146,6 +146,9 @@ namespace BackendServer.Hubs
 
         [HubMethodName(HubMethods.SubmitMini)]
         public Task<DailyResult> SubmitMini(string guestId, int number, byte[] moves) => _mini.SubmitAsync(guestId, number, moves);
+
+        [HubMethodName(HubMethods.GetMiniLeaderboard)]
+        public Task<DailyLeaderboard> GetMiniLeaderboard(string guestId, int number) => _mini.GetLeaderboardAsync(guestId, number);
 
         [HubMethodName(HubMethods.GetRating)]
         public Task<RatingStatus> GetRating(string guestId, int protocolVersion)

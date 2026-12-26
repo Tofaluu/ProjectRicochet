@@ -64,6 +64,10 @@ namespace BackendServer.Services
         Task<MiniEntryRecord?> GetEntryAsync(int number, string guestId);
         Task SaveEntryAsync(MiniEntryRecord entry);
         Task<IReadOnlyList<int>> GetSolvedNumbersAsync(string guestId, int from, int to);
+
+        /// <summary>The day's best results (fewest moves, then fastest) and how many solved it.</summary>
+        Task<(IReadOnlyList<MiniEntryRecord> Top, int Players)> GetLeaderboardAsync(int number, int count);
+        Task<int> GetRankAsync(int number, int moves, double seconds);
     }
 
     public sealed class InMemoryMiniStore : IMiniStore
@@ -103,6 +107,23 @@ namespace BackendServer.Services
             lock (_gate)
                 return Task.FromResult<IReadOnlyList<int>>(_entries.Values
                     .Where(e => e.GuestId == guestId && e.BestMoves > 0 && e.Number >= from && e.Number <= to).Select(e => e.Number).ToList());
+        }
+
+        public Task<(IReadOnlyList<MiniEntryRecord> Top, int Players)> GetLeaderboardAsync(int number, int count)
+        {
+            lock (_gate)
+            {
+                List<MiniEntryRecord> solved = _entries.Values.Where(e => e.Number == number && e.BestMoves > 0)
+                    .OrderBy(e => e.BestMoves).ThenBy(e => e.BestSeconds).ToList();
+                return Task.FromResult<(IReadOnlyList<MiniEntryRecord>, int)>((solved.Take(count).Select(e => e.As(e.GuestId)).ToList(), solved.Count));
+            }
+        }
+
+        public Task<int> GetRankAsync(int number, int moves, double seconds)
+        {
+            lock (_gate)
+                return Task.FromResult(1 + _entries.Values.Count(e => e.Number == number && e.BestMoves > 0
+                    && (e.BestMoves < moves || (e.BestMoves == moves && e.BestSeconds < seconds))));
         }
 
         public Task<int> MergeGuestAsync(string from, string into)
@@ -175,6 +196,20 @@ namespace BackendServer.Services
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
             return await db.MiniEntries.Where(e => e.GuestId == guestId && e.BestMoves > 0 && e.Number >= from && e.Number <= to)
                 .Select(e => e.Number).ToListAsync();
+        }
+
+        public async Task<(IReadOnlyList<MiniEntryRecord> Top, int Players)> GetLeaderboardAsync(int number, int count)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            IQueryable<MiniEntryRecord> solved = db.MiniEntries.AsNoTracking().Where(e => e.Number == number && e.BestMoves > 0);
+            return (await solved.OrderBy(e => e.BestMoves).ThenBy(e => e.BestSeconds).Take(count).ToListAsync(), await solved.CountAsync());
+        }
+
+        public async Task<int> GetRankAsync(int number, int moves, double seconds)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return 1 + await db.MiniEntries.CountAsync(e => e.Number == number && e.BestMoves > 0
+                && (e.BestMoves < moves || (e.BestMoves == moves && e.BestSeconds < seconds)));
         }
 
         public async Task<int> MergeGuestAsync(string from, string into)

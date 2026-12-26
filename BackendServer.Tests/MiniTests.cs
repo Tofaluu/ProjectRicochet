@@ -87,6 +87,28 @@ public class MiniTests
     });
 
     [Fact]
+    public Task TheLeaderboardIsFewestMovesThenFastest() => OnBothStores(async store =>
+    {
+        var (mini, _) = Create(store);
+        MiniEntryRecord Entry(string guest, int moves, double seconds, int number = 1) => new()
+            { Number = number, GuestId = guest, OpenedUtc = Noon.UtcDateTime, BestMoves = moves, BestSeconds = seconds };
+        Assert.Equal("Bob", (await mini.GetAsync(Bob, name: "Bob", rename: true)).Name);
+        await store.SaveEntryAsync(Entry(Alice, 4, 5));
+        await store.SaveEntryAsync(Entry(Bob, 3, 40));
+        await store.SaveEntryAsync(Entry("carol-guest-id-0003", 3, 20));
+        await store.SaveEntryAsync(Entry("dave-guest-id-00004", 0, 0));
+        await store.SaveEntryAsync(Entry("erin-guest-id-00005", 1, 1, number: 2));
+
+        DailyLeaderboard board = await mini.GetLeaderboardAsync(Bob, 1);
+        Assert.Equal(new[] { (3, 20.0), (3, 40.0), (4, 5.0) }, board.Top.Select(e => (e.Moves, e.Seconds)));
+        Assert.Equal((2, 3), (board.MyRank, board.Players));
+        Assert.Equal(("Bob", true), (board.Top[1].Name, board.Top[1].IsMe));
+        Assert.DoesNotContain(board.Top, e => e.Name is "" or "Player"); // nicknames for the rest
+        Assert.Equal(0, (await mini.GetLeaderboardAsync("dave-guest-id-00004", 1)).MyRank);
+        await Assert.ThrowsAsync<HubException>(() => mini.GetLeaderboardAsync(Bob, 2)); // tomorrow's
+    });
+
+    [Fact]
     public async Task RefusesWhatDoesntSolveIt_OrIsForAnotherDay()
     {
         var (mini, time) = Create(new InMemoryMiniStore());
