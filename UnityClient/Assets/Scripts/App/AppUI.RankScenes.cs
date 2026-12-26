@@ -552,7 +552,8 @@ namespace Ricochet.Client.App
                 float p = t - Pop, f = t - Finish;
                 if (p < 0f)
                 {
-                    int level = 4, stars = 3;
+                    // From the very first rank, which is there from the start: it only hops.
+                    int level = 0, stars = 1;
                     float at = -9f;
                     for (int i = 0; i < Steps.Length; i++)
                         if (t >= Steps[i])
@@ -560,7 +561,7 @@ namespace Ricochet.Client.App
                     float q = t - at, hush = Part(t, 2.5f, 3.05f);
                     stage.Badge(level, stars, new BadgePose
                     {
-                        Size = (q < 0.3f ? 1f + 0.2f * (1f - q / 0.3f) : 1f) * (1f - 0.35f * Ease(hush)), Wide = q < 0.16f ? 0.15f + 0.85f * q / 0.16f : 1f,
+                        Size = (q < 0.3f ? 1f + 0.2f * (1f - q / 0.3f) : 1f) * (1f - 0.35f * Ease(hush)), Wide = q < 0.16f && level > 0 ? 0.15f + 0.85f * q / 0.16f : 1f,
                         Blink = hush > 0f, Alpha = 1f - 0.55f * hush, Happy = q < 0.4f && at > 0f,
                     });
                     return;
