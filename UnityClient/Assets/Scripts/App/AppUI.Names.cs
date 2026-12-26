@@ -96,6 +96,7 @@ namespace Ricochet.Client.App
         }
 
         private string TakenLine => _game.TakenName == null ? null
+            : _game.NameRefused ? "Pick a different name."
             : _account.SignedIn ? $"{_game.TakenName} is taken. Try another." : $"{_game.TakenName} is taken. If it's yours, sign in.";
 
         private void ShowNames(Screen screen)

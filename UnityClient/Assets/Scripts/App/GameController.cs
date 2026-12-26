@@ -67,6 +67,9 @@ namespace Ricochet.Client.App
         /// <summary>The name just asked for that another player has (until the next rename), else null.</summary>
         public string TakenName { get; private set; }
 
+        /// <summary><see cref="TakenName"/> isn't someone else's: it's one nobody may have.</summary>
+        public bool NameRefused { get; private set; }
+
         /// <summary>A rename is on its way to the server.</summary>
         public bool NameSending { get; private set; }
 
@@ -86,6 +89,7 @@ namespace Ricochet.Client.App
             if (string.IsNullOrEmpty(stored) || PlayerName != PlayerNames.Clean(sent))
                 return;
             TakenName = claimed && NameChanged && PlayerName.Length > 0 && stored != PlayerName ? PlayerName : null;
+            NameRefused = TakenName != null && !NameFilter.IsAllowed(TakenName);
             PlayerPrefs.SetInt(NameChangedPrefKey, 0);
             PlayerPrefs.SetString(NamePrefKey, stored == DefaultServerName ? "" : stored);
         }

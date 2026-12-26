@@ -236,7 +236,7 @@ namespace BackendServer.Services
                 throw new HubException("Lobby code must be 1-8 letters or digits.");
 
             string name = PlayerNames.Clean(playerName);
-            if (name.Length == 0) name = "Player";
+            if (name.Length == 0 || !NameFilter.IsAllowed(name)) name = "Player";
 
             string id = string.IsNullOrWhiteSpace(playerId) ? connectionId : playerId.Trim();
             if (id.Length > MaxPlayerIdLength) id = id.Substring(0, MaxPlayerIdLength);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SharedLogic;
 
 namespace BackendServer.Services
 {
@@ -55,7 +56,7 @@ namespace BackendServer.Services
             var away = new List<string>();
             if (name == DailyService.DefaultName)
                 return (false, away);
-            if (LooksUnnamed(name))
+            if (LooksUnnamed(name) || !NameFilter.IsAllowed(name))
                 return (true, away);
             string key = Key(name);
             foreach (DailyPlayerRecord other in await store.GetPlayersAsync())

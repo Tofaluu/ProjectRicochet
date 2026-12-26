@@ -568,11 +568,11 @@ namespace BackendServer.Services
             return name.Length == 0 ? DefaultName : name;
         }
 
-        /// <summary>The name on a leaderboard. Players without one get a nickname that stays theirs, to tell them apart.</summary>
+        /// <summary>The name on a leaderboard. Players without one (or with an offensive one) get a nickname that stays theirs.</summary>
         public static string ListedName(string guestId, string? name)
         {
             name = CleanName(name);
-            return name == DefaultName ? Nicknames.For(guestId) : name;
+            return name == DefaultName || !NameFilter.IsAllowed(name) ? Nicknames.For(guestId) : name;
         }
     }
 
