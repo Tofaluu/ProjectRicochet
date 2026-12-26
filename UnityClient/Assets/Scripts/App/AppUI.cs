@@ -1195,7 +1195,7 @@ namespace Ricochet.Client.App
 
         private static string Days(int days) => days == 1 ? "1 day" : $"{days} days";
 
-        // A player's longest streak, tagged "active" when that one is still going, else "now on N" for a newer one going.
+        // A player's longest streak, with a flame and its length for the one going now.
         private VisualElement StreakRow(int place, string name, int days, int current, bool me)
         {
             var row = new VisualElement();
@@ -1213,10 +1213,10 @@ namespace Ricochet.Client.App
             row.Add(who);
             if (current > 0)
             {
-                var tag = new Label(current >= days ? "active" : $"now on {current}");
-                tag.AddToClassList("lb-streak-tag");
-                tag.EnableInClassList("is-active", current >= days);
-                row.Add(tag);
+                row.Add(new SmallFlame(17f));
+                var now = new Label(current.ToString());
+                now.AddToClassList("lb-streak-now");
+                row.Add(now);
             }
             row.Add(count);
             return me ? OwnRow(row) : row;

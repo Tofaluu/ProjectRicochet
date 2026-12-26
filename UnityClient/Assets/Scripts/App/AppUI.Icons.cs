@@ -340,8 +340,56 @@ namespace Ricochet.Client.App
             }
         }
 
+        private abstract class FlameDrawing : Drawing
+        {
+            protected FlameDrawing(float size) : base(size) { }
+
+            protected void Flame(Painter2D p, float drop, Color color)
+            {
+                p.fillColor = color;
+                p.BeginPath();
+                p.MoveTo(At(24f, 2f + drop));
+                Curve(26f, 10f, 41f, 15f, 41f, 30.5f);
+                Curve(41f, 39.6f, 33.4f, 47f, 24f, 47f);
+                Curve(14.6f, 47f, 7f, 39.6f, 7f, 30.5f);
+                Curve(7f, 23f, 11.5f, 20f, 13.5f, 14f);
+                Curve(16f, 16f, 17f, 18f, 17.5f, 20.5f);
+                Curve(21f, 16f, 24f, 9f, 24f, 2f);
+                p.ClosePath();
+                p.Fill();
+
+                void Curve(float ax, float ay, float bx, float by, float x, float y) =>
+                    p.BezierCurveTo(At(ax, ay + drop), At(bx, by + drop), At(x, y + drop));
+            }
+
+            protected void InnerFlame(Painter2D p, Color color)
+            {
+                p.fillColor = color;
+                p.BeginPath();
+                p.MoveTo(At(24.5f, 14f));
+                p.BezierCurveTo(At(26f, 19f), At(35f, 22f), At(35f, 32f));
+                p.BezierCurveTo(At(35f, 38.6f), At(30.1f, 44f), At(24f, 44f));
+                p.BezierCurveTo(At(17.9f, 44f), At(13f, 38.6f), At(13f, 32f));
+                p.BezierCurveTo(At(13f, 27f), At(16f, 25f), At(17.5f, 22.5f));
+                p.BezierCurveTo(At(19f, 24f), At(19.5f, 25f), At(20f, 26.5f));
+                p.BezierCurveTo(At(22.5f, 23.5f), At(24.5f, 19f), At(24.5f, 14f));
+                p.ClosePath();
+                p.Fill();
+            }
+        }
+
+        /// <summary>A lit flame without the robot, small enough for a leaderboard row.</summary>
+        private sealed class SmallFlame : FlameDrawing
+        {
+            public SmallFlame(float size) : base(size) => Part(this, draw: p =>
+            {
+                Flame(p, 0f, new Color32(0xf0, 0x62, 0x2d, 255));
+                InnerFlame(p, new Color32(0xff, 0xc0, 0x4a, 255));
+            });
+        }
+
         /// <summary>The streak's flame with a robot in it: asleep until today is solved, blue the day after a freeze.</summary>
-        private sealed class StreakFlame : Drawing
+        private sealed class StreakFlame : FlameDrawing
         {
             private static readonly Color[] Outer = { new Color32(0x5b, 0x4a, 0x3a, 255), new Color32(0xf0, 0x62, 0x2d, 255), new Color32(0x4f, 0x9f, 0xe0, 255) },
                 Inner = { new Color32(0x75, 0x61, 0x4c, 255), new Color32(0xff, 0xc0, 0x4a, 255), new Color32(0xbf, 0xe6, 0xff, 255) };
@@ -367,7 +415,7 @@ namespace Ricochet.Client.App
                     Flame(p, 1.3f, Color.Lerp(Outer[(int)_state], Color.black, 0.3f));
                     Flame(p, 0f, Outer[(int)_state]);
                 });
-                _inner = Part(this, draw: InnerFlame);
+                _inner = Part(this, draw: p => InnerFlame(p, Inner[(int)_state]));
                 _outer.style.transformOrigin = _inner.style.transformOrigin = new TransformOrigin(24f * K, 46f * K);
                 _robot = Robot(this, 24f, 35f, 8.3f, Asleep);
                 _eyes = _robot.Query(className: "pawn-eye").ToList();
@@ -441,39 +489,6 @@ namespace Ricochet.Client.App
                 Size(_outer, Key(t, Wide), Key(t, Tall));
                 Size(_inner, Key(t - 0.06f, Wide), Key(t - 0.06f, Tall));
                 Move(_robot, 0f, Key(t, Hop));
-            }
-
-            private void Flame(Painter2D p, float drop, Color color)
-            {
-                p.fillColor = color;
-                p.BeginPath();
-                p.MoveTo(At(24f, 2f + drop));
-                Curve(26f, 10f, 41f, 15f, 41f, 30.5f);
-                Curve(41f, 39.6f, 33.4f, 47f, 24f, 47f);
-                Curve(14.6f, 47f, 7f, 39.6f, 7f, 30.5f);
-                Curve(7f, 23f, 11.5f, 20f, 13.5f, 14f);
-                Curve(16f, 16f, 17f, 18f, 17.5f, 20.5f);
-                Curve(21f, 16f, 24f, 9f, 24f, 2f);
-                p.ClosePath();
-                p.Fill();
-
-                void Curve(float ax, float ay, float bx, float by, float x, float y) =>
-                    p.BezierCurveTo(At(ax, ay + drop), At(bx, by + drop), At(x, y + drop));
-            }
-
-            private void InnerFlame(Painter2D p)
-            {
-                p.fillColor = Inner[(int)_state];
-                p.BeginPath();
-                p.MoveTo(At(24.5f, 14f));
-                p.BezierCurveTo(At(26f, 19f), At(35f, 22f), At(35f, 32f));
-                p.BezierCurveTo(At(35f, 38.6f), At(30.1f, 44f), At(24f, 44f));
-                p.BezierCurveTo(At(17.9f, 44f), At(13f, 38.6f), At(13f, 32f));
-                p.BezierCurveTo(At(13f, 27f), At(16f, 25f), At(17.5f, 22.5f));
-                p.BezierCurveTo(At(19f, 24f), At(19.5f, 25f), At(20f, 26.5f));
-                p.BezierCurveTo(At(22.5f, 23.5f), At(24.5f, 19f), At(24.5f, 14f));
-                p.ClosePath();
-                p.Fill();
             }
         }
 
