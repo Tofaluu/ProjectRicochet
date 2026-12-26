@@ -37,6 +37,7 @@ public class MiniBoardTests
     [InlineData(3)]
     [InlineData(6)]
     [InlineData(8)]
+    [InlineData(10)]
     public void FindsABoardOfTheLength(int moves)
     {
         RoundSetup board = MiniBoard.Find(moves, new Random(moves), RobotColor.Blue, out Move[] shortest);

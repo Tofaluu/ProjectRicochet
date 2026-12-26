@@ -401,7 +401,7 @@ namespace SharedLogic
                 RoundLimitSeconds = mini ? MiniRoundLimitSeconds : DefaultRoundLimitSeconds;
             Mini = mini;
             MinMoves = DefaultMinMoves;
-            MaxMoves = mini ? MiniBoard.MaxMoves : DefaultMaxMoves;
+            MaxMoves = mini ? MiniBoard.DefaultMaxMoves : DefaultMaxMoves;
         }
 
         /// <param name="maxMinMoves">The highest board length allowed (a dev server can allow longer boards); defaults to <see cref="MaxMinMoves"/>.</param>

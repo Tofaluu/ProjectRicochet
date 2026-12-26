@@ -66,16 +66,16 @@ public class MinMovesTests
         TestClient bob = await h.JoinAsync("Bob");
         MatchSettings settings = alice.State.Settings;
         settings.UseMini(true);
-        settings.MaxMoves = 12;
+        (settings.MinMoves, settings.MaxMoves) = (9, 12);
         await h.Manager.UpdateSettingsAsync(alice.ConnectionId, settings);
         Assert.True(bob.State.Settings.Mini);
-        Assert.Equal(MiniBoard.MaxMoves, bob.State.Settings.MaxMoves);
+        Assert.Equal(10, bob.State.Settings.MaxMoves);
         await h.StartMatchAsync(alice);
 
         for (int board = 1; board <= 3; board++)
         {
             Assert.Equal(MiniBoard.Size, alice.Board.Grid.Width);
-            Assert.InRange(Solver.Solve(alice.Board).Moves.Length, MatchSettings.DefaultMinMoves, MiniBoard.MaxMoves);
+            Assert.InRange(Solver.Solve(alice.Board).Moves.Length, 9, 10);
             await alice.SubmitShortestAsync();
             await h.AdvanceUntil(() => alice.Count(HubMethods.RoundStarted) == board + 1, "the next board");
         }

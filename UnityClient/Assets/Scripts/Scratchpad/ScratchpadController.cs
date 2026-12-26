@@ -653,7 +653,7 @@ namespace Ricochet.Client.Scratchpad
             // A mini of any length is searched for too: many random ones are trivial or can't be solved.
             int moves = PlayerSettings.PracticeMoves;
             _search = new BoardSearch(PuzzleMode ? moves : MatchSettings.DefaultMinMoves, new System.Random(_searchSeed), PracticeSolverLimit,
-                maxMoves: PuzzleMode ? moves : MiniBoard.MaxMoves, mini: mini);
+                maxMoves: PuzzleMode ? moves : MiniBoard.DefaultMaxMoves, mini: mini);
             _searchStarted = Time.realtimeSinceStartup;
             _dragging = false;
             StepSearch(); // usually done at once: no dimmed frame

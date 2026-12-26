@@ -8,7 +8,9 @@ namespace SharedLogic
     {
         public const int Size = 8;
         /// <summary>Longer minis are too rare to look for while a player waits.</summary>
-        public const int MaxMoves = 8;
+        public const int MaxMoves = 10;
+        /// <summary>The longest unless a player asks for more: 9 and 10 are hard on so small a board.</summary>
+        public const int DefaultMaxMoves = 8;
         private const int Corners = 8;
 
         private static readonly Direction[] Sides = { Direction.Up, Direction.Right, Direction.Down, Direction.Left };
