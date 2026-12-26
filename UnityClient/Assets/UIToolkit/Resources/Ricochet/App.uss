@@ -161,14 +161,12 @@
    Toybox night: cream ink lines weighted by importance (bold on the main buttons, softer on cards, faint on the rest); the
    buttons' black press-down shadow is drawn by AppUI (Palette.PressShadow). */
 .app.palette--toynight .card, .app.palette--toynight .popover, .app.palette--toynight .sheet-head { border-width: 2px; border-color: var(--card-border); }
-.app.palette--toynight .sheet-head { border-bottom-width: 0; }
 .app.palette--toynight .card--daily { border-color: var(--daily-border); }
 .app.palette--toynight .btn { border-width: 2px; border-color: rgba(236, 222, 193, 0.45); }
 .app.palette--toynight .btn--primary, .app.palette--toynight .btn--daily { border-width: 3px; border-color: var(--ink); }
 .app.palette--table .card { border-width: 1px; border-color: var(--card-border); }
 .app.palette--toybox .card, .app.palette--toybox .popover, .app.palette--toybox .sheet-head { border-width: 3px; border-color: var(--card-border); }
 .app.palette--table .card--daily, .app.palette--toybox .card--daily { border-color: var(--daily-border); }
-.app.palette--toybox .sheet-head { border-bottom-width: 0; }
 .app.palette--toybox .btn { border-width: 2px; border-bottom-width: 5px; border-color: var(--line); }
 .app.palette--toybox .btn:active { border-bottom-width: 2px; }
 .app.palette--toybox .btn--ghost { border-bottom-width: 2px; }
@@ -687,10 +685,10 @@
 .topbar { display: none; }
 .sheet-head { display: none; }
 .app--compact .sheet-head {
-    display: flex; position: absolute; height: 48px; padding: 6px 14px 0 14px; background-color: var(--panel);
-    border-top-left-radius: 16px; border-top-right-radius: 16px;
+    display: flex; position: absolute; height: 48px; padding: 4px 14px 0 14px; background-color: var(--panel);
+    border-radius: 10px;
 }
-.sheet-handle { width: 40px; height: 4px; border-radius: 2px; background-color: var(--line); align-self: center; margin-bottom: 8px; }
+.sheet-handle { width: 40px; height: 4px; border-radius: 2px; background-color: var(--line); align-self: center; margin-bottom: 4px; }
 .sheet-row { flex-direction: row; align-items: center; }
 .sheet-summary { flex-grow: 1; flex-shrink: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .sheet-toggle { flex-shrink: 0; margin-left: 10px; font-size: 14px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
