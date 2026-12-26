@@ -23,7 +23,7 @@ public sealed class LobbyHarness
 
     public LobbyHarness(Action<GameOptions>? configure = null)
     {
-        Options = new GameOptions { Seed = 12345 };
+        Options = new GameOptions { Seed = 12345, PointsToWin = 5 }; // room for tests that play several boards
         configure?.Invoke(Options);
         Manager = new LobbyManager(Hub, Microsoft.Extensions.Options.Options.Create(Options), Time,
             NullLogger<LobbyManager>.Instance);

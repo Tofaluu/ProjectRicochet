@@ -29,7 +29,7 @@ namespace BackendServer.Services
         public int RoundLimitSeconds { get; set; } = MatchSettings.DefaultRoundLimitSeconds;
 
         /// <summary>First player to this many points wins the match.</summary>
-        public int PointsToWin { get; set; } = 5;
+        public int PointsToWin { get; set; } = 3;
 
         /// <summary>Countdown before each board: after Start, and after the previous round's replays.</summary>
         public double CountdownSeconds { get; set; } = 3;
