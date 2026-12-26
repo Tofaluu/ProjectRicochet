@@ -107,8 +107,8 @@ public class RatingTests
             await store.SavePlayerAsync(new RatedPlayerRecord { GuestId = Alice, Rating = at, Deviation = 60, Best = 460, RankFrom = held, Played = 40 });
             return await rating.FinishAsync(Alice, (await rating.GetBoardAsync(Alice)).Id, Array.Empty<byte>());
         }
-        RatedResult kept = await GiveUpAt(401, 400), lost = await GiveUpAt(370.6, 400);
-        Assert.True(kept.Status.Rating < 400 && lost.Status.Rating < 370);
+        RatedResult kept = await GiveUpAt(401, 400), lost = await GiveUpAt(340.6, 400);
+        Assert.True(kept.Status.Rating < 400 && lost.Status.Rating < 340);
         Assert.Equal((400, 400), (kept.RankBefore, kept.Status.RankFrom));
         Assert.Equal((400, 300), (lost.RankBefore, lost.Status.RankFrom));
         Assert.Equal(300, (await rating.GetStatusAsync(Alice)).RankFrom);

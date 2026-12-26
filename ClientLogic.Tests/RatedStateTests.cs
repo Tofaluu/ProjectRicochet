@@ -111,17 +111,17 @@ namespace ClientLogic.Tests
         {
             RatedState state = Playing();
             state.Finish(new Move[0], 30f);
-            state.OnResult(Result(0, 1371, 1410, 1410, held: 1400));
+            state.OnResult(Result(0, 1341, 1410, 1410, held: 1400));
             Assert.Equal(0, state.RankMove);
-            Assert.Equal("Expert 1 \u00b7 162 to go", RatedState.LevelLine(state.Status));
+            Assert.Equal("Expert 1 \u00b7 192 to go", RatedState.LevelLine(state.Status));
             Assert.Equal("", RatedState.BestLine(state.Status));
             state = Playing();
             state.Finish(new Move[0], 30f);
-            state.OnResult(Result(0, 1369, 1410, 1410, held: 1400));
+            state.OnResult(Result(0, 1339, 1410, 1410, held: 1400));
             Assert.Equal(-1, state.RankMove);
             Assert.Null(state.NewLevel);
             Assert.Equal($"The shortest was {Best.Length}.", state.Detail);
-            Assert.Equal("Skilled 3 \u00b7 31 to Expert", RatedState.LevelLine(state.Status));
+            Assert.Equal("Skilled 3 \u00b7 61 to Expert", RatedState.LevelLine(state.Status));
             Assert.Equal("Best: Expert 1", RatedState.BestLine(state.Status));
         }
 

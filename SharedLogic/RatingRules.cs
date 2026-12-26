@@ -66,9 +66,10 @@ namespace SharedLogic
         /// <summary>Boards are dealt from this far below to this far above the player: the shortest length can't be guessed.</summary>
         public const double Reach = 300;
         private const double Blend = 150;
-        // A settled player still moves by about 10 points a board, so progress shows.
         public const double MinPlayerDeviation = 60;
         private const int BoardsToSettle = 30;
+        /// <summary>The first boards are worth the most. After these, a board never gets worth less than <see cref="LeastEvenPoints"/>.</summary>
+        public const int EarlyBoards = 24;
 
         // The first boards keep counting for more: everyone starts at the bottom, however good they are.
         private static double LeastDeviation(int played) => played >= BoardsToSettle ? MinPlayerDeviation
@@ -147,7 +148,7 @@ namespace SharedLogic
         }
 
         // How far below their rank's start a player keeps it, so one bad board right after a new rank doesn't take it away.
-        private const int RankCushion = 30;
+        private const int RankCushion = 60;
 
         /// <summary>
         /// The rank a player holds at a rating, as the rating it starts at (1100 = "Skilled 2").
@@ -174,8 +175,10 @@ namespace SharedLogic
         // 0 up to Skilled, 1 from Expert.
         private static double Strictness(Rating player) => Math.Max(0, Math.Min(1, (player.Value - StrictFrom) / (StrictAt - StrictFrom)));
 
-        // What a board at the player's own rating gives for the shortest, or takes for giving up.
+        // What a board at the player's own rating gives for the shortest, or takes for giving up, at the lowest deviation.
         private const double EvenPoints = 10;
+        // With only 10 the climb stalled after the early boards.
+        private const double LeastEvenPoints = 20;
         private const int FirstEarnedLevel = 3;
 
         // The part of what the board could take (below 0) or give, by level: gave up, 3+ over, 2 over, 1 over, the shortest (before
@@ -212,10 +215,13 @@ namespace SharedLogic
         // From 2 moves on.
         private static readonly double[] ByLength = { 300, 500, 700, 850, 1000, 1130, 1250, 1380, 1510, 1640, 1770, 1900, 2030, 2160, 2290, 2420 };
 
-        // ---- The speed bonus: only for the shortest solution. It goes by the player's rating, so it tells nothing about the board. ----
+        // ---- The speed bonus: on any gain, most of it on the shortest. It goes by the player's rating, so it tells nothing about the board. ----
 
         /// <summary>What the shortest still earns once the bonus is gone, at low ranks and from Expert up. Never nothing: thinking is the game.</summary>
-        private const double SlowShare = 0.65, TopSlowShare = 0.25;
+        private const double SlowShare = 0.65, TopSlowShare = 0.5, EarlyTopSlowShare = 0.25;
+
+        // What being fast adds to a gain that isn't the shortest.
+        private const double LongerSpeedBonus = 0.35;
 
         /// <summary>Seconds before the bonus starts to shrink, and until it's gone.</summary>
         public static (double Free, double End) SpeedWindow(int rating)
@@ -240,14 +246,18 @@ namespace SharedLogic
         public static Rating After(Rating player, Rating board, RatedOutcome outcome, double speed = 1, int played = BoardsToSettle)
         {
             int level = LevelOf(player.Shown).Index;
+            bool early = played < EarlyBoards;
             double share = Shares[level][(int)outcome], expected = Expected(player, board);
             if (outcome == RatedOutcome.Shortest)
             {
-                double slow = SlowShare + (TopSlowShare - SlowShare) * Strictness(player);
+                double slow = SlowShare + ((early ? EarlyTopSlowShare : TopSlowShare) - SlowShare) * Strictness(player);
                 share = slow + (1 - slow) * speed;
             }
+            else if (share > 0 && !early)
+                share *= 1 + LongerSpeedBonus * speed;
             double unsure = Math.Max(player.Deviation, LeastDeviation(played)) / MinPlayerDeviation;
-            double value = player.Value + EvenPoints * unsure * unsure * share * 2 * (share > 0 ? 1 - expected : expected);
+            double even = Math.Max(EvenPoints * unsure * unsure, early ? 0 : LeastEvenPoints);
+            double value = player.Value + even * share * 2 * (share > 0 ? 1 - expected : expected);
             if (outcome == RatedOutcome.Shortest)
                 value = Math.Max(value, player.Value + 1);
             else

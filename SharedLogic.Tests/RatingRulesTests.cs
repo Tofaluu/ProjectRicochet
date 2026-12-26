@@ -26,20 +26,20 @@ public class RatingRulesTests
     [InlineData(9, 6, RatedOutcome.Long)]
     public void Outcomes(int moves, int shortest, RatedOutcome expected) => Assert.Equal(expected, RatingRules.Outcome(moves, shortest));
 
-    // Fast shortest, slow shortest, 1 over, 2 over, 3+, gave up.
+    // Fast shortest, slow shortest, 1 over fast and slow, 2 over fast, 3+, gave up.
     [Theory]
-    [InlineData(700, 10, 7, 3, 1, -5, -10)]
-    [InlineData(1100, 10, 5, 3, -2, -5, -10)]
-    [InlineData(1500, 10, 3, 2, -3, -6, -10)]
-    [InlineData(2000, 10, 3, 1, -4, -7, -10)]
-    [InlineData(2500, 10, 3, -1, -4, -7, -10)]
-    public void AnEvenBoard(int rating, int fast, int slow, int oneOver, int twoOver, int longer, int gaveUp)
+    [InlineData(700, 20, 13, 8, 6, 3, -10, -20)]
+    [InlineData(1100, 20, 12, 8, 6, -4, -10, -20)]
+    [InlineData(1500, 20, 10, 5, 4, -6, -12, -20)]
+    [InlineData(2000, 20, 10, 3, 2, -8, -14, -20)]
+    [InlineData(2500, 20, 10, -2, -2, -8, -14, -20)]
+    public void AnEvenBoard(int rating, int fast, int slow, int oneOver, int oneOverSlow, int twoOver, int longer, int gaveUp)
     {
         int Change(int board, RatedOutcome o, double speed = 1) =>
             RatingRules.After(new Rating(rating, RatingRules.MinPlayerDeviation), new Rating(board, RatingRules.BoardDeviation), o, speed).Shown - rating;
-        Assert.Equal(new[] { fast, slow, oneOver, twoOver, longer, gaveUp }, new[]
+        Assert.Equal(new[] { fast, slow, oneOver, oneOverSlow, twoOver, longer, gaveUp }, new[]
         {
-            Change(rating, RatedOutcome.Shortest), Change(rating, RatedOutcome.Shortest, 0), Change(rating, RatedOutcome.OneOver),
+            Change(rating, RatedOutcome.Shortest), Change(rating, RatedOutcome.Shortest, 0), Change(rating, RatedOutcome.OneOver), Change(rating, RatedOutcome.OneOver, 0),
             Change(rating, RatedOutcome.TwoOver), Change(rating, RatedOutcome.Long), Change(rating, RatedOutcome.GaveUp),
         });
         // Harder boards give more and take less; however easy, the shortest gives something.
@@ -55,6 +55,26 @@ public class RatingRulesTests
         for (int i = 0; i < 5; i++)
             climber = RatingRules.After(climber, new Rating(climber.Value, RatingRules.BoardDeviation), RatedOutcome.Shortest, 1, i);
         Assert.InRange(climber.Shown, 480, 600);
+    }
+
+    [Theory]
+    [InlineData(700, 0.65, 0.3)]
+    [InlineData(1500, 0.25, 0.2)]
+    public void TheFirst24Boards_KeepTheirOwnPace(int rating, double slowShare, double oneOver)
+    {
+        var board = new Rating(rating, RatingRules.BoardDeviation);
+        double Gain(int played, RatedOutcome outcome, double speed) =>
+            RatingRules.After(new Rating(rating, RatingRules.MinPlayerDeviation), board, outcome, speed, played).Value - rating;
+        for (int played = 0; played < 24; played++)
+        {
+            double even = 10 * Math.Pow((130 - 70 * played / 30.0) / 60, 2);
+            Assert.Equal(even, Gain(played, RatedOutcome.Shortest, 1), 6);
+            Assert.Equal(even * slowShare, Gain(played, RatedOutcome.Shortest, 0), 6);
+            Assert.Equal(even * oneOver, Gain(played, RatedOutcome.OneOver, 1), 6);
+            Assert.Equal(-even, Gain(played, RatedOutcome.GaveUp, 1), 6);
+        }
+        foreach (int played in new[] { 24, 30, 500 })
+            Assert.Equal(20, Gain(played, RatedOutcome.Shortest, 1), 6);
     }
 
     [Fact]
@@ -87,13 +107,13 @@ public class RatingRulesTests
     [InlineData(120, 0, 300)] // below every rank
     [InlineData(399, 0, 300)]
     [InlineData(400, 300, 400)]
-    [InlineData(370, 400, 400)]
-    [InlineData(369, 400, 300)]
-    [InlineData(1370, 1400, 1400)]
-    [InlineData(1369, 1400, 1250)]
-    [InlineData(1369, 0, 1250)]
-    [InlineData(2170, 2200, 2200)]
-    [InlineData(2169, 2200, 2066)]
+    [InlineData(340, 400, 400)]
+    [InlineData(339, 400, 300)]
+    [InlineData(1340, 1400, 1400)]
+    [InlineData(1339, 1400, 1250)]
+    [InlineData(1339, 0, 1250)]
+    [InlineData(2140, 2200, 2200)]
+    [InlineData(2139, 2200, 2066)]
     [InlineData(2900, 1250, 2200)]
     public void ARank_IsKeptALittleBelowItsStart(int rating, int held, int rank)
     {
@@ -142,7 +162,7 @@ public class RatingRulesTests
                 Assert.True(fast >= slow && slow > player.Value);
                 Assert.True(fast > slow || board < rating - RatingRules.Reach); // far easier boards give the least there is either way
                 Assert.True(slow >= RatingRules.After(player, its, RatedOutcome.OneOver, 1).Value);
-                Assert.Equal(RatingRules.After(player, its, RatedOutcome.OneOver, 1).Value, RatingRules.After(player, its, RatedOutcome.OneOver, 0).Value);
+                Assert.True(RatingRules.After(player, its, RatedOutcome.OneOver, 1).Value >= RatingRules.After(player, its, RatedOutcome.OneOver, 0).Value);
             }
     }
 
