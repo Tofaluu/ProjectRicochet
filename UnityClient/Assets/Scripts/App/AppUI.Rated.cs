@@ -24,10 +24,9 @@ namespace Ricochet.Client.App
             private readonly float _size;
             private readonly GameTheme _theme;
             private readonly VisualElement _over = new VisualElement { pickingMode = PickingMode.Ignore };
-            private readonly VisualElement _lids = new VisualElement { pickingMode = PickingMode.Ignore };
+            private Lids _lids;
             private VisualElement _pawn;
-            private bool _closed;
-            private int _level = -1, _stars;
+            private int _level = -1, _stars, _gone;
             private float _lastStar = 1f;
             private float? _crown = 0f;
 
@@ -52,9 +51,6 @@ namespace Ricochet.Client.App
                 _over.style.position = Position.Absolute;
                 _over.style.left = _over.style.top = _over.style.right = _over.style.bottom = 0f;
                 _over.generateVisualContent += DrawMarks;
-                _lids.style.position = Position.Absolute;
-                _lids.style.left = _lids.style.top = _lids.style.right = _lids.style.bottom = 0f;
-                _lids.generateVisualContent += DrawLids;
                 Level = level;
             }
 
@@ -84,7 +80,19 @@ namespace Ricochet.Client.App
                 }
             }
 
-            private void Set(int level, int stars)
+            /// <summary>Stars that aren't on it, a bit each.</summary>
+            public int Gone
+            {
+                set
+                {
+                    if (_gone == value)
+                        return;
+                    _gone = value;
+                    _over.MarkDirtyRepaint();
+                }
+            }
+
+            public void Set(int level, int stars)
             {
                 if (_level == level && _stars == stars)
                     return;
@@ -98,9 +106,7 @@ namespace Ricochet.Client.App
                 _pawn.style.left = (_size - across) / 2f;
                 _pawn.style.top = middle - across / 2f;
                 PaintPawn(_pawn, RobotColorOf(_theme, _level));
-                _pawn.Add(_lids);
-                _closed = false;
-                _lids.MarkDirtyRepaint();
+                _lids = new Lids(_pawn, across);
                 Add(_pawn);
                 Add(_over);
                 MarkDirtyRepaint();
@@ -121,39 +127,7 @@ namespace Ricochet.Client.App
             {
                 _pawn.style.scale = new Scale(new Vector3(1f + 0.25f * squash, 1f - 0.3f * squash, 1f));
                 _pawn.style.translate = new Translate(0f, -hop * _size / 40f);
-                if (_closed == closed)
-                    return;
-                _closed = closed;
-                _blink = blink;
-                _pawn.Query(className: "pawn-eye").ForEach(eye => eye.style.visibility = closed ? Visibility.Hidden : Visibility.Visible);
-                _lids.MarkDirtyRepaint();
-            }
-
-            private bool _blink;
-
-            private void DrawLids(MeshGenerationContext context)
-            {
-                if (!_closed)
-                    return;
-                float d = _pawn.style.width.value.value;
-                Painter2D painter = context.painter2D;
-                painter.strokeColor = new Color32(0x29, 0x17, 0x08, 255);
-                painter.lineWidth = d * 0.05f;
-                painter.lineCap = LineCap.Round;
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    painter.BeginPath();
-                    if (_blink)
-                        painter.Arc(new Vector2(d * (0.5f + side * 0.128f), d * 0.41f), d * 0.085f, 20f, 160f);
-                    else
-                        painter.Arc(new Vector2(d * (0.5f + side * 0.128f), d * 0.48f), d * 0.078f, 198f, 342f);
-                    painter.Stroke();
-                }
-                if (_blink)
-                    return;
-                painter.BeginPath();
-                painter.Arc(new Vector2(d * 0.5f, d * 0.54f), d * 0.1f, 15f, 165f);
-                painter.Stroke();
+                _lids.Show(closed, blink);
             }
 
             private void DrawTile(MeshGenerationContext context)
@@ -189,6 +163,8 @@ namespace Ricochet.Client.App
                 painter.fillColor = Gold;
                 for (int i = 0; i < _stars; i++)
                 {
+                    if ((_gone & 1 << i) != 0)
+                        continue;
                     float x = 20f + (i - (_stars - 1) / 2f) * 10.5f, big = i == _stars - 1 ? _lastStar : 1f;
                     var star = new Vector2[10];
                     for (int p = 0; p < 10; p++)
@@ -212,6 +188,58 @@ namespace Ricochet.Client.App
                     painter.Stroke();
                     painter.Fill();
                 }
+            }
+        }
+
+        /// <summary>A robot's eyes closed: a smile with them, or just a blink.</summary>
+        private sealed class Lids : VisualElement
+        {
+            private readonly VisualElement _pawn;
+            private readonly float _across;
+            private bool _closed, _blink;
+
+            public Lids(VisualElement pawn, float across)
+            {
+                (_pawn, _across) = (pawn, across);
+                pickingMode = PickingMode.Ignore;
+                style.position = Position.Absolute;
+                style.left = style.top = style.right = style.bottom = 0f;
+                generateVisualContent += Draw;
+                pawn.Add(this);
+            }
+
+            public void Show(bool closed, bool blink)
+            {
+                if (_closed == closed && _blink == blink)
+                    return;
+                (_closed, _blink) = (closed, blink);
+                _pawn.Query(className: "pawn-eye").ForEach(eye => eye.style.visibility = closed ? Visibility.Hidden : Visibility.Visible);
+                MarkDirtyRepaint();
+            }
+
+            private void Draw(MeshGenerationContext context)
+            {
+                if (!_closed)
+                    return;
+                float d = _across;
+                Painter2D painter = context.painter2D;
+                painter.strokeColor = new Color32(0x29, 0x17, 0x08, 255);
+                painter.lineWidth = d * 0.05f;
+                painter.lineCap = LineCap.Round;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    painter.BeginPath();
+                    if (_blink)
+                        painter.Arc(new Vector2(d * (0.5f + side * 0.128f), d * 0.41f), d * 0.085f, 20f, 160f);
+                    else
+                        painter.Arc(new Vector2(d * (0.5f + side * 0.128f), d * 0.48f), d * 0.078f, 198f, 342f);
+                    painter.Stroke();
+                }
+                if (_blink)
+                    return;
+                painter.BeginPath();
+                painter.Arc(new Vector2(d * 0.5f, d * 0.54f), d * 0.1f, 15f, 165f);
+                painter.Stroke();
             }
         }
 
@@ -519,7 +547,7 @@ namespace Ricochet.Client.App
             _ratedNotice = _root.Q<Label>("rated-notice");
             _ratedRetry = Click("rated-retry", _rated.Retry);
 
-            _rankMoment = new RankMoment(Theme, () => _rankMoveAt = Mathf.Min(_rankMoveAt, Time.time - RankOver));
+            _rankMoment = new RankStage(Theme, () => _rankMoveAt = Mathf.Min(_rankMoveAt, Time.time - RankOver));
             _boardOverlay.parent.Insert(_boardOverlay.parent.IndexOf(_boardOverlay), _rankMoment);
             _ratedLevelTile = new RankBadge(Theme, 104f);
             _root.Q("rated-level-tile").Add(_ratedLevelTile);
@@ -654,6 +682,7 @@ namespace Ricochet.Client.App
                 AskToLeave(OpenRated);
                 return;
             }
+            {
             if (_daily.State.IsActive || _daily.Archive.IsOpen)
                 _daily.Close(backToPractice: true);
             _mini.Close(backToPractice: true);

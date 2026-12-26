@@ -103,7 +103,7 @@ namespace Ricochet.Client.Board
         private float _reachSeconds = ReachSeconds; // how long the wave being shown takes
         private float _lookAhead; // the target is this much further than a wave that grew into the big one
         private readonly List<(SpriteRenderer Tile, float Distance, int Mix)> _wave = new List<(SpriteRenderer, float, int)>();
-        private static readonly Color WaveGold = new Color(0.85f, 0.64f, 0f); // the robot's yellow gets lost on the wood
+        public static readonly Color WaveGold = new Color(0.85f, 0.64f, 0f); // the robot's yellow gets lost on the wood
         private bool _waveShown;
         // A new rank: waves in its colours from the middle of the board, the later ones RankWaveGap after each other.
         private const float RankWaveStagger = 0.085f, RankTileSeconds = 0.7f, RankWaveGap = 0.85f, RankBand = 1.9f;
@@ -150,7 +150,7 @@ namespace Ricochet.Client.Board
 
         private GameTheme Colors => GameTheme.OrDefault(_theme);
         private const float WallThickness = 0.2f;
-        private static readonly Color Tile = new Color32(0xe6, 0xc4, 0x8e, 0xff), Grout = new Color32(0xc3, 0x96, 0x61, 0xff);
+        public static readonly Color Tile = new Color32(0xe6, 0xc4, 0x8e, 0xff), Grout = new Color32(0xc3, 0x96, 0x61, 0xff);
         private RoundSetup _round;
         /// <summary>The board's colours (for UI that matches it, e.g. the frame colour of a mode).</summary>
         public GameTheme Theme => Colors;
@@ -1188,18 +1188,45 @@ namespace Ricochet.Client.Board
         {
             _rankWaves = waves;
             _rankWaveAt = Time.time;
+            CheerForRank(RankWaveGap * (waves.Length - 1));
+            Play(BoardSounds.Boom, 0.5f);
+        }
+
+        /// <summary>The robots smile and hop, the ones in the middle first.</summary>
+        public void CheerForRank(float delay)
+        {
             foreach (RobotVisual robot in _robots.Values)
             {
                 if (robot.Exploded || !robot.Root.gameObject.activeSelf)
                     continue;
-                float hopAt = Time.time + RankWaveGap * (waves.Length - 1) + RankWaveStagger * FromMiddle(robot.Destination);
+                float hopAt = Time.time + delay + RankWaveStagger * FromMiddle(robot.Destination);
                 robot.Smile(hopAt);
                 (robot.HopAt, robot.HopSpeed, robot.HopSeconds, robot.HopBack) = (hopAt, 1f, GrandHopSeconds, false);
             }
-            Play(BoardSounds.Boom, 0.5f);
         }
 
-        public void PlayNote(int note, RobotColor robot, float volume) => Play(BoardSounds.Note(note, robot), volume);
+        private readonly HashSet<RobotColor> _aside = new HashSet<RobotColor>();
+
+        /// <summary>These robots are busy in a new rank's animation: they aren't drawn until <see cref="ComeBack"/>.</summary>
+        public void StepAside(RobotColor[] robots)
+        {
+            foreach (RobotColor color in robots)
+                if (_robots.TryGetValue(color, out RobotVisual robot) && robot.Root.gameObject.activeSelf && _aside.Add(color))
+                    robot.Root.gameObject.SetActive(false);
+        }
+
+        public void ComeBack()
+        {
+            foreach (RobotColor color in _aside)
+                if (_robots.TryGetValue(color, out RobotVisual robot) && (_round == null || _round.Grid.IsInBounds(WorldToCell(robot.Destination))))
+                    robot.Root.gameObject.SetActive(true);
+            _aside.Clear();
+        }
+
+        public void PlayBoom(float volume) => Play(BoardSounds.Boom, volume);
+
+        public void PlayNote(int note, RobotColor robot, float volume, bool rings = false) =>
+            Play(rings ? BoardSounds.RingingNote(note, robot) : BoardSounds.Note(note, robot), volume);
 
         private void ShowRankWave(float time)
         {
@@ -1780,7 +1807,7 @@ namespace Ricochet.Client.Board
         }
 
         // A lighter top face, so walls read as raised fences.
-        private static readonly Color Walnut = new Color32(0x5a, 0x36, 0x1b, 0xff), WalnutTop = new Color(0.49f, 0.3f, 0.15f);
+        public static readonly Color Walnut = new Color32(0x5a, 0x36, 0x1b, 0xff), WalnutTop = new Color(0.49f, 0.3f, 0.15f);
 
         private void CreateWall(Vector3 center, Vector2 size)
         {

@@ -91,18 +91,49 @@ namespace Ricochet.Client.Board
         /// <summary>One of the board's notes (<see cref="BoardScale"/>), in <paramref name="robot"/>'s own wooden sound.</summary>
         public static AudioClip Note(int note, RobotColor robot)
         {
-            int index = (note - BoardScale.Lowest) * 4 + (int)robot;
+            int index = NoteIndex(note, robot);
             if (NoteClips[index] != null)
                 return NoteClips[index];
             float frequency = (float)BoardScale.Frequency(note);
             (float decay, float partial, float strength, float knock, float level) = Wood(robot);
-            // High notes sound much louder than low ones at the same strength (at most what still doesn't distort).
-            level = 0.42f * Mathf.Min(1.6f, level * Mathf.Max(0.58f, 0.83f * Mathf.Pow(392f / frequency, 0.75f)));
+            level = Level(level, frequency);
             return NoteClips[index] = Create("Note " + note + " " + robot, 0.7f, t => level * (
                 Mathf.Sin(2f * Mathf.PI * frequency * t) * Mathf.Exp(-t * decay * (0.8f + frequency / 900f))
                 + strength * Mathf.Sin(2f * Mathf.PI * frequency * partial * t) * Mathf.Exp(-t * 32f)
                 + knock * (Random.value * 2f - 1f) * Mathf.Exp(-t * 260f)
                 + 0.35f * Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 45f)));
+        }
+
+        private static int NoteIndex(int note, RobotColor robot) => (note - BoardScale.Lowest) * 4 + (int)robot;
+
+        // High notes sound much louder than low ones at the same strength (at most what still doesn't distort).
+        private static float Level(float level, float frequency) => 0.42f * Mathf.Min(1.6f, level * Mathf.Max(0.58f, 0.83f * Mathf.Pow(392f / frequency, 0.75f)));
+
+        private static readonly AudioClip[] RingingClips = new AudioClip[NoteClips.Length];
+
+        /// <summary>The same note left to sound on.</summary>
+        public static AudioClip RingingNote(int note, RobotColor robot)
+        {
+            WarmRinging(note, robot);
+            return RingingClips[NoteIndex(note, robot)];
+        }
+
+        /// <summary>Makes a ringing note ahead of time; false when it was there already.</summary>
+        public static bool WarmRinging(int note, RobotColor robot)
+        {
+            int index = NoteIndex(note, robot);
+            if (RingingClips[index] != null)
+                return false;
+            float frequency = (float)BoardScale.Frequency(note);
+            (_, float partial, float strength, float knock, float level) = Wood(robot);
+            level = Level(level, frequency);
+            RingingClips[index] = Create("Ringing " + note + " " + robot, 2.6f, t => level * (
+                Mathf.Sin(2f * Mathf.PI * frequency * t) * Mathf.Exp(-t * (1.5f + frequency / 1400f))
+                + strength * Mathf.Sin(2f * Mathf.PI * frequency * partial * t) * Mathf.Exp(-t * 32f)
+                + 0.12f * Mathf.Sin(4f * Mathf.PI * frequency * t) * Mathf.Exp(-t * 3f)
+                + knock * (Random.value * 2f - 1f) * Mathf.Exp(-t * 260f)
+                + 0.35f * Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 45f)));
+            return true;
         }
 
         public static bool IsNote(AudioClip clip) => System.Array.IndexOf(NoteClips, clip) >= 0;
