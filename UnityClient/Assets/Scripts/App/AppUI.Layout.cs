@@ -58,8 +58,8 @@ namespace Ricochet.Client.App
 
         private float _sheetT = 1f, _sheetTarget = 1f, _sheetRange = 1f; // 0 = down (board shown), 1 = up (panel shown)
         private Screen? _sheetScreen;
-        private bool _sheetDragging, _sheetMoved, _wasReplaying;
-        private float _dragStartY, _dragStartT;
+        private bool _wasReplaying;
+        private SheetDrag _sheetDrag;
 
         private bool Compact => _layout == Layout.Compact;
 
@@ -95,7 +95,7 @@ namespace Ricochet.Client.App
             _sheetHead.RegisterCallback<PointerDownEvent>(OnSheetDown);
             _sheetHead.RegisterCallback<PointerMoveEvent>(OnSheetMove);
             _sheetHead.RegisterCallback<PointerUpEvent>(OnSheetUp);
-            _sheetHead.RegisterCallback<PointerCaptureOutEvent>(_ => _sheetDragging = false);
+            _sheetHead.RegisterCallback<PointerCaptureOutEvent>(_ => _sheetDrag = null);
             ApplyLayoutTexts();
         }
 
@@ -309,7 +309,7 @@ namespace Ricochet.Client.App
                     _boardArea.style.height = side;
             }
 
-            if (!_sheetDragging)
+            if (_sheetDrag == null)
             {
                 _sheetT = Mathf.Lerp(_sheetT, _sheetTarget, 1f - Mathf.Exp(-SheetEase * Time.unscaledDeltaTime));
                 if (Mathf.Abs(_sheetT - _sheetTarget) < 0.002f)
@@ -412,33 +412,26 @@ namespace Ricochet.Client.App
             }
         }
 
-        // The sheet's head: a tap flips it, a drag moves it and it settles on the nearer end.
+        // The sheet's head: a tap flips it, a flick or a drag moves it.
         private void OnSheetDown(PointerDownEvent e)
         {
-            _sheetDragging = true;
-            _sheetMoved = false;
-            _dragStartY = e.position.y;
-            _dragStartT = _sheetT;
+            _sheetDrag = new SheetDrag(e.position.y, Time.unscaledTime, _sheetT, _sheetTarget > 0.5f, _sheetRange);
             _sheetHead.CapturePointer(e.pointerId);
         }
 
         private void OnSheetMove(PointerMoveEvent e)
         {
-            if (!_sheetDragging)
-                return;
-            float dy = e.position.y - _dragStartY;
-            if (Mathf.Abs(dy) > 6f)
-                _sheetMoved = true;
-            _sheetT = Mathf.Clamp01(_dragStartT - dy / _sheetRange);
+            if (_sheetDrag != null)
+                _sheetT = _sheetDrag.Move(e.position.y, Time.unscaledTime);
         }
 
         private void OnSheetUp(PointerUpEvent e)
         {
-            if (!_sheetDragging)
+            if (_sheetDrag == null)
                 return;
-            _sheetDragging = false;
+            _sheetTarget = _sheetDrag.EndsUp(e.position.y, Time.unscaledTime) ? 1f : 0f;
+            _sheetDrag = null;
             _sheetHead.ReleasePointer(e.pointerId);
-            _sheetTarget = !_sheetMoved ? (_sheetTarget > 0.5f ? 0f : 1f) : (_sheetT > 0.5f ? 1f : 0f);
         }
 
         // A press on the UI (a button, a card, a popover over the board) or on a hidden board doesn't reach the board.
