@@ -177,6 +177,108 @@ namespace BackendServer.Services
             };
         }
 
+        // ---- Past minis: played again after their day, never changing its leaderboard or a streak ----
+
+        /// <summary>Every mini so far, today's included, and the player's results.</summary>
+        public async Task<DailyCalendar> GetCalendarAsync(string guestId)
+        {
+            guestId = _daily.Player(guestId);
+            int today = Today(UtcNow);
+            IReadOnlyList<(int Number, int ShortestLength)> puzzles = await _store.GetLengthsAsync(today);
+            Dictionary<int, MiniEntryRecord> entries = (await _store.GetEntriesAsync(guestId)).ToDictionary(e => e.Number);
+            Dictionary<int, MiniArchiveRecord> later = (await _store.GetArchiveAsync(guestId)).ToDictionary(e => e.Number);
+            return new DailyCalendar
+            {
+                Today = today,
+                Days = puzzles.Select(p =>
+                {
+                    entries.TryGetValue(p.Number, out MiniEntryRecord? entry);
+                    later.TryGetValue(p.Number, out MiniArchiveRecord? play);
+                    return new DailyDay
+                    {
+                        Number = p.Number,
+                        Date = _daily.DayOf(p.Number).ToString("yyyy-MM-dd"),
+                        ShortestLength = p.ShortestLength,
+                        Opened = entry != null,
+                        BestMoves = entry?.BestMoves ?? 0,
+                        LaterMoves = play?.BestMoves ?? 0,
+                        SawSolution = play?.SawSolutionUtc != null,
+                    };
+                }).ToArray(),
+            };
+        }
+
+        public async Task<DailyPastInfo> GetPastAsync(string guestId, int number)
+        {
+            guestId = _daily.Player(guestId);
+            MiniPuzzleRecord puzzle = await PastPuzzleAsync(number);
+            MiniEntryRecord? entry = await _store.GetEntryAsync(number, guestId);
+            MiniArchiveRecord? play = await _store.GetArchiveEntryAsync(number, guestId);
+            (_, int players) = await _store.GetLeaderboardAsync(number, 0);
+            return new DailyPastInfo
+            {
+                Number = number,
+                Date = _daily.DayOf(number).ToString("yyyy-MM-dd"),
+                Board = puzzle.Board,
+                ShortestLength = puzzle.Shortest.Length,
+                Opened = entry != null,
+                BestMoves = entry?.BestMoves ?? 0,
+                BestSeconds = entry?.BestSeconds ?? 0,
+                BestSolution = entry?.BestSolution ?? Array.Empty<byte>(),
+                LaterMoves = play?.BestMoves ?? 0,
+                LaterSolution = play?.BestSolution ?? Array.Empty<byte>(),
+                SawSolution = play?.SawSolutionUtc != null,
+                Players = players,
+            };
+        }
+
+        public async Task<DailyPastResult> SubmitPastAsync(string guestId, int number, byte[] moveData)
+        {
+            guestId = _daily.Player(guestId);
+            MiniPuzzleRecord puzzle = await PastPuzzleAsync(number);
+            Move[] moves = _daily.CheckSolution(puzzle.Board, moveData);
+            MiniArchiveRecord play = await ArchiveEntryAsync(number, guestId);
+            bool improved = play.BestMoves == 0 || moves.Length < play.BestMoves;
+            if (improved)
+            {
+                play.BestMoves = moves.Length;
+                play.BestSolution = moveData;
+                play.SolvedUtc = UtcNow;
+                await _store.SaveArchiveEntryAsync(play);
+            }
+            return new DailyPastResult
+            {
+                Moves = moves.Length,
+                Improved = improved,
+                LaterMoves = play.BestMoves,
+                LaterSolution = play.BestSolution ?? Array.Empty<byte>(),
+            };
+        }
+
+        public async Task<DailySolution> ShowSolutionAsync(string guestId, int number)
+        {
+            guestId = _daily.Player(guestId);
+            MiniPuzzleRecord puzzle = await PastPuzzleAsync(number);
+            MiniArchiveRecord play = await ArchiveEntryAsync(number, guestId);
+            if (play.SawSolutionUtc == null)
+            {
+                play.SawSolutionUtc = UtcNow;
+                await _store.SaveArchiveEntryAsync(play);
+            }
+            return new DailySolution { Number = number, Moves = puzzle.Shortest };
+        }
+
+        private async Task<MiniArchiveRecord> ArchiveEntryAsync(int number, string guestId) =>
+            await _store.GetArchiveEntryAsync(number, guestId)
+            ?? new MiniArchiveRecord { Number = number, GuestId = guestId, OpenedUtc = UtcNow };
+
+        // Only days before today: today's and tomorrow's (made ahead of time) never leave through the archive.
+        private async Task<MiniPuzzleRecord> PastPuzzleAsync(int number)
+        {
+            MiniPuzzleRecord? puzzle = number >= 1 && number < Today(UtcNow) ? await _store.GetPuzzleAsync(number) : null;
+            return puzzle ?? throw new HubException("There's no such past mini.");
+        }
+
         /// <summary>The day's mini, made if nobody has yet (<see cref="DailyPrepareService"/> makes them ahead of time).</summary>
         public async Task<MiniPuzzleRecord> EnsurePuzzleAsync(int number)
         {

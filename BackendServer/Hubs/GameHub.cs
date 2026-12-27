@@ -150,6 +150,19 @@ namespace BackendServer.Hubs
         [HubMethodName(HubMethods.GetMiniLeaderboard)]
         public Task<DailyLeaderboard> GetMiniLeaderboard(string guestId, int number) => _mini.GetLeaderboardAsync(guestId, number);
 
+        [HubMethodName(HubMethods.GetMiniCalendar)]
+        public Task<DailyCalendar> GetMiniCalendar(string guestId) => _mini.GetCalendarAsync(guestId);
+
+        [HubMethodName(HubMethods.GetPastMini)]
+        public Task<DailyPastInfo> GetPastMini(string guestId, int number) => _mini.GetPastAsync(guestId, number);
+
+        [HubMethodName(HubMethods.SubmitPastMini)]
+        public Task<DailyPastResult> SubmitPastMini(string guestId, int number, byte[] moves) =>
+            _mini.SubmitPastAsync(guestId, number, moves);
+
+        [HubMethodName(HubMethods.ShowMiniSolution)]
+        public Task<DailySolution> ShowMiniSolution(string guestId, int number) => _mini.ShowSolutionAsync(guestId, number);
+
         [HubMethodName(HubMethods.GetRating)]
         public Task<RatingStatus> GetRating(string guestId, int protocolVersion)
         {

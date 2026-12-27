@@ -879,7 +879,7 @@ namespace Ricochet.Client.App
                 AskToLeave(OpenRated);
                 return;
             }
-            if (_daily.State.IsActive || _daily.Archive.IsOpen)
+            if (_daily.State.IsActive || _daily.Shown.IsOpen)
                 _daily.Close(backToPractice: true);
             _mini.Close(backToPractice: true);
             _chosen = Screen.Puzzles;

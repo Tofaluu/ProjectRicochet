@@ -47,7 +47,10 @@ namespace BackendServer.Services
                     if (today + 1 >= 1)
                         await _daily.EnsurePuzzleAsync(today + 1);
                     for (int number = today - 1; number >= Math.Max(1, today - _options.BackfillDays); number--)
+                    {
+                        await _mini.EnsurePuzzleAsync(number);
                         await _daily.EnsurePuzzleAsync(number);
+                    }
                 }
                 catch (Exception e)
                 {

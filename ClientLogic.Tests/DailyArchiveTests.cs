@@ -148,5 +148,22 @@ namespace ClientLogic.Tests
             Assert.Null(archive.Past);
             Assert.True(archive.HasCalendar); // kept for the daily screen's strip
         }
+
+        [Fact]
+        public void TheMinisStartLater_AndTheLatestPastOneIsPicked()
+        {
+            var minis = new DailyArchive(isMini: true);
+            Assert.Equal(("Mini", 0), (minis.Kind, minis.LatestPast));
+            minis.OnCalendar(new DailyCalendar { Today = 73, Days = new[]
+            {
+                new DailyDay { Number = 70, Date = "2026-12-25" }, new DailyDay { Number = 71, Date = "2026-12-26" },
+                new DailyDay { Number = 73, Date = "2026-12-28" },
+            } });
+            Assert.Equal(71, minis.LatestPast);
+            Assert.Equal(2, minis.PastCount);
+            Assert.Equal(new[] { 70, 71, 73 }, minis.LastDays(7).Select(d => d.Number));
+            minis.OnCalendar(new DailyCalendar { Today = 73, Days = new[] { new DailyDay { Number = 73, Date = "2026-12-28" } } });
+            Assert.Equal(0, minis.LatestPast); // the first day
+        }
     }
 }

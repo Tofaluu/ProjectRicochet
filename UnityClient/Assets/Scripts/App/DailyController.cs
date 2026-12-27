@@ -38,6 +38,10 @@ namespace Ricochet.Client.App
 
         public DailyState State { get; private set; } = new DailyState();
         public DailyArchive Archive { get; private set; } = new DailyArchive();
+        public DailyArchive MiniArchive { get; private set; } = new DailyArchive(isMini: true);
+
+        /// <summary>The past-puzzles screen's: the minis' while those are open, else the dailies'.</summary>
+        public DailyArchive Shown => MiniArchive.IsOpen ? MiniArchive : Archive;
 
         /// <summary>Home's daily card (the week, how others did); loaded by <see cref="RefreshHome"/>.</summary>
         public HomeDaily Home { get; private set; } = new HomeDaily();
@@ -72,12 +76,12 @@ namespace Ricochet.Client.App
         private ScratchpadController Scratchpad => _game.Scratchpad;
         private NetworkManager Network => _game.Network;
         private bool OnDailyBoard => State.Stage == DailyStage.Playing && Scratchpad.Session.Round == State.Round;
-        private bool OnPastBoard => Archive.IsOpen && Archive.Past != null && Scratchpad.Session.Round == Archive.Past.Round;
+        private bool OnPastBoard => Shown.IsOpen && Shown.Past != null && Scratchpad.Session.Round == Shown.Past.Round;
 
         /// <summary>The selected past puzzle's board is on screen.</summary>
         // While the next past puzzle loads, the board shown (the last one picked, or today's when coming from it) stays up
         // rather than blanking for a moment; coming from practice it stays hidden instead (no flash of the practice board).
-        public bool ShowingPastBoard => OnPastBoard || (_holdBoard && Archive.Past == null);
+        public bool ShowingPastBoard => OnPastBoard || (_holdBoard && Shown.Past == null);
         private bool _holdBoard;
 
         /// <summary>The daily puzzle's board is on screen (false while it loads or failed: the board stays hidden then).</summary>
@@ -155,8 +159,8 @@ namespace Ricochet.Client.App
         {
             if (State.Stage == DailyStage.Loading || OnDailyBoard)
                 return; // already loading, or already on today's board (a failed load still retries)
-            if (Archive.IsOpen)
-                Archive.Close(); // the practice board it saved stays the one to go back to
+            if (Shown.IsOpen)
+                Shown.Close(); // the practice board it saved stays the one to go back to
             else if (!State.IsActive)
                 _practice = Scratchpad.SaveBoard();
             // Opened earlier this visit: show it straight away (the server already started the clock).
@@ -217,7 +221,7 @@ namespace Ricochet.Client.App
             if (OnDailyBoard)
                 _attempt = Scratchpad.SaveBoard();
             State.Close();
-            Archive.Close();
+            Shown.Close();
             if (wasOnBoard)
                 Scratchpad.Session.Title = null;
             if (backToPractice)
@@ -236,7 +240,7 @@ namespace Ricochet.Client.App
         /// </summary>
         public void ChangePlayer(string guestId)
         {
-            bool daily = State.IsActive, archive = Archive.IsOpen;
+            bool daily = State.IsActive, archive = Shown.IsOpen, minis = MiniArchive.IsOpen;
             if (State.ClockRunning && State.Number > 0)
             {
                 int number = State.Number;
@@ -250,6 +254,7 @@ namespace Ricochet.Client.App
             PlayerChanged?.Invoke();
             State = new DailyState();
             Archive = new DailyArchive();
+            MiniArchive = new DailyArchive(isMini: true);
             _attempt = null;
             PlayerPrefs.DeleteKey(StreakPrefKey);
             PlayerPrefs.DeleteKey(NumberPrefKey);
@@ -261,7 +266,7 @@ namespace Ricochet.Client.App
             if (daily)
                 Open();
             else if (archive)
-                OpenArchive();
+                OpenArchive(minis ? MiniArchive : Archive);
         }
 
         /// <summary>Shares the result as text (Wordle style: a square per move).</summary>
@@ -368,11 +373,12 @@ namespace Ricochet.Client.App
         // ---- Past puzzles ----
 
         /// <summary>
-        /// The past-puzzles screen, with <paramref name="number"/> (else the latest past day) on the board. Coming from
+        /// The past-puzzles screen of the dailies or the minis, with <paramref name="number"/> (else the latest past day) on the board. Coming from
         /// today's puzzle keeps the player's attempt for later, like any screen switch.
         /// </summary>
-        public void OpenArchive(int number = 0)
+        public void OpenArchive(DailyArchive archive, int number = 0)
         {
+            _missUntil = 0f;
             _holdBoard = OnDailyBoard || OnPastBoard;
             if (State.IsActive)
             {
@@ -380,34 +386,32 @@ namespace Ricochet.Client.App
                     _attempt = Scratchpad.SaveBoard();
                 State.Close();
             }
-            else if (!Archive.IsOpen)
+            else if (!Shown.IsOpen)
                 _practice = Scratchpad.SaveBoard();
-            Archive.Open();
-            if (number == 0 && Archive.Today > 1)
-                number = Archive.Today - 1; // the calendar is known already (the daily screen loaded it): yesterday, at once
+            archive.Open();
+            if (number == 0)
+                number = archive.LatestPast; // known already when the day's screen loaded the calendar
             if (number > 0)
                 SelectPast(number);
-            LoadCalendar(number);
+            LoadCalendar(archive, number);
         }
 
-        /// <summary>Puts a past day's puzzle on the board (today's goes back to the daily screen).</summary>
+        /// <summary>Puts a past day's puzzle on the board.</summary>
         public async void SelectPast(int number)
         {
-            if (!Archive.IsOpen || number < 1)
+            DailyArchive archive = Shown;
+            if (!archive.IsOpen || number < 1 || (archive.Today > 0 && number >= archive.Today))
                 return;
-            if (Archive.Today > 0 && number >= Archive.Today)
-            {
-                Open();
+            if (archive.Selected == number && (archive.LoadingPast || archive.Past?.Number == number))
                 return;
-            }
-            if (Archive.Selected == number && (Archive.LoadingPast || Archive.Past?.Number == number))
-                return;
-            Archive.Select(number);
+            archive.Select(number);
             try
             {
                 // The day's leaderboard comes with it, so the card and the board change together.
-                System.Threading.Tasks.Task<DailyLeaderboard> boardCall = Network.GetDailyLeaderboardAsync(GuestIdentity.Id, number);
-                DailyPastInfo info = await Network.GetPastDailyAsync(GuestIdentity.Id, number);
+                System.Threading.Tasks.Task<DailyLeaderboard> boardCall = archive.IsMini
+                    ? Network.GetMiniLeaderboardAsync(GuestIdentity.Id, number) : Network.GetDailyLeaderboardAsync(GuestIdentity.Id, number);
+                DailyPastInfo info = await (archive.IsMini
+                    ? Network.GetPastMiniAsync(GuestIdentity.Id, number) : Network.GetPastDailyAsync(GuestIdentity.Id, number));
                 DailyLeaderboard board = null;
                 try
                 {
@@ -417,35 +421,52 @@ namespace Ricochet.Client.App
                 {
                     Debug.LogWarning("[Daily] Past leaderboard failed: " + NetworkManager.DescribeError(e));
                 }
-                if (!Archive.IsOpen || Archive.Selected != number || Network.IsInLobby)
+                if (!archive.IsOpen || archive.Selected != number || Network.IsInLobby)
                     return;
-                Archive.OnPast(info);
-                Archive.Past.OnLeaderboard(board);
-                Scratchpad.ShowDaily(Archive.Past.Round);
+                archive.OnPast(info);
+                archive.Past.OnLeaderboard(board);
+                Scratchpad.ShowDaily(archive.Past.Round);
                 _holdBoard = true;
             }
             catch (Exception e)
             {
-                if (Archive.Selected == number)
-                    Archive.OnFailed(NetworkManager.DescribeError(e));
+                if (archive.Selected == number)
+                    archive.OnFailed(NetworkManager.DescribeError(e));
             }
         }
 
-        private async void LoadCalendar(int selecting)
+        private async void LoadCalendar(DailyArchive archive, int selecting)
         {
             try
             {
                 Network.ServerUrl = _game.ServerUrl;
-                DailyCalendar calendar = await Network.GetDailyCalendarAsync(GuestIdentity.Id);
-                Archive.OnCalendar(calendar);
-                OnHomeCalendar(calendar);
+                DailyCalendar calendar = await (archive.IsMini
+                    ? Network.GetMiniCalendarAsync(GuestIdentity.Id) : Network.GetDailyCalendarAsync(GuestIdentity.Id));
+                archive.OnCalendar(calendar);
+                if (!archive.IsMini)
+                    OnHomeCalendar(calendar);
                 // Nothing picked yet: the latest past day.
-                if (Archive.IsOpen && selecting == 0 && Archive.Selected == 0 && Archive.Today > 1)
-                    SelectPast(Archive.Today - 1);
+                if (archive.IsOpen && selecting == 0 && archive.Selected == 0)
+                    SelectPast(archive.LatestPast);
             }
             catch (Exception e)
             {
-                Archive.OnFailed(NetworkManager.DescribeError(e));
+                archive.OnFailed(NetworkManager.DescribeError(e));
+            }
+        }
+
+        /// <summary>The mini screen's last days.</summary>
+        public async void RefreshMiniCalendar()
+        {
+            DailyArchive archive = MiniArchive;
+            try
+            {
+                Network.ServerUrl = _game.ServerUrl;
+                archive.OnCalendar(await Network.GetMiniCalendarAsync(GuestIdentity.Id));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Mini] Calendar failed: " + NetworkManager.DescribeError(e));
             }
         }
 
@@ -542,7 +563,7 @@ namespace Ricochet.Client.App
         /// <summary>Plays the player's own best solution of the selected past puzzle (on the day or later).</summary>
         public void WatchMine()
         {
-            PastPuzzle past = Archive.Past;
+            PastPuzzle past = Shown.Past;
             if (past == null || past.MySolution.Length == 0)
                 return;
             ShowPastBoard();
@@ -553,21 +574,23 @@ namespace Ricochet.Client.App
         /// <summary>Plays the selected past puzzle's shortest solution (asking the server the first time: the day is then marked as seen).</summary>
         public async void ShowShortest()
         {
-            PastPuzzle past = Archive.Past;
+            DailyArchive archive = Shown;
+            PastPuzzle past = archive.Past;
             if (past == null)
                 return;
             if (past.Shortest == null)
             {
                 try
                 {
-                    Archive.OnSolution(await Network.ShowDailySolutionAsync(GuestIdentity.Id, past.Number));
+                    archive.OnSolution(await (archive.IsMini
+                        ? Network.ShowMiniSolutionAsync(GuestIdentity.Id, past.Number) : Network.ShowDailySolutionAsync(GuestIdentity.Id, past.Number)));
                 }
                 catch (Exception e)
                 {
                     Show(NetworkManager.DescribeError(e));
                     return;
                 }
-                if (Archive.Past != past || past.Shortest == null)
+                if (archive.Past != past || past.Shortest == null)
                     return;
             }
             ShowPastBoard();
@@ -578,20 +601,20 @@ namespace Ricochet.Client.App
         /// <summary>The selected past puzzle from the start (after a perfect solve locked it, or to try again).</summary>
         public void RestartPast()
         {
-            if (Archive.Past != null)
-                Scratchpad.ShowDaily(Archive.Past.Round);
+            if (Shown.Past != null)
+                Scratchpad.ShowDaily(Shown.Past.Round);
         }
 
         // The board may have moved on (a lobby, another screen): put the past puzzle back first.
         private void ShowPastBoard()
         {
             if (!OnPastBoard)
-                Scratchpad.ShowDaily(Archive.Past.Round);
+                Scratchpad.ShowDaily(Shown.Past.Round);
         }
 
         private void OnPastSolved(int moves)
         {
-            PastPuzzle past = Archive.Past;
+            PastPuzzle past = Shown.Past;
             Move[] solution = new List<Move>(Scratchpad.Session.Moves).ToArray();
             if (!past.IsImprovement(moves))
             {
@@ -613,13 +636,15 @@ namespace Ricochet.Client.App
 
         private async void SubmitPast(PastPuzzle past, Move[] solution)
         {
+            DailyArchive archive = Shown;
             past.OnSubmitting();
             _sentAt = Time.time;
             try
             {
-                DailyPastResult result = await Network.SubmitPastDailyAsync(GuestIdentity.Id, past.Number, solution);
-                if (Archive.Past == past)
-                    Archive.OnSubmitted(result);
+                DailyPastResult result = await (archive.IsMini
+                    ? Network.SubmitPastMiniAsync(GuestIdentity.Id, past.Number, solution) : Network.SubmitPastDailyAsync(GuestIdentity.Id, past.Number, solution));
+                if (archive.Past == past)
+                    archive.OnSubmitted(result);
                 else
                     past.OnSubmitted(result);
             }
@@ -662,14 +687,13 @@ namespace Ricochet.Client.App
                 return;
             SyncClock();
             // A lobby takes the board over.
-            if ((State.IsActive || Archive.IsOpen) && Network.IsInLobby)
+            if ((State.IsActive || Shown.IsOpen) && Network.IsInLobby)
                 Close(backToPractice: false);
             if (OnPastBoard)
             {
-                PastPuzzle past = Archive.Past;
-                Scratchpad.Session.Title = past.IsPerfect ? $"Daily #{past.Number}  ·  perfect"
-                    : past.BestMoves > 0 ? $"Daily #{past.Number}  ·  best {past.BestMoves}"
-                    : $"Daily #{past.Number}  ·  {past.Date:MMM d}";
+                PastPuzzle past = Shown.Past;
+                string title = $"{Shown.Kind} #{past.Number}  ·  ";
+                Scratchpad.Session.Title = title + (past.IsPerfect ? "perfect" : past.BestMoves > 0 ? $"best {past.BestMoves}" : $"{past.Date:MMM d}");
                 return;
             }
             if (!OnDailyBoard)

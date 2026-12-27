@@ -284,6 +284,13 @@
                         <ui:Button name="mini-all" text="" class="link-quiet card-foot" />
                         <ui:Label name="mini-board-empty" text="" class="muted small" />
                     </ui:VisualElement>
+                    <ui:VisualElement name="mini-past" class="card">
+                        <ui:VisualElement class="row row--spread gap-m">
+                            <ui:Label text="PAST MINIS" class="h3" />
+                            <ui:Button name="mini-see-all" text="See all" class="btn btn--small btn--ghost" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="mini-strip" class="strip gap-m" />
+                    </ui:VisualElement>
                     <ui:Label name="mini-next-in" text="" class="muted small gap-m mini-next-in" />
                 </ui:VisualElement>
 
@@ -365,7 +372,7 @@
 
                 <!-- Past daily puzzles: a calendar, and the picked day (its board is on the stage, to play again). -->
                 <ui:VisualElement name="screen-archive" class="screen">
-                    <ui:Label text="Past puzzles" class="h1 gap-s" />
+                    <ui:Label name="archive-title" text="Past puzzles" class="h1 gap-s" />
                     <ui:Label name="archive-sub" text="" class="muted body gap-m" />
                     <ui:VisualElement class="card">
                         <ui:VisualElement class="row row--spread gap-m">

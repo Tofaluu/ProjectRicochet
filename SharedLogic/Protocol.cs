@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 24;
+        public const int ProtocolVersion = 25;
 
         // Client -> server
 
@@ -146,6 +146,20 @@ namespace SharedLogic
 
         /// <summary>(string guestId, int number) returns <see cref="DailyLeaderboard"/>: a day's mini.</summary>
         public const string GetMiniLeaderboard = "GetMiniLeaderboard";
+
+        // Past minis (protocol 25), like the past dailies: same arguments and answers, kept apart from the day's results.
+
+        /// <summary>(string guestId) returns <see cref="DailyCalendar"/>.</summary>
+        public const string GetMiniCalendar = "GetMiniCalendar";
+
+        /// <summary>(string guestId, int number) returns <see cref="DailyPastInfo"/>.</summary>
+        public const string GetPastMini = "GetPastMini";
+
+        /// <summary>(string guestId, int number, byte[] moves) returns <see cref="DailyPastResult"/>.</summary>
+        public const string SubmitPastMini = "SubmitPastMini";
+
+        /// <summary>(string guestId, int number) returns <see cref="DailySolution"/>.</summary>
+        public const string ShowMiniSolution = "ShowMiniSolution";
 
         // Rated boards (protocol 20): the player and the board each have a rating; every board is dealt once per player.
 

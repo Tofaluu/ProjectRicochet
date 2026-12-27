@@ -64,11 +64,11 @@ namespace Ricochet.Client.App
         private Label _dailyHeader, _dailyHeadline, _dailyMoves, _dailyMovesLabel, _dailyTime, _dailyStreak, _dailyDetail, _dailyNotice, _dailyRank, _dailyNext;
         private Button _dailyCopy, _dailyShareImage, _dailyRetry, _dailyTabToday, _dailyTabStreaks;
         private string _shownSquares, _shownRows;
-        private int _pastRowsFor;
+        private DailyLeaderboard _pastRowsFor;
         private VisualElement _dailyPast, _dailyStrip, _archiveGrid, _archiveDay, _archiveStats;
-        private Label _dailyBoardEmpty, _archiveSub, _archiveMonth, _archiveDayTitle, _archiveDayHeadline, _archiveDayDetail;
+        private Label _dailyBoardEmpty, _archiveTitle, _archiveSub, _archiveMonth, _archiveDayTitle, _archiveDayHeadline, _archiveDayDetail;
         private Label _archiveDayMoves, _archiveLaterMoves, _archiveShortest, _archiveNotice;
-        private Button _archivePrev, _archiveNext, _archiveWatch, _archiveSolution;
+        private Button _archivePrev, _archiveNext, _archiveWatch, _archiveSolution, _archiveToday;
         private string _shownStrip, _shownCalendar, _shownPastRows;
         private VisualElement _archiveBoard, _archiveRows;
         private Label _archiveBoardEmpty;
@@ -340,7 +340,7 @@ namespace Ricochet.Client.App
             });
             _dailyPast = _root.Q("daily-past");
             _dailyStrip = _root.Q("daily-strip");
-            Click("daily-see-all", () => _daily.OpenArchive());
+            Click("daily-see-all", () => _daily.OpenArchive(_daily.Archive));
             BindArchive();
             BindLobby();
 
@@ -843,7 +843,7 @@ namespace Ricochet.Client.App
         }
 
         private Screen Current => _game.Match.InLobby ? (_game.Match.Stage == MatchStage.BetweenMatches ? Screen.Lobby : Screen.Match)
-            : _daily.State.IsActive ? Screen.Daily : _daily.Archive.IsOpen ? Screen.Archive
+            : _daily.State.IsActive ? Screen.Daily : _daily.Shown.IsOpen ? Screen.Archive
             : _rated.State.IsActive ? Screen.Rated : _mini.State.IsActive ? Screen.Mini : _chosen;
 
         // Everything that sets the height of the screen's cards has arrived.
@@ -856,14 +856,15 @@ namespace Ricochet.Client.App
                     return daily.Stage == DailyStage.Error || (daily.Stage == DailyStage.Playing && _daily.Archive.HasCalendar
                         && (!daily.HasSolved || (daily.Leaderboard != null && _reminder.Info != null)));
                 case Screen.Archive:
-                    DailyArchive archive = _daily.Archive;
-                    return archive.Error != null || (archive.HasCalendar && (archive.Past != null || archive.Today <= 1));
+                    DailyArchive archive = _daily.Shown;
+                    return archive.Error != null || (archive.HasCalendar && (archive.Past != null || archive.Selected == 0));
                 case Screen.Puzzles:
                     return _rated.Leaderboard != null;
                 case Screen.Rated:
                     return _rated.State.Stage != RatedStage.Loading || _rated.State.Result != null;
                 case Screen.Mini:
-                    return _mini.State.Stage != DailyStage.Loading && (_mini.State.Stage == DailyStage.Error || !_mini.State.HasSolved || _mini.State.Leaderboard != null);
+                    return _mini.State.Stage != DailyStage.Loading && (_mini.State.Stage == DailyStage.Error
+                        || (_daily.MiniArchive.HasCalendar && (!_mini.State.HasSolved || _mini.State.Leaderboard != null)));
                 case Screen.Lobby:
                     return _game.Match.Standings.Any(p => p.Name == _game.Match.MyName); // the lobby arrives before the player's name in it
                 default:
@@ -921,8 +922,8 @@ namespace Ricochet.Client.App
             foreach (KeyValuePair<Screen, VisualElement> pair in _screens)
                 pair.Value.EnableInClassList("is-visible", pair.Key == screen);
             _navHome.EnableInClassList("is-active", screen == Screen.Home || (Compact && screen == Screen.Practice)); // no Practice tab there
-            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || screen == Screen.Archive);
-            _navMini.EnableInClassList("is-active", screen == Screen.Mini);
+            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || (screen == Screen.Archive && !_daily.Shown.IsMini));
+            _navMini.EnableInClassList("is-active", screen == Screen.Mini || (screen == Screen.Archive && _daily.Shown.IsMini));
             _navPlay.EnableInClassList("is-active", screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match);
             _navPractice.EnableInClassList("is-active", screen == Screen.Practice);
             _navPuzzles.EnableInClassList("is-active", screen == Screen.Puzzles || screen == Screen.Rated);
@@ -1167,7 +1168,7 @@ namespace Ricochet.Client.App
             ShowAllButton(_dailyAll, listed, _allRows);
             _dailyRank.style.display = _dailyRank.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyBoardEmpty.style.display = _dailyBoardEmpty.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            ShowStrip(error);
+            ShowStrip(_daily.Archive, _dailyPast, _dailyStrip, number => _daily.OpenArchive(_daily.Archive, number), error, ref _shownStrip);
             _dailyNext.text = daily.Stage == DailyStage.Playing ? $"{(daily.IsPerfect ? "Next puzzle" : "Solution and next puzzle")} in {DailyState.Countdown(daily.UntilNext(now))}" : "";
         }
 
@@ -1241,6 +1242,7 @@ namespace Ricochet.Client.App
         private void BindArchive()
         {
             _screens[Screen.Archive] = _root.Q("screen-archive");
+            _archiveTitle = _root.Q<Label>("archive-title");
             _archiveSub = _root.Q<Label>("archive-sub");
             _archiveMonth = _root.Q<Label>("archive-month");
             _archiveGrid = _root.Q("archive-grid");
@@ -1257,12 +1259,12 @@ namespace Ricochet.Client.App
             _archiveRows = _root.Q("archive-rows");
             _archiveAll = Click("archive-all", () => _allPastRows = !_allPastRows);
             _archiveBoardEmpty = _root.Q<Label>("archive-board-empty");
-            _archivePrev = Click("archive-prev", () => _daily.Archive.ShowMonth(-1));
-            _archiveNext = Click("archive-next", () => _daily.Archive.ShowMonth(1));
+            _archivePrev = Click("archive-prev", () => _daily.Shown.ShowMonth(-1));
+            _archiveNext = Click("archive-next", () => _daily.Shown.ShowMonth(1));
             _archiveWatch = Click("archive-watch", _daily.WatchMine);
             _archiveSolution = Click("archive-solution", _daily.ShowShortest);
             Click("archive-restart", _daily.RestartPast);
-            Click("archive-today", OpenDaily);
+            _archiveToday = Click("archive-today", BackToToday);
 
             VisualElement legend = _root.Q("archive-legend");
             foreach ((string classes, string text) in new[]
@@ -1272,6 +1274,14 @@ namespace Ricochet.Client.App
                 })
                 legend.Add(LegendItem("legend-swatch " + classes, text));
             legend.Add(LegendItem("legend-swatch cal-seen", "Saw the solution"));
+        }
+
+        private void BackToToday()
+        {
+            if (_daily.Shown.IsMini)
+                OpenMini();
+            else
+                OpenDaily();
         }
 
         private static VisualElement LegendItem(string classes, string text)
@@ -1304,18 +1314,17 @@ namespace Ricochet.Client.App
                 cell.AddToClassList(name);
         }
 
-        // The daily screen's last seven days: a past day opens it on the calendar.
-        private void ShowStrip(bool hidden)
+        // The last seven days on the daily's and the mini's screen: a past day opens it on the calendar.
+        private static void ShowStrip(DailyArchive archive, VisualElement card, VisualElement strip, Action<int> open, bool hidden, ref string shown)
         {
-            DailyArchive archive = _daily.Archive;
             IReadOnlyList<DailyDay> days = archive.LastDays(7);
             bool show = !hidden && archive.Today > 1 && days.Count > 1;
-            _dailyPast.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            card.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             string key = show ? string.Join("|", days.Select(d => $"{d.Number}{MarkClass(d, archive.Today)}")) : "";
-            if (key == _shownStrip)
+            if (key == shown)
                 return;
-            _shownStrip = key;
-            _dailyStrip.Clear();
+            shown = key;
+            strip.Clear();
             if (!show)
                 return;
             foreach (DailyDay day in days)
@@ -1325,7 +1334,7 @@ namespace Ricochet.Client.App
                 var cell = new Button(() =>
                 {
                     if (number != archive.Today)
-                        _daily.OpenArchive(number);
+                        open(number);
                 });
                 cell.AddToClassList("cal-cell");
                 cell.AddToClassList("strip-day");
@@ -1337,7 +1346,7 @@ namespace Ricochet.Client.App
                 cell.Add(dow);
                 cell.Add(num);
                 AddSeen(cell, day);
-                _dailyStrip.Add(cell);
+                strip.Add(cell);
             }
         }
 
@@ -1353,7 +1362,9 @@ namespace Ricochet.Client.App
 
         private void ShowArchive()
         {
-            DailyArchive archive = _daily.Archive;
+            DailyArchive archive = _daily.Shown;
+            _archiveTitle.text = archive.IsMini ? "Past minis" : "Past puzzles";
+            _archiveToday.text = archive.IsMini ? "Back to today's mini" : "Back to today's puzzle";
             _archiveSub.text = archive.HasCalendar
                 ? $"{archive.SolvedCount} of {archive.PastCount} solved, {archive.PerfectCount} perfect."
                 : archive.Error ?? "Loading...";
@@ -1407,9 +1418,10 @@ namespace Ricochet.Client.App
             _archiveBoard.style.display = board != null ? DisplayStyle.Flex : DisplayStyle.None;
             bool any = board?.Top != null && board.Top.Length > 0;
             _archiveBoardEmpty.style.display = board != null && !any ? DisplayStyle.Flex : DisplayStyle.None;
-            if (board != null && board.Number != _pastRowsFor)
+            if (board != null && board != _pastRowsFor)
             {
-                _pastRowsFor = board.Number;
+                _pastRowsFor = board;
+                _shownPastRows = null;
                 _allPastRows = false;
             }
             int listed = any ? board.Top.Length : 0;
@@ -1428,7 +1440,7 @@ namespace Ricochet.Client.App
             }
             var first = new DateTime(archive.ShownYear, archive.ShownMonth, 1);
             int count = DateTime.DaysInMonth(first.Year, first.Month);
-            var key = new System.Text.StringBuilder($"{first:yyyy-MM}/{archive.Selected}/{archive.Today}/");
+            var key = new System.Text.StringBuilder($"{archive.Kind}/{first:yyyy-MM}/{archive.Selected}/{archive.Today}/");
             for (int d = 1; d <= count; d++)
             {
                 DailyDay day = archive.DayOn(first.AddDays(d - 1));
@@ -1465,7 +1477,9 @@ namespace Ricochet.Client.App
                 int number = day?.Number ?? 0;
                 var cell = new Button(() =>
                 {
-                    if (number > 0)
+                    if (number == archive.Today)
+                        BackToToday();
+                    else
                         _daily.SelectPast(number);
                 });
                 cell.AddToClassList("cal-cell");

@@ -15,6 +15,7 @@ namespace BackendServer.Services
         public DbSet<DailyPlayerRecord> Players => Set<DailyPlayerRecord>();
         public DbSet<DailyEntryRecord> Entries => Set<DailyEntryRecord>();
         public DbSet<DailyArchiveRecord> Archive => Set<DailyArchiveRecord>();
+        public DbSet<MiniArchiveRecord> MiniArchive => Set<MiniArchiveRecord>();
         public DbSet<MiniPuzzleRecord> MiniPuzzles => Set<MiniPuzzleRecord>();
         public DbSet<MiniEntryRecord> MiniEntries => Set<MiniEntryRecord>();
         public DbSet<UsageEventRecord> UsageEvents => Set<UsageEventRecord>();
@@ -69,6 +70,13 @@ namespace BackendServer.Services
             model.Entity<MiniEntryRecord>(e =>
             {
                 e.ToTable("mini_entries");
+                e.HasKey(x => new { x.Number, x.GuestId });
+                e.Property(x => x.GuestId).HasMaxLength(64);
+                e.HasIndex(x => x.GuestId);
+            });
+            model.Entity<MiniArchiveRecord>(e =>
+            {
+                e.ToTable("mini_archive");
                 e.HasKey(x => new { x.Number, x.GuestId });
                 e.Property(x => x.GuestId).HasMaxLength(64);
                 e.HasIndex(x => x.GuestId);

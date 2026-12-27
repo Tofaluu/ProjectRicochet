@@ -356,8 +356,8 @@ namespace Ricochet.Client.App
                         return "Mini daily";
                     return Join("Mini", mini.HasSolved ? $"best {mini.BestMoves}/{mini.ShortestLength}" : _miniTime.text, BoardCounter());
                 case Screen.Archive:
-                    PastPuzzle past = _daily.Archive.Past;
-                    return past == null ? "Past puzzles" : Join($"Daily #{past.Number} · {past.Date:MMM d}", BoardCounter());
+                    PastPuzzle past = _daily.Shown.Past;
+                    return past == null ? _archiveTitle.text : Join($"{_daily.Shown.Kind} #{past.Number} · {past.Date:MMM d}", BoardCounter());
                 case Screen.Match:
                     MatchState match = _game.Match;
                     float now = Time.time;

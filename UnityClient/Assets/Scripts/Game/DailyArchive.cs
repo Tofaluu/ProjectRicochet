@@ -15,13 +15,23 @@ namespace Ricochet.Client.Game
     }
 
     /// <summary>
-    /// The daily puzzle's past: the calendar of every puzzle so far with the player's result on each, the past puzzle
+    /// The daily puzzle's past (or the mini's, <see cref="IsMini"/>): the calendar of every puzzle so far with the player's result on each, the past puzzle
     /// being played again, and the streak leaderboard. Past plays never change a day's leaderboard or a streak (the
     /// server keeps them apart). Plain C#: the views read it.
     /// </summary>
     public sealed class DailyArchive
     {
         private readonly Dictionary<DateTime, DailyDay> _byDate = new Dictionary<DateTime, DailyDay>();
+
+        public DailyArchive(bool isMini = false)
+        {
+            IsMini = isMini;
+        }
+
+        public bool IsMini { get; }
+
+        /// <summary>What its puzzles are called: "Daily" or "Mini".</summary>
+        public string Kind => IsMini ? "Mini" : "Daily";
 
         /// <summary>The past-puzzles screen is open (the calendar, with the selected day on the board).</summary>
         public bool IsOpen { get; private set; }
@@ -32,6 +42,20 @@ namespace Ricochet.Client.Game
 
         /// <summary>Today's puzzle number (0 until the calendar has loaded).</summary>
         public int Today => HasCalendar ? Calendar.Today : 0;
+
+        /// <summary>The latest day before today with a puzzle (0 = none, or not known yet).</summary>
+        public int LatestPast
+        {
+            get
+            {
+                int latest = 0;
+                if (HasCalendar)
+                    foreach (DailyDay day in Calendar.Days)
+                        if (day.Number < Today)
+                            latest = Math.Max(latest, day.Number);
+                return latest;
+            }
+        }
 
         /// <summary>The day picked on the calendar (0 = none) and the month shown.</summary>
         public int Selected { get; private set; }

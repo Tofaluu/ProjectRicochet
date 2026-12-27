@@ -10,12 +10,12 @@ namespace Ricochet.Client.App
     public partial class AppUI
     {
         private MiniController _mini;
-        private VisualElement _homeMini, _homeMiniStreakRow, _miniStats, _miniSquares, _miniBoard, _miniRows;
+        private VisualElement _homeMini, _homeMiniStreakRow, _miniStats, _miniSquares, _miniBoard, _miniRows, _miniPast, _miniStrip;
         private Label _homeMiniTitle, _homeMiniSub, _homeMiniStreak;
         private Label _miniHeader, _miniHeadline, _miniMoves, _miniMovesLabel, _miniTime, _miniStreak, _miniDetail, _miniNotice, _miniNextIn, _miniBoardEmpty;
         private Button _homeMiniPlay, _miniOn, _miniShare, _miniRetry, _miniAll;
         private StreakFlame _homeMiniFlame, _miniFlame;
-        private string _shownMiniSquares, _shownMiniRows;
+        private string _shownMiniSquares, _shownMiniRows, _shownMiniStrip;
         private bool _allMiniRows;
         // The best the screen last showed, so a new one gets its moment.
         private int _miniSeen, _miniSeenNumber;
@@ -59,7 +59,17 @@ namespace Ricochet.Client.App
             });
             _miniShare = Click("mini-share", _mini.Share);
             _miniRetry = Click("mini-retry", _mini.Open);
+            _miniPast = _root.Q("mini-past");
+            _miniStrip = _root.Q("mini-strip");
+            Click("mini-see-all", () => OpenPastMini(0));
+            _mini.DayChanged += _daily.RefreshMiniCalendar;
             _daily.PlayerChanging += _mini.ChangePlayer;
+        }
+
+        private void OpenPastMini(int number)
+        {
+            LeavePuzzles();
+            _daily.OpenArchive(_daily.MiniArchive, number);
         }
 
         private bool DailyWaits => _daily.Home.HasData && !_daily.Home.Solved;
@@ -81,7 +91,7 @@ namespace Ricochet.Client.App
         // Each of them borrows the board: only one at a time.
         private void LeavePuzzles()
         {
-            if (_daily.State.IsActive || _daily.Archive.IsOpen)
+            if (_daily.State.IsActive || _daily.Shown.IsOpen)
                 _daily.Close(backToPractice: true);
             _rated.Close(backToPractice: true);
             _mini.Close(backToPractice: true);
@@ -151,6 +161,7 @@ namespace Ricochet.Client.App
             _miniNotice.text = _mini.Notice ?? "";
             Display(_miniNotice, _miniNotice.text.Length > 0);
             ShowMiniLeaderboard(mini, solved, error, loading);
+            ShowStrip(_daily.MiniArchive, _miniPast, _miniStrip, OpenPastMini, error, ref _shownMiniStrip);
             _miniNextIn.text = mini.Stage == DailyStage.Playing ? $"Next mini in {DailyState.Countdown(mini.UntilNext(now))}" : "";
         }
 

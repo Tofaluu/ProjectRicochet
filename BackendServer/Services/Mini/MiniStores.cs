@@ -10,7 +10,7 @@ namespace BackendServer.Services
         /// <summary><see cref="SharedLogic.BoardCodec"/> bytes.</summary>
         public byte[] Board { get; set; } = Array.Empty<byte>();
 
-        /// <summary><see cref="SharedLogic.MoveCodec"/> bytes of a shortest solution (never sent to players).</summary>
+        /// <summary><see cref="SharedLogic.MoveCodec"/> bytes of a shortest solution (sent to players only once its day is over).</summary>
         public byte[] Shortest { get; set; } = Array.Empty<byte>();
 
         public DateTime CreatedUtc { get; set; }
@@ -53,6 +53,42 @@ namespace BackendServer.Services
         }
     }
 
+    /// <summary>
+    /// One player on a past mini played after its day (<c>mini_archive</c>), kept apart from <see cref="MiniEntryRecord"/> like
+    /// the daily's <see cref="DailyArchiveRecord"/>.
+    /// </summary>
+    public class MiniArchiveRecord
+    {
+        public int Number { get; set; }
+        public string GuestId { get; set; } = "";
+        public DateTime OpenedUtc { get; set; }
+
+        /// <summary>0 until solved.</summary>
+        public int BestMoves { get; set; }
+        public byte[]? BestSolution { get; set; }
+        public DateTime? SolvedUtc { get; set; }
+
+        /// <summary>When the player looked at the shortest solution (null = never).</summary>
+        public DateTime? SawSolutionUtc { get; set; }
+
+        public MiniArchiveRecord As(string guestId) => new()
+        {
+            Number = Number, GuestId = guestId, OpenedUtc = OpenedUtc, BestMoves = BestMoves, BestSolution = BestSolution,
+            SolvedUtc = SolvedUtc, SawSolutionUtc = SawSolutionUtc,
+        };
+
+        /// <summary>Takes over another guest's play of the same day: the better solve, the earlier look at the solution.</summary>
+        public void Merge(MiniArchiveRecord other)
+        {
+            if (other.BestMoves > 0 && (BestMoves == 0 || other.BestMoves < BestMoves))
+                (BestMoves, BestSolution, SolvedUtc) = (other.BestMoves, other.BestSolution, other.SolvedUtc);
+            if (other.OpenedUtc < OpenedUtc)
+                OpenedUtc = other.OpenedUtc;
+            if (SawSolutionUtc == null || other.SawSolutionUtc < SawSolutionUtc)
+                SawSolutionUtc = other.SawSolutionUtc;
+        }
+    }
+
     /// <summary>Where the minis live: PostgreSQL in production, memory otherwise.</summary>
     public interface IMiniStore : IGuestStore
     {
@@ -68,6 +104,13 @@ namespace BackendServer.Services
         /// <summary>The day's best results (fewest moves, then fastest) and how many solved it.</summary>
         Task<(IReadOnlyList<MiniEntryRecord> Top, int Players)> GetLeaderboardAsync(int number, int count);
         Task<int> GetRankAsync(int number, int moves, double seconds);
+
+        /// <summary>The minis up to a day, oldest first, with their shortest lengths.</summary>
+        Task<IReadOnlyList<(int Number, int ShortestLength)>> GetLengthsAsync(int upTo);
+        Task<IReadOnlyList<MiniEntryRecord>> GetEntriesAsync(string guestId);
+        Task<IReadOnlyList<MiniArchiveRecord>> GetArchiveAsync(string guestId);
+        Task<MiniArchiveRecord?> GetArchiveEntryAsync(int number, string guestId);
+        Task SaveArchiveEntryAsync(MiniArchiveRecord entry);
     }
 
     public sealed class InMemoryMiniStore : IMiniStore
@@ -75,6 +118,7 @@ namespace BackendServer.Services
         private readonly object _gate = new();
         private readonly Dictionary<int, MiniPuzzleRecord> _puzzles = new();
         private readonly Dictionary<(int Number, string GuestId), MiniEntryRecord> _entries = new();
+        private readonly Dictionary<(int Number, string GuestId), MiniArchiveRecord> _archive = new();
 
         public Task<MiniPuzzleRecord?> GetPuzzleAsync(int number)
         {
@@ -126,6 +170,38 @@ namespace BackendServer.Services
                     && (e.BestMoves < moves || (e.BestMoves == moves && e.BestSeconds < seconds))));
         }
 
+        public Task<IReadOnlyList<(int Number, int ShortestLength)>> GetLengthsAsync(int upTo)
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<(int, int)>>(_puzzles.Values.Where(p => p.Number <= upTo).OrderBy(p => p.Number)
+                    .Select(p => (p.Number, p.Shortest.Length)).ToList());
+        }
+
+        public Task<IReadOnlyList<MiniEntryRecord>> GetEntriesAsync(string guestId)
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<MiniEntryRecord>>(_entries.Values.Where(e => e.GuestId == guestId).Select(e => e.As(guestId)).ToList());
+        }
+
+        public Task<IReadOnlyList<MiniArchiveRecord>> GetArchiveAsync(string guestId)
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<MiniArchiveRecord>>(_archive.Values.Where(e => e.GuestId == guestId).Select(e => e.As(guestId)).ToList());
+        }
+
+        public Task<MiniArchiveRecord?> GetArchiveEntryAsync(int number, string guestId)
+        {
+            lock (_gate)
+                return Task.FromResult(_archive.TryGetValue((number, guestId), out MiniArchiveRecord? entry) ? entry.As(guestId) : null);
+        }
+
+        public Task SaveArchiveEntryAsync(MiniArchiveRecord entry)
+        {
+            lock (_gate)
+                _archive[(entry.Number, entry.GuestId)] = entry.As(entry.GuestId);
+            return Task.CompletedTask;
+        }
+
         public Task<int> MergeGuestAsync(string from, string into)
         {
             lock (_gate)
@@ -137,15 +213,28 @@ namespace BackendServer.Services
                     if (!_entries.TryGetValue((entry.Number, into), out MiniEntryRecord? kept) || entry.IsBetterThan(kept))
                         _entries[(entry.Number, into)] = entry.As(into);
                 }
-                return Task.FromResult(moved.Count);
+                List<MiniArchiveRecord> plays = _archive.Values.Where(e => e.GuestId == from).ToList();
+                foreach (MiniArchiveRecord play in plays)
+                {
+                    _archive.Remove((play.Number, from));
+                    if (_archive.TryGetValue((play.Number, into), out MiniArchiveRecord? kept))
+                        kept.Merge(play);
+                    else
+                        _archive[(play.Number, into)] = play.As(into);
+                }
+                return Task.FromResult(moved.Count + plays.Count);
             }
         }
 
         public Task DeleteGuestAsync(string guestId)
         {
             lock (_gate)
+            {
                 foreach (var key in _entries.Keys.Where(k => k.GuestId == guestId).ToList())
                     _entries.Remove(key);
+                foreach (var key in _archive.Keys.Where(k => k.GuestId == guestId).ToList())
+                    _archive.Remove(key);
+            }
             return Task.CompletedTask;
         }
     }
@@ -212,11 +301,49 @@ namespace BackendServer.Services
                 && (e.BestMoves < moves || (e.BestMoves == moves && e.BestSeconds < seconds)));
         }
 
+        public async Task<IReadOnlyList<(int Number, int ShortestLength)>> GetLengthsAsync(int upTo)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            var rows = await db.MiniPuzzles.Where(p => p.Number <= upTo).OrderBy(p => p.Number)
+                .Select(p => new { p.Number, p.Shortest.Length }).ToListAsync();
+            return rows.Select(r => (r.Number, r.Length)).ToList();
+        }
+
+        public async Task<IReadOnlyList<MiniEntryRecord>> GetEntriesAsync(string guestId)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.MiniEntries.AsNoTracking().Where(e => e.GuestId == guestId).ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<MiniArchiveRecord>> GetArchiveAsync(string guestId)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.MiniArchive.AsNoTracking().Where(e => e.GuestId == guestId).ToListAsync();
+        }
+
+        public async Task<MiniArchiveRecord?> GetArchiveEntryAsync(int number, string guestId)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.MiniArchive.AsNoTracking().FirstOrDefaultAsync(e => e.Number == number && e.GuestId == guestId);
+        }
+
+        public async Task SaveArchiveEntryAsync(MiniArchiveRecord entry)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            MiniArchiveRecord? stored = await db.MiniArchive.FindAsync(entry.Number, entry.GuestId);
+            if (stored == null)
+                db.MiniArchive.Add(entry);
+            else
+                db.Entry(stored).CurrentValues.SetValues(entry);
+            await db.SaveChangesAsync();
+        }
+
         public async Task<int> MergeGuestAsync(string from, string into)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
             List<MiniEntryRecord> moved = await db.MiniEntries.Where(e => e.GuestId == from).ToListAsync();
-            if (moved.Count == 0)
+            List<MiniArchiveRecord> plays = await db.MiniArchive.Where(e => e.GuestId == from).ToListAsync();
+            if (moved.Count + plays.Count == 0)
                 return 0;
             Dictionary<int, MiniEntryRecord> kept = await db.MiniEntries.Where(e => e.GuestId == into).ToDictionaryAsync(e => e.Number);
             foreach (MiniEntryRecord entry in moved)
@@ -227,14 +354,24 @@ namespace BackendServer.Services
                 else if (entry.IsBetterThan(mine))
                     db.Entry(mine).CurrentValues.SetValues(entry.As(into));
             }
+            Dictionary<int, MiniArchiveRecord> keptPlays = await db.MiniArchive.Where(e => e.GuestId == into).ToDictionaryAsync(e => e.Number);
+            foreach (MiniArchiveRecord play in plays)
+            {
+                db.MiniArchive.Remove(play);
+                if (keptPlays.TryGetValue(play.Number, out MiniArchiveRecord? mine))
+                    mine.Merge(play);
+                else
+                    db.MiniArchive.Add(play.As(into));
+            }
             await db.SaveChangesAsync(); // one transaction
-            return moved.Count;
+            return moved.Count + plays.Count;
         }
 
         public async Task DeleteGuestAsync(string guestId)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
             await db.MiniEntries.Where(e => e.GuestId == guestId).ExecuteDeleteAsync();
+            await db.MiniArchive.Where(e => e.GuestId == guestId).ExecuteDeleteAsync();
         }
     }
 }

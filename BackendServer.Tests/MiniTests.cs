@@ -139,4 +139,60 @@ public class MiniTests
         await store.DeleteGuestAsync(Alice);
         Assert.Empty(await store.GetSolvedNumbersAsync(Alice, 1, 9));
     });
+
+    [Fact]
+    public Task PastMinisAreKeptApartFromTheDay() => OnBothStores(async store =>
+    {
+        var (mini, time) = Create(store);
+        DailyPuzzleInfo first = await mini.GetAsync(Alice);
+        byte[] shortest = Shortest(first), longer = MoveCodec.Encode(LobbyHarness.LongerSolution(BoardCodec.Decode(first.Board)));
+        await mini.SubmitAsync(Alice, 1, longer);
+
+        // Today's never comes out of the archive, nor its solution.
+        await Assert.ThrowsAsync<HubException>(() => mini.GetPastAsync(Alice, 1));
+        await Assert.ThrowsAsync<HubException>(() => mini.ShowSolutionAsync(Alice, 1));
+        await Assert.ThrowsAsync<HubException>(() => mini.SubmitPastAsync(Alice, 1, shortest));
+
+        time.Advance(TimeSpan.FromDays(1));
+        await mini.GetAsync(Bob);
+        await mini.EnsurePuzzleAsync(3); // made ahead of time
+        foreach (int number in new[] { 0, 2, 3 })
+        {
+            await Assert.ThrowsAsync<HubException>(() => mini.GetPastAsync(Bob, number));
+            await Assert.ThrowsAsync<HubException>(() => mini.ShowSolutionAsync(Bob, number));
+        }
+
+        DailyPastInfo past = await mini.GetPastAsync(Bob, 1);
+        Assert.Equal(first.Board, past.Board);
+        Assert.Equal((first.ShortestLength, false, 1), (past.ShortestLength, past.Opened, past.Players));
+        await Assert.ThrowsAsync<HubException>(() => mini.SubmitPastAsync(Bob, 1, shortest[..^1]));
+        Assert.True((await mini.SubmitPastAsync(Bob, 1, longer)).Improved);
+        Assert.True((await mini.SubmitPastAsync(Bob, 1, shortest)).Improved);
+        DailyPastResult worse = await mini.SubmitPastAsync(Bob, 1, longer);
+        Assert.Equal((false, shortest.Length), (worse.Improved, worse.LaterMoves));
+        Assert.Equal(shortest, (await mini.GetPastAsync(Bob, 1)).LaterSolution);
+
+        Assert.Equal(first.ShortestLength, (await mini.ShowSolutionAsync(Alice, 1)).Moves.Length);
+        past = await mini.GetPastAsync(Alice, 1);
+        Assert.Equal((true, true, longer.Length, 0), (past.SawSolution, past.Opened, past.BestMoves, past.LaterMoves));
+
+        DailyLeaderboard board = await mini.GetLeaderboardAsync(Bob, 1);
+        Assert.Equal((1, 0, longer.Length), (board.Players, board.MyRank, board.Top.Single().Moves));
+        Assert.Equal(0, (await mini.GetStatusAsync(Bob)).Streak);
+
+        DailyCalendar calendar = await mini.GetCalendarAsync(Bob);
+        Assert.Equal(2, calendar.Today);
+        Assert.Equal(new[] { (1, "2026-12-28"), (2, "2026-12-29") }, calendar.Days.Select(d => (d.Number, d.Date)));
+        DailyDay day = calendar.Days[0];
+        Assert.Equal((false, 0, shortest.Length, false), (day.Opened, day.BestMoves, day.LaterMoves, day.SawSolution));
+        Assert.True(calendar.Days[1].Opened);
+
+        // Signing in: the better solve and the look at the solution both stay.
+        await store.MergeGuestAsync(Bob, Alice);
+        day = (await mini.GetCalendarAsync(Alice)).Days[0];
+        Assert.Equal((longer.Length, shortest.Length, true), (day.BestMoves, day.LaterMoves, day.SawSolution));
+        Assert.Empty(await store.GetArchiveAsync(Bob));
+        await store.DeleteGuestAsync(Alice);
+        Assert.Empty(await store.GetArchiveAsync(Alice));
+    });
 }

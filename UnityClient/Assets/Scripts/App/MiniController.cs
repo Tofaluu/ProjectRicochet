@@ -29,6 +29,9 @@ namespace Ricochet.Client.App
         public DailyState State { get; private set; } = new DailyState();
         public HomeMini Home { get; private set; } = new HomeMini();
 
+        /// <summary>The day's mini is being loaded or was solved: its calendar is out of date.</summary>
+        public event Action DayChanged;
+
         public bool ShowingBoard => State.Stage == DailyStage.Playing && Scratchpad.Session.Round == State.Round;
         public bool SendingSlowly => State.Submitting && Time.time > _sentAt + SlowSend;
         /// <summary>For a moment after a solve that isn't shorter than the best: what to say, else null.</summary>
@@ -122,6 +125,7 @@ namespace Ricochet.Client.App
             }
             DailyState state = State;
             state.BeginLoading();
+            DayChanged?.Invoke();
             try
             {
                 Network.ServerUrl = _game.ServerUrl;
@@ -283,6 +287,7 @@ namespace Ricochet.Client.App
                     return;
                 Remember();
                 RefreshLeaderboard();
+                DayChanged?.Invoke();
                 if (first)
                     UsageTracker.Track("mini_solve");
             }

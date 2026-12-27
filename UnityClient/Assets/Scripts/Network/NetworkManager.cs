@@ -304,6 +304,30 @@ namespace Ricochet.Client.Network
             return await _connection.InvokeAsync<DailyLeaderboard>(HubMethods.GetMiniLeaderboard, guestId, number);
         }
 
+        public async Task<DailyCalendar> GetMiniCalendarAsync(string guestId)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<DailyCalendar>(HubMethods.GetMiniCalendar, guestId);
+        }
+
+        public async Task<DailyPastInfo> GetPastMiniAsync(string guestId, int number)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<DailyPastInfo>(HubMethods.GetPastMini, guestId, number);
+        }
+
+        public async Task<DailyPastResult> SubmitPastMiniAsync(string guestId, int number, IReadOnlyList<Move> moves)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<DailyPastResult>(HubMethods.SubmitPastMini, guestId, number, MoveCodec.Encode(moves));
+        }
+
+        public async Task<DailySolution> ShowMiniSolutionAsync(string guestId, int number)
+        {
+            await EnsureConnectedAsync();
+            return await _connection.InvokeAsync<DailySolution>(HubMethods.ShowMiniSolution, guestId, number);
+        }
+
         public async Task<double> PauseMiniAsync(string guestId, int number)
         {
             await EnsureConnectedAsync();
