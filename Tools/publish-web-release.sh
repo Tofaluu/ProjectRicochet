@@ -11,7 +11,7 @@ bundle="$stage/bundle"
 mkdir "$bundle"
 tar -xzf - -C "$bundle"
 
-for file in index.html privacy.html sw.js manifest.webmanifest icon-192.png icon-512.png preview.png Build/WebGL.loader.js Build/WebGL.framework.js.gz Build/WebGL.data.gz Build/WebGL.wasm.gz; do
+for file in index.html privacy.html sw.js manifest.webmanifest icon-192.png icon-512.png preview.png Build/WebGL.loader.js Build/WebGL.framework.js.br Build/WebGL.data.br Build/WebGL.wasm.br; do
     if [[ ! -s "$bundle/$file" ]]; then
         echo "Missing build file: $file" >&2
         exit 1

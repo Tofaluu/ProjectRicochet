@@ -8,11 +8,13 @@ SITE="${1:-https://ricochet.thomasliu.dev}"
 WAIT="${2:-40}"
 
 check() {
-  local page release
+  local page release code
   page="$(curl -fsS -m 20 "$SITE/")" || { echo "The page doesn't load"; return 1; }
   release="$(grep -oE 'releases/[0-9a-f]+' <<< "$page" | head -1)"
   [ -n "$release" ] || { echo "The page has no game in it"; return 1; }
-  curl -fsS -m 20 -I -o /dev/null "$SITE/$release/Build/WebGL.wasm.gz" || { echo "The game's files don't load"; return 1; }
+  code="$(grep -oE 'Build/[A-Za-z.]+\.wasm\.(br|gz)' <<< "$page" | head -1)"
+  [ -n "$code" ] || { echo "The page has no game code in it"; return 1; }
+  curl -fsS -m 20 -I -o /dev/null "$SITE/$release/$code" || { echo "The game's files don't load"; return 1; }
   curl -fsS -m 20 -X POST -d '' "$SITE/gamehub/negotiate?negotiateVersion=1" | grep -q connectionToken \
     || { echo "The game server doesn't answer"; return 1; }
 }
