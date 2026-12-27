@@ -907,7 +907,9 @@ namespace BackendServer.Services
                         ? _options.ShortestReplayStepSeconds
                         : _options.ReplayStepSeconds,
                     ReplayPauseSeconds = _options.ReplayPauseSeconds,
-                    SolvedPauseSeconds = endedBySolution ? _options.SolvedPauseSeconds : 0,
+                    SolvedPauseSeconds = !endedBySolution ? 0
+                        : IsShortest(lobby.BestMoves, lobby.Shortest?.Length) ? Math.Max(_options.SolvedPauseSeconds, SolvedSeconds(lobby.BestMoves.Length))
+                        : _options.SolvedPauseSeconds,
                     MatchWinnerName = matchWinner,
                     OutOfTime = outOfTime,
                     Record = new RoundRecord
@@ -938,7 +940,7 @@ namespace BackendServer.Services
 
             try
             {
-                await Task.Delay(ReplayDuration(result) + TimeSpan.FromSeconds(_options.AfterReplaySeconds), _time, skip.Token);
+                await Task.Delay(ReplayDuration(result) + AfterReplay(result), _time, skip.Token);
             }
             catch (OperationCanceledException)
             {
@@ -993,6 +995,20 @@ namespace BackendServer.Services
                 seconds += result.ReplayPauseSeconds + shortest * result.ShortestReplayStepSeconds;
             return TimeSpan.FromSeconds(seconds);
         }
+
+        // A shortest solve's replay ends on its tune, which outlasts the usual pause.
+        private TimeSpan AfterReplay(RoundResult result)
+        {
+            double seconds = _options.AfterReplaySeconds;
+            if (IsShortest(result.WinnerMoves, result.ShortestMoves.Length))
+                seconds = Math.Max(seconds, SolvedSeconds(result.WinnerMoves.Length) - result.ReplayStepSeconds);
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        private static bool IsShortest(byte[] moves, int? shortest) => moves.Length > 0 && moves.Length <= shortest;
+
+        // From the last move setting off (its slide takes up to about 0.5 s) to the end of the tune.
+        private static double SolvedSeconds(int moves) => 0.5 + SolveChime.Seconds(moves);
 
         /// <summary>The next board, once it's this lobby's turn to search; null if everyone has left by then.</summary>
         private async Task<PreparedRound?> PrepareRoundAsync(Lobby lobby, MatchSettings settings)

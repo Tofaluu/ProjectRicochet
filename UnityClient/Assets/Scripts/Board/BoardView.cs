@@ -1457,7 +1457,9 @@ namespace Ricochet.Client.Board
             AddChord(Time.time + 0.08f, _recording);
         }
 
-        private const float TuneVolume = 0.6f, TuneRing = 0.6f;
+        private const float TuneVolume = 0.6f;
+        private const float TileLead = 0.06f; // a tile grows for 0.1 s and sound comes out a little late: this has it lit as its note is heard
+        private bool _tuneOpens; // the burst's note is still to come
 
         private void AddTile(float at, GridPos cell, RobotColor robot, Landing landing) =>
             _tune.Add((at, BoardScale.Note(cell, _target.Position), robot, TuneVolume, false, cell, landing));
@@ -1470,8 +1472,9 @@ namespace Ricochet.Client.Board
             {
                 _tune.Add((start + note.At, note.Pitch, note.Robot, TuneVolume * note.Volume, note.Rings,
                     note.Move < 0 ? (GridPos?)null : _stops[note.Move].At, solve));
-                _tuneEnds = start + note.At + TuneRing;
+                _tuneEnds = start + note.At + SolveChime.Ring;
             }
+            _tuneOpens = true;
         }
 
         // Up from the home note: the fifth, the octave, the third above it.
@@ -1492,15 +1495,33 @@ namespace Ricochet.Client.Board
             foreach (var coming in _tune)
                 if (coming.Rings && BoardSounds.WarmRinging(coming.Note, coming.Robot))
                     break; // one a frame
+            bool opened = false;
             for (int i = 0; i < _tune.Count; i++)
             {
-                if (time < _tune[i].At)
+                (float due, int note, RobotColor robot, float volume, bool rings, GridPos? lights, Landing landing) = _tune[i];
+                if (lights.HasValue && time >= due - TileLead)
+                {
+                    PlayTile(lights.Value, robot, 0f, 0.95f);
+                    _tune[i] = (due, note, robot, volume, rings, null, landing);
+                }
+                if (time < due)
                     continue;
-                (_, int note, RobotColor robot, float volume, bool rings, GridPos? lights, _) = _tune[i];
                 _tune.RemoveAt(i--);
                 PlayNote(note, robot, volume, rings);
-                if (lights.HasValue)
-                    PlayTile(lights.Value, robot, 0f, 0.95f);
+                opened |= _tuneOpens;
+            }
+            if (opened)
+            {
+                // The burst's frame is a slow one, so its note is heard late: the rest keep their distance from it.
+                _tuneOpens = false;
+                float late = Mathf.Clamp((float)(Time.realtimeSinceStartupAsDouble - Time.unscaledTimeAsDouble), 0f, 0.15f);
+                for (int i = 0; i < _tune.Count; i++)
+                {
+                    var coming = _tune[i];
+                    coming.At += late;
+                    _tune[i] = coming;
+                }
+                _tuneEnds += late;
             }
             for (int i = _lit.Count - 1; i >= 0; i--)
             {

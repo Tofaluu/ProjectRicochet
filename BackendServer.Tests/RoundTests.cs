@@ -46,7 +46,7 @@ public class RoundTests
     }
 
     [Fact]
-    public async Task TheReplaysFinalPosition_StaysUpASecond_BeforeTheCountdown()
+    public async Task TheReplaysTune_EndsBeforeTheCountdown()
     {
         var (h, alice, bob) = await TwoPlayerMatch();
         await alice.SubmitShortestAsync();
@@ -55,10 +55,13 @@ public class RoundTests
         // The shortest solution ended the round at once: a moment for its slide and burst, then the winner's
         // replay only (it is the shortest): a pause, then one step per move.
         RoundResult result = bob.LastResult;
-        Assert.Equal(h.Options.SolvedPauseSeconds, result.SolvedPauseSeconds);
+        int moves = MoveCodec.Decode(result.WinnerMoves).Length;
+        double tune = 0.5 + SolveChime.Seconds(moves);
+        Assert.Equal(Math.Max(h.Options.SolvedPauseSeconds, tune), result.SolvedPauseSeconds);
         double replay = result.SolvedPauseSeconds + result.ReplayPauseSeconds
-            + MoveCodec.Decode(result.WinnerMoves).Length * result.ReplayStepSeconds;
-        await h.AdvanceAsync(replay + h.Options.AfterReplaySeconds - 0.25);
+            + moves * result.ReplayStepSeconds;
+        // The replay's tune ends before the countdown starts.
+        await h.AdvanceAsync(replay + Math.Max(h.Options.AfterReplaySeconds, tune - result.ReplayStepSeconds) - 0.25);
         Assert.Equal(1, bob.Count(HubMethods.RoundCountdown));
         await h.AdvanceUntil(() => bob.Count(HubMethods.RoundCountdown) == 2, "the countdown", stepSeconds: 0.1, maxSeconds: 1);
     }

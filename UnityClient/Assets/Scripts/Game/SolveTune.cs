@@ -31,7 +31,7 @@ namespace Ricochet.Client.Game
         }
 
         private const int Lowest = -4, Highest = 5;
-        private const float Beat = 0.4f;
+        private const float Beat = SolveChime.Beat;
 
         /// <summary>The notes in the order they sound; <paramref name="width"/> is the board's, for what counts as a long slide.</summary>
         public static List<Note> Of(IReadOnlyList<(RobotColor Robot, GridPos From, GridPos At)> moves, GridPos target, int width)
@@ -68,7 +68,7 @@ namespace Ricochet.Client.Game
         // The burst's place, then every move's: spread evenly over a whole number of half bars, so both ends fall on a strong beat.
         private static List<(int Beat, float Within)> Places(int count)
         {
-            int beats = count <= 2 ? 2 : count <= 10 ? 4 : 6, each = count / beats, extra = count % beats;
+            int beats = SolveChime.Beats(count), each = count / beats, extra = count % beats;
             var places = new List<(int, float)>();
             for (int beat = 0; beat < beats; beat++)
             {
