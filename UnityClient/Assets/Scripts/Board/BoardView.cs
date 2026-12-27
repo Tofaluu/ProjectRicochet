@@ -1195,7 +1195,7 @@ namespace Ricochet.Client.Board
         }
 
         /// <summary>When the board is done celebrating the solve on it; 0 = there's none (yet).</summary>
-        public float CelebrationEnds => float.IsInfinity(_reachedAt) ? 0f : _reachedAt + _reachSeconds;
+        public float CelebrationEnds => float.IsInfinity(_reachedAt) ? 0f : Mathf.Max(_reachedAt + _reachSeconds, _tuneEnds);
 
         /// <summary>When the frame is fully painted and only the last tiles still fade; 0 = no celebration (yet).</summary>
         public float FramePainted => float.IsInfinity(_reachedAt) ? 0f : _reachedAt + _reachSeconds * FrameFull;
@@ -1288,7 +1288,7 @@ namespace Ricochet.Client.Board
         /// The server says the solve on the board is the shortest. Usually that's while the robot still slides in; after it
         /// landed, the normal wave carries on from where it is as the big one.
         /// </summary>
-        public void ConfirmShortest(List<(RobotColor Robot, GridPos At)> stops)
+        public void ConfirmShortest(List<(RobotColor Robot, GridPos From, GridPos At)> stops)
         {
             _stops = stops;
             if (float.IsInfinity(_reachedAt))
@@ -1335,6 +1335,7 @@ namespace Ricochet.Client.Board
             _grand = _shortest;
             _shortest = false;
             _reachSeconds = ReachSeconds;
+            _tuneEnds = 0f;
             if (_grand)
             {
                 _reachSeconds = GrandSeconds();
@@ -1410,8 +1411,9 @@ namespace Ricochet.Client.Board
         private const float LitSeconds = 0.5f;
         // Tiles lit by the note they just played, and the notes still to come after a solve.
         private readonly List<(SpriteRenderer Tile, float At, Color Color)> _lit = new List<(SpriteRenderer, float, Color)>();
-        private readonly List<(float At, GridPos Cell, int Above, RobotColor Robot, Landing Landing)> _tune =
-            new List<(float, GridPos, int, RobotColor, Landing)>();
+        private readonly List<(float At, int Note, RobotColor Robot, float Volume, GridPos? Lights, Landing Landing)> _tune =
+            new List<(float, int, RobotColor, float, GridPos?, Landing)>();
+        private float _tuneEnds; // a long solve's tune outlasts the wave
 
         // A slide plays the tiles it passes, like a stick along a xylophone; sliding back plays them the other way.
         private void CrossTiles(RobotColor color, RobotVisual robot, Vector3 at)
@@ -1431,10 +1433,10 @@ namespace Ricochet.Client.Board
             }
         }
 
-        private void PlayTile(GridPos cell, RobotColor robot, float volume, float light, int above = 0)
+        private void PlayTile(GridPos cell, RobotColor robot, float volume, float light)
         {
             if (volume > 0f)
-                Play(BoardSounds.Note(Mathf.Min(BoardScale.Note(cell, _target.Position) + above, BoardScale.Highest), robot), volume);
+                PlayNote(BoardScale.Note(cell, _target.Position), robot, volume);
             if (light <= 0f)
                 return;
             Color colour = robot == RobotColor.Yellow ? WaveGold : Colors.RobotColor(robot);
@@ -1451,22 +1453,25 @@ namespace Ricochet.Client.Board
                 return;
             }
             if (!PlayerSettings.MusicalBoard) // else the landing has just played it
-                _tune.Add((Time.time, _target.Position, 0, _recording.Robot, _recording));
+                AddTile(Time.time, _target.Position, _recording.Robot, _recording);
             AddChord(Time.time + 0.08f, _recording);
         }
 
-        private const float TuneDelay = 0.35f, TuneGap = 0.17f, TuneSeconds = 1.6f;
+        private const float TuneDelay = 0.35f, TuneVolume = 0.6f, TuneRing = 0.3f;
+
+        private void AddTile(float at, GridPos cell, RobotColor robot, Landing landing) =>
+            _tune.Add((at, BoardScale.Note(cell, _target.Position), robot, TuneVolume, cell, landing));
 
         private void PlayTune(Landing solve)
         {
             _tune.Clear();
-            float at = Time.time + TuneDelay, gap = Mathf.Min(TuneGap, TuneSeconds / Mathf.Max(1, _stops.Count));
-            foreach ((RobotColor robot, GridPos stop) in _stops)
+            float start = Time.time + TuneDelay;
+            foreach (SolveTune.Note note in SolveTune.Of(_stops, _target.Position, _round.Grid.Width))
             {
-                _tune.Add((at, stop, 0, robot, solve));
-                at += gap;
+                _tune.Add((start + note.At, note.Pitch, note.Robot, TuneVolume * note.Volume,
+                    note.Move < 0 ? (GridPos?)null : _stops[note.Move].At, solve));
+                _tuneEnds = start + note.At + TuneRing;
             }
-            AddChord(at, solve);
         }
 
         // Up from the home note: the fifth, the octave, the third above it.
@@ -1474,10 +1479,11 @@ namespace Ricochet.Client.Board
         {
             RobotColor robot = solve != null ? solve.Robot : _selected;
             // A home note near the top has no room above it: the same chord an octave down.
-            int down = BoardScale.Note(_target.Position, _target.Position) + 7 > BoardScale.Highest ? -5 : 0;
-            _tune.Add((at, _target.Position, 3 + down, robot, solve));
-            _tune.Add((at + 0.08f, _target.Position, 5 + down, robot, solve));
-            _tune.Add((at + 0.16f, _target.Position, 7 + down, robot, solve));
+            int home = BoardScale.Note(_target.Position, _target.Position);
+            if (home + 7 > BoardScale.Highest)
+                home -= 5;
+            for (int i = 0; i < 3; i++)
+                _tune.Add((at + 0.08f * i, home + 3 + 2 * i, robot, TuneVolume, null, solve));
         }
 
         private void PlayMusic(float time)
@@ -1487,9 +1493,11 @@ namespace Ricochet.Client.Board
             {
                 if (time < _tune[i].At)
                     continue;
-                (_, GridPos cell, int above, RobotColor robot, _) = _tune[i];
+                (_, int note, RobotColor robot, float volume, GridPos? lights, _) = _tune[i];
                 _tune.RemoveAt(i--);
-                PlayTile(cell, robot, 0.6f, above == 0 ? 0.95f : 0f, above);
+                PlayNote(note, robot, volume);
+                if (lights.HasValue)
+                    PlayTile(lights.Value, robot, 0f, 0.95f);
             }
             for (int i = _lit.Count - 1; i >= 0; i--)
             {
@@ -1736,7 +1744,7 @@ namespace Ricochet.Client.Board
                 _rewindShakeEnd = time + hold;
             }
             if (PlayerSettings.MusicalBoard)
-                _tune.Add((robot.RewindEnd, WorldToCell(landing.At), 0, landing.Robot, landing)); // the run back starts on its note
+                AddTile(robot.RewindEnd, WorldToCell(landing.At), landing.Robot, landing); // the run back starts on its note
             // Its sounds backwards, at the rewind's speed, each ending as the robot sets off back (where it began).
             foreach ((AudioClip clip, float volume) in landing.Sounds)
             {
@@ -1802,9 +1810,9 @@ namespace Ricochet.Client.Board
         public void MarkNotShorter() => _notShorter = true;
 
         /// <summary>The solve that's sliding in is the shortest possible: the whole board celebrates when it lands.</summary>
-        public void MarkShortest(List<(RobotColor Robot, GridPos At)> stops) => (_shortest, _stops) = (true, stops);
+        public void MarkShortest(List<(RobotColor Robot, GridPos From, GridPos At)> stops) => (_shortest, _stops) = (true, stops);
 
-        private List<(RobotColor Robot, GridPos At)> _stops = new List<(RobotColor, GridPos)>(); // the shortest solve's, for its tune
+        private List<(RobotColor Robot, GridPos From, GridPos At)> _stops = new List<(RobotColor, GridPos, GridPos)>(); // the shortest solve's, for its tune
 
         private void Play(AudioClip clip, float volume)
         {
