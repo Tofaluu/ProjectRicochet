@@ -32,10 +32,11 @@ namespace Ricochet.Client.Game
             };
         }
 
-        public string Title => Solved ? $"Mini solved in {_status.BestMoves}" : "Mini daily";
+        // Phones: beside "Keep going" there's only room for the short title, so the line under it has the result.
+        public string Title(bool narrow) => Solved && (Perfect || !narrow) ? $"Mini solved in {_status.BestMoves}" : "Mini daily";
 
         public string Subline(bool narrow) => Perfect ? $"Perfect · {DailyState.Clock(_status.BestSeconds)}"
-            : Solved ? "It can be shorter" : narrow ? "Three robots" : "Small board, three robots";
+            : Solved ? (narrow ? $"Solved in {_status.BestMoves}" : "It can be shorter") : narrow ? "Three robots" : "Small board, three robots";
 
         public string StreakLine => Streak == 1 ? "1 day" : $"{Streak} days";
     }

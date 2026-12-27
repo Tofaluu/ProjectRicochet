@@ -635,12 +635,12 @@ namespace Ricochet.Client.Board
             }
         }
 
-        /// <summary>The number on the centre block: moves made, or a replay's so far (0 = blank).</summary>
+        /// <summary>The number on the centre block: moves made, or a replay's so far.</summary>
         public void ShowMoves(int moves)
         {
             if (_counter == null)
                 return;
-            string text = moves > 0 ? moves.ToString() : "";
+            string text = moves.ToString();
             if (_counter.text == text)
                 return;
             _counter.text = _counterShadow.text = text;
@@ -1800,7 +1800,6 @@ namespace Ricochet.Client.Board
             CreateRounded("Block", 0.25f, Walnut, centre, size - new Vector2(0.14f, 0.14f), BlockOrder);
             centre += new Vector3(0f, 0.04f);
             CreateRounded("Block Top", 0.2f, WalnutTop, centre, size - new Vector2(0.3f, 0.3f), BlockTopOrder);
-            // The move counter: empty until the first move, so it isn't taken for a goal.
             _counterShadow = CreateCounter("Move Counter Shadow", new Color(0f, 0f, 0f, 0.45f), centre + new Vector3(0f, -0.05f), TargetGlowOrder);
             _counter = CreateCounter("Move Counter", CounterColor, centre, TargetOutlineOrder);
         }

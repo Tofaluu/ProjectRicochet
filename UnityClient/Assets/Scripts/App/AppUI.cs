@@ -403,9 +403,9 @@ namespace Ricochet.Client.App
 
             VisualElement settingsList = _root.Q("settings-list");
             AddSwitch(AddRow(settingsList), "Sound  (M)", () => !PlayerSettings.Muted, () => PlayerSettings.Muted = !PlayerSettings.Muted);
-            AddSwitch(AddRow(settingsList), "Musical board", () => PlayerSettings.MusicalBoard, () => PlayerSettings.MusicalBoard = !PlayerSettings.MusicalBoard);
+            AddSwitch(AddRow(settingsList), "Notes on every move", () => PlayerSettings.MusicalBoard, () => PlayerSettings.MusicalBoard = !PlayerSettings.MusicalBoard);
             AddSwitch(AddRow(settingsList), "Move dots", () => PlayerSettings.MovePreview, () => PlayerSettings.MovePreview = !PlayerSettings.MovePreview);
-            AddSwitch(AddRow(settingsList), "Big burst", () => PlayerSettings.BigBurst, () => PlayerSettings.BigBurst = !PlayerSettings.BigBurst);
+            AddSwitch(AddRow(settingsList), "Big win explosion", () => PlayerSettings.BigBurst, () => PlayerSettings.BigBurst = !PlayerSettings.BigBurst);
             AddSwitch(AddRow(settingsList), "Dashed selection ring", () => PlayerSettings.DashedSelection,
                 () => PlayerSettings.DashedSelection = !PlayerSettings.DashedSelection);
 
@@ -751,6 +751,15 @@ namespace Ricochet.Client.App
             _scrollSetTo = _side.scrollOffset.y;
             _scrollGliding = true;
             e.StopPropagation(); // not the ScrollView's own step-per-event scrolling too
+        }
+
+        // Glides the side panel until the card's top is in view.
+        private void GlideTo(VisualElement card)
+        {
+            float max = Mathf.Max(0f, _side.contentContainer.layout.height - _side.contentViewport.layout.height);
+            _scrollTarget = Mathf.Clamp(card.worldBound.yMin - _side.contentContainer.worldBound.yMin, 0f, max);
+            _scrollSetTo = _side.scrollOffset.y;
+            _scrollGliding = true;
         }
 
         // Eases the side panel towards the wheel's target; dragging the scrollbar meanwhile takes over.
@@ -1759,7 +1768,7 @@ namespace Ricochet.Client.App
             for (int i = 0; i < 7; i++)
             {
                 WeekBar bar = week[i];
-                _homeBars[i].style.height = 8f + bar.Moves * 4.6f;
+                _homeBars[i].style.height = 8f + bar.Moves * 3.4f; // 16 moves and the pawn on top still fit the week
                 for (int k = 0; k < BarKinds.Length; k++)
                     _homeBars[i].EnableInClassList("home-bar--" + BarKinds[k], (int)bar.Kind == k);
                 _homeLetters[i].text = bar.Letter;
@@ -2071,6 +2080,8 @@ namespace Ricochet.Client.App
 
             bool solved = !done && _tutorial.Solved && !celebrating;
             _tutorialSkip.style.display = done ? DisplayStyle.None : DisplayStyle.Flex;
+            // Nothing left to skip beside "Done"; its room stays, so the card keeps its height.
+            _tutorialSkip.style.visibility = _tutorial.Solved && _tutorial.Lesson == TutorialState.LessonCount ? Visibility.Hidden : Visibility.Visible;
             _tutorialShowMe.style.display = !done && !celebrating && _tutorial.CanShowMe ? DisplayStyle.Flex : DisplayStyle.None;
             _tutorialNext.style.display = solved ? DisplayStyle.Flex : DisplayStyle.None;
             keyGroup.EnableInClassList("has-button", _tutorialNext.style.display == DisplayStyle.Flex || _tutorialShowMe.style.display == DisplayStyle.Flex);

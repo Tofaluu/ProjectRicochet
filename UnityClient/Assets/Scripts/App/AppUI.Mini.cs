@@ -92,7 +92,7 @@ namespace Ricochet.Client.App
             HomeMini home = _mini.Home;
             if (Current == Screen.Home && !_tutorial.IsActive)
                 _mini.RefreshStatus();
-            _homeMiniTitle.text = home.Title;
+            _homeMiniTitle.text = home.Title(Compact);
             _homeMiniSub.text = home.Subline(Compact);
             _homeMini.EnableInClassList("is-perfect", home.Perfect);
             _homeMiniPlay.text = home.Solved ? "Keep going" : "Play";

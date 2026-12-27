@@ -260,7 +260,12 @@ namespace Ricochet.Client.App
         {
             Label goal = _root.Q<Label>(card + "-goal"), line = _root.Q<Label>(card + "-line");
             VisualElement list = _root.Q(card + "-list");
-            Button toggle = Click(card + "-toggle", () => _settingsOpen = !_settingsOpen);
+            Button toggle = Click(card + "-toggle", () =>
+            {
+                _settingsOpen = !_settingsOpen;
+                if (_settingsOpen) // they open below the fold on laptops; wait for their layout
+                    list.schedule.Execute(() => GlideTo(_root.Q(card))).ExecuteLater(60);
+            });
             _settingRefreshers.Add(() =>
             {
                 MatchSettings s = _game.Match.Settings;

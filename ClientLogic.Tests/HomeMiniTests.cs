@@ -13,11 +13,12 @@ namespace ClientLogic.Tests
         public void SaysHowTodayWent()
         {
             var home = new HomeMini();
-            Assert.Equal(("Mini daily", "Small board, three robots", "Three robots"), (home.Title, home.Subline(false), home.Subline(true)));
+            Assert.Equal(("Mini daily", "Small board, three robots", "Three robots"), (home.Title(false), home.Subline(false), home.Subline(true)));
             home.OnStatus(Status(70, 7, false), 0);
-            Assert.Equal(("Mini solved in 7", "It can be shorter", false), (home.Title, home.Subline(false), home.Perfect));
+            Assert.Equal(("Mini solved in 7", "It can be shorter", false), (home.Title(false), home.Subline(false), home.Perfect));
+            Assert.Equal(("Mini daily", "Solved in 7"), (home.Title(true), home.Subline(true)));
             home.OnStatus(Status(70, 6, true), 0);
-            Assert.Equal(("Mini solved in 6", "Perfect · 0:41", "3 days"), (home.Title, home.Subline(true), home.StreakLine));
+            Assert.Equal(("Mini solved in 6", "Perfect · 0:41", "3 days"), (home.Title(true), home.Subline(true), home.StreakLine));
         }
 
         [Fact]
