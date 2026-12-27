@@ -58,7 +58,7 @@ namespace Ricochet.Client.App
 
         private Label _goalLabel, _goalMeasure, _banner, _boardTip, _overlayCaption, _overlayNumber, _overlayHint;
         private Button _navHome, _navDaily, _navMini, _navPuzzles, _navPlay, _navPractice, _navSettings;
-        private Button _undo, _reset, _newBoard, _shortest, _replayPause;
+        private Button _undo, _reset, _newBoard, _hint, _shortest, _replayPause;
         private readonly Dictionary<Screen, VisualElement> _screens = new Dictionary<Screen, VisualElement>();
         private VisualElement _dailySquares, _dailyRows, _dailyStats, _dailyBoard;
         private Label _dailyHeader, _dailyHeadline, _dailyMoves, _dailyMovesLabel, _dailyTime, _dailyStreak, _dailyDetail, _dailyNotice, _dailyRank, _dailyNext;
@@ -299,6 +299,7 @@ namespace Ricochet.Client.App
             _undo = Click("control-undo", () => Scratchpad.Perform(ControlAction.Undo));
             _reset = Click("control-reset", () => Scratchpad.Perform(ControlAction.Reset));
             _newBoard = Click("control-new", () => Scratchpad.Perform(ControlAction.NewBoard));
+            _hint = Click("control-hint", () => Scratchpad.Perform(ControlAction.Hint));
             _shortest = Click("control-shortest", () => Scratchpad.Perform(ControlAction.Shortest));
             _replayPause = Click("replay-pause", () => Scratchpad.Perform(ControlAction.ReplayPause));
             BindReplay();
@@ -406,6 +407,7 @@ namespace Ricochet.Client.App
             AddSwitch(AddRow(settingsList), "Notes on every move", () => PlayerSettings.MusicalBoard, () => PlayerSettings.MusicalBoard = !PlayerSettings.MusicalBoard);
             AddSwitch(AddRow(settingsList), "Move dots", () => PlayerSettings.MovePreview, () => PlayerSettings.MovePreview = !PlayerSettings.MovePreview);
             AddSwitch(AddRow(settingsList), "Big win explosion", () => PlayerSettings.BigBurst, () => PlayerSettings.BigBurst = !PlayerSettings.BigBurst);
+            AddSwitch(AddRow(settingsList), "Shapes on robots", () => PlayerSettings.RobotShapes, () => PlayerSettings.RobotShapes = !PlayerSettings.RobotShapes);
             AddSwitch(AddRow(settingsList), "Dashed selection ring", () => PlayerSettings.DashedSelection,
                 () => PlayerSettings.DashedSelection = !PlayerSettings.DashedSelection);
 
@@ -1166,7 +1168,7 @@ namespace Ricochet.Client.App
             _dailyRank.style.display = _dailyRank.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _dailyBoardEmpty.style.display = _dailyBoardEmpty.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             ShowStrip(error);
-            _dailyNext.text = daily.Stage == DailyStage.Playing ? $"Next puzzle in {DailyState.Countdown(daily.UntilNext(now))}" : "";
+            _dailyNext.text = daily.Stage == DailyStage.Playing ? $"{(daily.IsPerfect ? "Next puzzle" : "Solution and next puzzle")} in {DailyState.Countdown(daily.UntilNext(now))}" : "";
         }
 
         /// <summary>
@@ -1853,6 +1855,10 @@ namespace Ricochet.Client.App
             _undo.SetEnabled(Scratchpad.CanPerform(ControlAction.Undo));
             _reset.SetEnabled(Scratchpad.CanPerform(ControlAction.Reset));
             _newBoard.SetEnabled(Scratchpad.CanPerform(ControlAction.NewBoard));
+            bool hint = _shortest.style.display == DisplayStyle.Flex && Current == Screen.Practice;
+            _hint.style.display = hint ? DisplayStyle.Flex : DisplayStyle.None;
+            _hint.parent.EnableInClassList("has-hint", hint);
+            _hint.SetEnabled(Scratchpad.CanPerform(ControlAction.Hint));
             _shortest.SetEnabled(Scratchpad.CanPerform(ControlAction.Shortest));
 
             ShowReplayBar();

@@ -507,7 +507,7 @@ namespace Ricochet.Client.Board
                 dot.transform.localScale = new Vector3(0.34f, 0.34f, 1f);
                 // Except the tutorial's suggested stop, which is the one dot worth looking at.
                 bool hot = _hintStop == stops[i] && robot == _hintRobot;
-                dot.color = hot ? Colors.RobotColor(robot) : color;
+                dot.color = hot ? HintColor(robot) : color;
                 if (hot)
                     _hotDot = i;
                 if (hot && stops[i] == _target.Position)
@@ -527,6 +527,9 @@ namespace Ricochet.Client.Board
 
         /// <summary>What acts out the hint (or the robot to pick): a finger, a mouse pointer or nothing.</summary>
         public void ShowPointer(HintPointer kind, bool swipes) => (_pointerKind, _pointerSwipes) = (kind, swipes);
+
+        // Yellow's own colour is lost on the wood.
+        private Color HintColor(RobotColor robot) => robot == RobotColor.Yellow ? WaveGold : Colors.RobotColor(robot);
 
         private bool AimsAtTarget => _hotDot >= 0 && _hintStop.HasValue && _target.Position == _hintStop.Value;
 
@@ -590,7 +593,7 @@ namespace Ricochet.Client.Board
             float length = Vector3.Distance(from, to);
             Vector3 along = length > 0f ? (to - from) / length : Vector3.zero;
             float phase = time * 0.9f % 1f * HintTrailGap;
-            Color tint = show ? Colors.RobotColor(_hintRobot) : Color.clear;
+            Color tint = show ? HintColor(_hintRobot) : Color.clear;
             for (int i = 0; i < _hintTrail.Length; i++)
             {
                 SpriteRenderer dot = _hintTrail[i];
@@ -827,6 +830,9 @@ namespace Ricochet.Client.Board
             public Transform Body;
             public Transform[] Eyes;
             public Transform[] Pupils;
+            // The head it wears: the round one, or its target's shape (PlayerSettings.RobotShapes).
+            public GameObject RoundHead, ShapeHead;
+            public Vector3 EyeShift;
             // Ink outlines around the eyes (null = none), and the face's layout for the style.
             public SpriteRenderer Halo;
             public Color Color;
@@ -929,8 +935,17 @@ namespace Ricochet.Client.Board
             // Seen from above: its dark edge (the thickness), the base, a band, a lighter head with the face.
             CreateSprite("Edge", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.35f), new Vector3(0f, -0.045f), new Vector2(0.9f, 0.9f), RimOrder, robot.Body);
             CreateSprite("Fill", ShapeSprites.Circle, fill, Vector3.zero, new Vector2(0.9f, 0.9f), BodyOrder, robot.Body);
-            CreateSprite("Band", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.2f), new Vector3(0f, 0.03f), new Vector2(0.7f, 0.7f), BandOrder, robot.Body);
-            CreateSprite("Head", ShapeSprites.Circle, Color.Lerp(fill, Color.white, 0.18f), new Vector3(0f, 0.03f), new Vector2(0.6f, 0.6f), HeadOrder, robot.Body);
+            robot.RoundHead = new GameObject("Round Head");
+            robot.RoundHead.transform.SetParent(robot.Body, false);
+            CreateSprite("Band", ShapeSprites.Circle, Color.Lerp(fill, Color.black, 0.2f), new Vector3(0f, 0.03f), new Vector2(0.7f, 0.7f), BandOrder, robot.RoundHead.transform);
+            CreateSprite("Head", ShapeSprites.Circle, Color.Lerp(fill, Color.white, 0.18f), new Vector3(0f, 0.03f), new Vector2(0.6f, 0.6f), HeadOrder, robot.RoundHead.transform);
+            robot.ShapeHead = new GameObject("Shape Head");
+            robot.ShapeHead.transform.SetParent(robot.Body, false);
+            float shape = color == RobotColor.Red ? 0.88f : color == RobotColor.Blue ? 0.9f : color == RobotColor.Green ? 1.18f : 0.97f;
+            CreateSprite("Line", ShapeSprites.TargetOutline(color, ShapeLine), Color.Lerp(fill, Color.black, 0.45f), new Vector3(0f, 0.01f),
+                Vector2.one * shape * (1f + ShapeLine), BandOrder, robot.ShapeHead.transform);
+            CreateSprite("Shape", ShapeSprites.TargetSymbol(color), Color.Lerp(fill, Color.white, 0.42f), new Vector3(0f, 0.01f),
+                Vector2.one * shape, HeadOrder, robot.ShapeHead.transform);
             var pupil = new Color(0.16f, 0.09f, 0.03f);
 
             robot.Eyes = new Transform[2];
@@ -945,7 +960,21 @@ namespace Ricochet.Client.Board
             for (int i = 0; i < 2; i++)
                 CreateSprite("Eye", ShapeSprites.Arch, pupil, EyeAt[i], new Vector2(0.2f, 0.2f), PupilOrder, robot.SmileFace.transform);
             robot.SmileFace.SetActive(false);
+            WearHead(robot, color, PlayerSettings.RobotShapes);
             return robot;
+        }
+
+        private const float ShapeLine = 0.09f;
+
+        private static void WearHead(RobotVisual robot, RobotColor color, bool shape)
+        {
+            robot.RoundHead.SetActive(!shape);
+            robot.ShapeHead.SetActive(shape);
+            // The triangle is widest low down, so its eyes sit lower.
+            robot.EyeShift = !shape ? Vector3.zero : new Vector3(0f, color == RobotColor.Green ? -0.09f : -0.02f);
+            robot.SmileFace.transform.localPosition = robot.EyeShift;
+            for (int i = 0; i < 2; i++)
+                robot.Eyes[i].localPosition = EyeAt[i] + robot.EyeShift;
         }
 
         private const float PickSeconds = 0.18f;
@@ -1037,6 +1066,9 @@ namespace Ricochet.Client.Board
                 robot.Halo.color = halo;
             }
 
+            if (robot.ShapeHead.activeSelf != PlayerSettings.RobotShapes)
+                WearHead(robot, color, PlayerSettings.RobotShapes);
+
             bool smiling = time >= robot.SmileFrom && time < robot.SmileUntil;
             if (robot.SmileFace.activeSelf != smiling)
             {
@@ -1056,7 +1088,7 @@ namespace Ricochet.Client.Board
             {
                 robot.Eyes[i].localScale = new Vector3(EyeSize.x, eyeHeight, 1f);
                 robot.Pupils[i].localScale = new Vector3(PupilSize.x, PupilSize.y * Mathf.Lerp(1f, 0.08f, shut), 1f);
-                robot.Pupils[i].localPosition = EyeAt[i] + new Vector3(robot.Look.x * LookShift.x, robot.Look.y * LookShift.y);
+                robot.Pupils[i].localPosition = EyeAt[i] + robot.EyeShift + new Vector3(robot.Look.x * LookShift.x, robot.Look.y * LookShift.y);
             }
         }
 

@@ -16,6 +16,7 @@ namespace Ricochet.Client.Scratchpad
         Undo,
         Reset,
         NewBoard,
+        Hint,
         Shortest,
         ReplayPause,
         ReplayBack,
@@ -44,6 +45,9 @@ namespace Ricochet.Client.Scratchpad
         [SerializeField] private int _seed;
 
         private bool _dragging;
+        // On touch screens: the press is on a robot, so letting go doesn't tap anything else.
+        private bool _grabbed;
+        private readonly List<(float X, float Y)> _spots = new List<(float X, float Y)>();
         private Vector3 _dragStart;
         private Coroutine _replay;
         private int _lastTick;
@@ -368,6 +372,8 @@ namespace Ricochet.Client.Scratchpad
                     return Session.AcceptsInput || Session.CanStopReplay || (Session.IsPractice && Session.IsReplaying);
                 case ControlAction.NewBoard:
                     return Session.IsPractice && !_tutorial && (Session.AcceptsInput || Session.IsReplaying);
+                case ControlAction.Hint:
+                    return Session.IsPractice && !_tutorial && Session.AcceptsInput && !Session.IsSolved && !Session.IsHoldingReplay;
                 case ControlAction.Shortest:
                     return Session.IsPractice && !_tutorial && Session.AcceptsInput;
                 default:
@@ -397,7 +403,8 @@ namespace Ricochet.Client.Scratchpad
                     ResetToStart();
                     break;
                 case ControlAction.NewBoard: NewBoard(); break;
-                case ControlAction.Shortest: RequestHint(); break;
+                case ControlAction.Hint: RequestHint(next: true); break;
+                case ControlAction.Shortest: RequestHint(next: false); break;
             }
         }
 
@@ -481,18 +488,26 @@ namespace Ricochet.Client.Scratchpad
         private Task<SolverResult> _hintTask;
         private RoundSetup _hintRound;
 
-        private void RequestHint()
+        // The next move only, from where the robots are now; shown until they move.
+        private bool _hintNext;
+        private RobotPositions _hintRobots;
+        private Move? _nextMove;
+
+        private void RequestHint(bool next)
         {
             if (_hintTask != null)
                 return;
             RoundSetup round = Session.Round;
+            RobotPositions robots = next ? Session.Robots : round.Robots;
             _hintRound = round;
+            _hintNext = next;
+            _hintRobots = robots;
             Session.HintText = "Finding the shortest solution...";
 #if UNITY_WEBGL && !UNITY_EDITOR
             // Browsers have no threads: solve right here (usually ~1 ms; a rare hard board stalls a moment).
-            _hintTask = Task.FromResult(Solver.Solve(round, timeLimit: HintTimeLimit));
+            _hintTask = Task.FromResult(Solver.Solve(round.Grid, robots, round.Target, timeLimit: HintTimeLimit));
 #else
-            _hintTask = Task.Run(() => Solver.Solve(round, timeLimit: HintTimeLimit));
+            _hintTask = Task.Run(() => Solver.Solve(round.Grid, robots, round.Target, timeLimit: HintTimeLimit));
 #endif
         }
 
@@ -519,6 +534,16 @@ namespace Ricochet.Client.Scratchpad
                 Session.HintText = result.HitLimit
                     ? $"Gave up after {result.Elapsed.TotalSeconds:0} s. This board is extremely hard."
                     : "This board has no solution.";
+                return;
+            }
+            if (_hintNext)
+            {
+                Session.HintText = null;
+                if (!Session.AcceptsInput || !Session.Robots.Equals(_hintRobots) || result.Moves.Length == 0)
+                    return;
+                _nextMove = result.Moves[0];
+                Select(_nextMove.Value.Robot);
+                ShowHint(_nextMove);
                 return;
             }
             PlayReplay(result.Moves, HintStepSeconds, lockUntilNextBoard: false);
@@ -688,6 +713,7 @@ namespace Ricochet.Client.Scratchpad
             _shownShortest = 0;
             StopReplay();
             Session.Load(round, practice, seed);
+            _nextMove = null;
             _boardView.ShowHint(RobotColor.Green, null);
             _boardView.ShowPick(null);
             _boardView.Build(round, Session.Robots);
@@ -796,6 +822,11 @@ namespace Ricochet.Client.Scratchpad
         private void Update()
         {
             CheckHint();
+            if (_nextMove.HasValue && !(Session.AcceptsInput && Session.Robots.Equals(_hintRobots)))
+            {
+                _nextMove = null;
+                ShowHint(null);
+            }
             _boardView.ShowMode(Session.Mode, Session.IsReplaying && Session.CurrentReplay.IsPerfect);
             TickRun();
             _boardView.ShowMoves(_run != null ? Mathf.CeilToInt(_run.At(Time.time)) : Session.Moves.Count);
@@ -841,7 +872,7 @@ namespace Ricochet.Client.Scratchpad
         private void UpdateMovePreview()
         {
             // The tutorial teaches with the dots, so they show there even if the player turned them off.
-            bool show = (PlayerSettings.MovePreview || _tutorial) && Session.AcceptsInput && !Session.IsHoldingReplay && !Session.IsSolved
+            bool show = (PlayerSettings.MovePreview || _tutorial || _nextMove.HasValue) && Session.AcceptsInput && !Session.IsHoldingReplay && !Session.IsSolved
                 && _search == null;
             if (show)
             {
@@ -938,6 +969,19 @@ namespace Ricochet.Client.Scratchpad
                 return;
             if (pointer.press.wasPressedThisFrame)
             {
+                if (App.Viewport.TouchPrimary)
+                {
+                    GridState grid = Session.Round.Grid;
+                    if (world.x < -0.5f || world.y < -0.5f || world.x > grid.Width + 0.5f || world.y > grid.Height + 0.5f)
+                        return;
+                    int spot = SpotAt(world, TouchPick.Reach(float.MaxValue));
+                    _grabbed = spot >= 0 && spot < Robot.Count;
+                    if (_grabbed)
+                        Select((RobotColor)spot);
+                    _dragging = true;
+                    _dragStart = world;
+                    return;
+                }
                 GridPos cell = BoardView.WorldToCell(world);
                 if (TryMoveToDot(cell))
                     return;
@@ -956,13 +1000,37 @@ namespace Ricochet.Client.Scratchpad
             {
                 _dragging = false;
                 Vector3 delta = world - _dragStart;
-                if (delta.magnitude < MinDragDistance)
+                bool touch = App.Viewport.TouchPrimary;
+                float cell = _camera.pixelHeight / (2f * _camera.orthographicSize) / App.Viewport.PixelRatio;
+                if (delta.magnitude < (touch ? TouchPick.SwipeFrom(cell) : MinDragDistance))
+                {
+                    int spot = touch && !_grabbed ? SpotAt(world, TouchPick.Reach(cell)) : -1;
+                    if (spot >= Robot.Count)
+                        TryMove((Direction)(spot - Robot.Count));
+                    else if (spot >= 0)
+                        Select((RobotColor)spot);
                     return;
+                }
+                // A swipe that didn't start on a robot moves the selected one.
                 if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
                     TryMove(delta.x > 0 ? Direction.Right : Direction.Left);
                 else
                     TryMove(delta.y > 0 ? Direction.Up : Direction.Down);
             }
+        }
+
+        // The robot (0-3) or move dot (4-7, by direction) nearest to a finger, or -1.
+        private int SpotAt(Vector3 world, float reach)
+        {
+            _spots.Clear();
+            for (int i = 0; i < Robot.Count; i++)
+            {
+                GridPos at = Session.Robots[(RobotColor)i];
+                _spots.Add((at.X + 0.5f, at.Y + 0.5f));
+            }
+            foreach (GridPos? stop in _previewStops)
+                _spots.Add(_previewShown && stop is GridPos dot ? (dot.X + 0.5f, dot.Y + 0.5f) : (float.MaxValue, 0f));
+            return TouchPick.Nearest(world.x, world.y, _spots, reach);
         }
 
         // Fits the board into the area the UI reserves for it.

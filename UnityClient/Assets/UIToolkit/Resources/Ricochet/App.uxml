@@ -82,6 +82,7 @@
                     <ui:Button name="control-undo" text="Undo  (Z)" class="btn" />
                     <ui:Button name="control-reset" text="Reset  (R)" class="btn" />
                     <ui:Button name="control-new" text="New board  (N)" class="btn" />
+                    <ui:Button name="control-hint" text="Hint" class="btn" />
                     <ui:Button name="control-shortest" text="Shortest  (H)" class="btn" />
                 </ui:VisualElement>
             </ui:VisualElement>

@@ -197,7 +197,7 @@ namespace Ricochet.Client.App
             _newBoard.text = compact ? "New" : _shortLabels ? "New board" : "New board  (N)";
             _shortest.text = _shortLabels ? "Shortest" : "Shortest  (H)";
             _boardTip.text = tap
-                ? "Tap a robot, then a dot. Or swipe it."
+                ? "Tap a robot, then swipe anywhere."
                 : "Click a robot, then a dot. Arrow keys work too.";
         }
 
