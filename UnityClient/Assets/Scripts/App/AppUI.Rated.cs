@@ -363,6 +363,65 @@ namespace Ricochet.Client.App
         }
 
         /// <summary>Tile, rating, level and how far to the next one. Home shows the last days' line instead of the bar.</summary>
+        /// <summary>What each kind of solve does to the rating at the player's rank, as arrows.</summary>
+        private sealed class StakesRow : VisualElement
+        {
+            private static readonly string[] Names = { "Shortest", "1 over", "2 over", "3+ over" };
+            private readonly VisualElement[] _tiles = new VisualElement[Names.Length];
+            private readonly int[] _worth = new int[Names.Length];
+
+            public StakesRow()
+            {
+                AddToClassList("stakes");
+                for (int i = 0; i < Names.Length; i++)
+                {
+                    int at = i;
+                    var column = new VisualElement();
+                    column.AddToClassList("stake");
+                    VisualElement tile = _tiles[i] = new VisualElement();
+                    tile.AddToClassList("stake-tile");
+                    tile.generateVisualContent += context => Draw(context.painter2D, tile, _worth[at]);
+                    column.Add(tile);
+                    var name = new Label(Names[i]);
+                    name.AddToClassList("stake-name");
+                    column.Add(name);
+                    Add(column);
+                }
+            }
+
+            public void Show(int rating)
+            {
+                for (int i = 0; i < _tiles.Length; i++)
+                {
+                    int worth = RatingRules.Worth(rating, RatedOutcome.Shortest - i);
+                    if (worth == _worth[i])
+                        continue;
+                    _worth[i] = worth;
+                    _tiles[i].EnableInClassList("is-loss", worth < 0);
+                    _tiles[i].MarkDirtyRepaint();
+                }
+            }
+
+            private static void Draw(Painter2D painter, VisualElement tile, int worth)
+            {
+                const float Half = 8f, Height = 9f, Gap = 2f;
+                int count = Mathf.Abs(worth);
+                Vector2 centre = tile.contentRect.center;
+                float top = centre.y - (count * Height + (count - 1) * Gap) / 2f;
+                painter.fillColor = tile.resolvedStyle.color;
+                for (int i = 0; i < count; i++, top += Height + Gap)
+                {
+                    float tip = worth > 0 ? top : top + Height, flat = worth > 0 ? top + Height : top;
+                    painter.BeginPath();
+                    painter.MoveTo(new Vector2(centre.x, tip));
+                    painter.LineTo(new Vector2(centre.x + Half, flat));
+                    painter.LineTo(new Vector2(centre.x - Half, flat));
+                    painter.ClosePath();
+                    painter.Fill();
+                }
+            }
+        }
+
         private sealed class RatingView
         {
             private readonly GameTheme _theme;
@@ -561,7 +620,8 @@ namespace Ricochet.Client.App
         private Label _speedGone, _ratedHeadline, _ratedDetail, _ratedFacts, _ratedNotice, _ratedLevelTitle, _ratedLevelNumber, _ratedLevelChange;
         private VisualElement _speedFill, _sheetBar, _sheetBarFill, _puzzlesRows;
         private RatingLine _puzzlesLine;
-        private Label _ratedStakes, _puzzlesRecent, _puzzlesBoardNote;
+        private readonly StakesRow _stakes = new StakesRow();
+        private Label _puzzlesRecent, _puzzlesBoardNote;
         private readonly List<VisualElement> _ranks = new List<VisualElement>();
         private RatingLeaderboard _shownRatingBoard;
         private readonly List<VisualElement> _levelPawns = new List<VisualElement>(), _levelSteps = new List<VisualElement>();
@@ -594,8 +654,8 @@ namespace Ricochet.Client.App
             Click("daily-one-more", OpenRated);
 
             _ratedNowCard = _root.Q("rated-now");
-            _ratedStakes = _root.Q<Label>("rated-stakes");
             _ratedBoardCard = _root.Q("rated-board");
+            _ratedBoardCard.Add(_stakes);
             _ratedResultCard = _root.Q("rated-result");
             _ratedLevelCard = _root.Q("rated-level");
             _speedFill = _root.Q("rated-speed-fill");
@@ -894,7 +954,7 @@ namespace Ricochet.Client.App
                 float left = rated.SpeedLeft(Time.time);
                 _speedFill.style.width = Length.Percent(left * 100f);
                 ShowSheetBar(rated.Status, left);
-                _ratedStakes.text = RatedState.Stakes(rated.Status);
+                _stakes.Show(rated.Status.Rating);
                 _speedGone.text = left > 0f ? "" : "Gone";
                 _ratedGiveUp.text = Time.time < _giveUpAskedUntil
                     ? $"Sure? {(Touch ? "Tap" : "Click")} again to give up" : "Give up and see the shortest";

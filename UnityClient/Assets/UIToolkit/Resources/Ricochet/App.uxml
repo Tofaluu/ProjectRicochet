@@ -332,7 +332,6 @@
                         <ui:VisualElement class="speed-bar gap-m">
                             <ui:VisualElement name="rated-speed-fill" class="speed-fill" />
                         </ui:VisualElement>
-                        <ui:Label name="rated-stakes" text="" class="muted small rated-note" />
                     </ui:VisualElement>
                     <ui:VisualElement name="rated-result" class="card">
                         <ui:Label name="rated-headline" text="" class="h2" />

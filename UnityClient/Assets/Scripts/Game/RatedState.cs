@@ -197,13 +197,6 @@ namespace Ricochet.Client.Game
         /// <summary>"+12", "−8" (a real minus sign), "0".</summary>
         public static string Signed(int change) => change > 0 ? "+" + change : change < 0 ? "\u2212" + -change : "0";
 
-        /// <summary>What a longer solve costs at the player's rank.</summary>
-        public static string Stakes(RatingStatus status)
-        {
-            int over = RatingRules.LosesFrom(status.Rating);
-            return "Your first solve counts. " + (over > 1 ? $"{over} or more moves over the shortest loses points" : "Only the shortest wins points");
-        }
-
         /// <summary>"Skilled 2 · 60 to go", "Skilled 3 · 60 to Expert"; the top level is just its name.</summary>
         public static string LevelLine(RatingStatus status)
         {

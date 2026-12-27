@@ -431,7 +431,11 @@
 .rated-board-label { font-size: 17px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .speed-bar { height: 14px; border-radius: 4px; overflow: hidden; background-color: var(--input); }
 .speed-fill { height: 100%; background-color: var(--daily); }
-.rated-note { white-space: normal; }
+.stakes { flex-direction: row; margin: 0 -3px; }
+.stake { flex-grow: 1; flex-basis: 0; margin: 0 3px; }
+.stake-tile { height: 40px; border-radius: 7px; background-color: rgba(47, 179, 106, 0.12); color: var(--good); }
+.stake-tile.is-loss { background-color: rgba(229, 72, 77, 0.09); color: var(--loss); }
+.stake-name { margin: 5px 0 0 0; padding: 0; font-size: 13px; color: var(--nav-text); -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .rated-facts { margin-top: 12px; white-space: normal; }
 .sheet-bar { display: none; width: 72px; height: 10px; flex-shrink: 0; margin: 4px 0 0 10px; border-radius: 3px; overflow: hidden; background-color: var(--input); }
 

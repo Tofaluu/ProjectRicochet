@@ -193,14 +193,11 @@ namespace SharedLogic
             new[] { -1, -0.7, -0.4, -0.1, 1 },
         };
 
-        /// <summary>How many moves over the shortest start to cost points at that rating.</summary>
-        public static int LosesFrom(int rating)
+        /// <summary>How good or bad an outcome is at that rating: 2, 1, -1 or -2. By rank only, so it tells nothing about the board.</summary>
+        public static int Worth(int rating, RatedOutcome outcome)
         {
-            double[] shares = Shares[LevelOf(rating).Index];
-            int over = 1;
-            while (shares[(int)RatedOutcome.Shortest - over] > 0)
-                over++;
-            return over;
+            double share = Shares[LevelOf(rating).Index][(int)outcome];
+            return share >= 1 ? 2 : share > 0 ? 1 : share > -0.5 ? -1 : -2;
         }
 
         /// <summary>

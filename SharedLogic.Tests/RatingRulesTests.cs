@@ -199,19 +199,22 @@ public class RatingRulesTests
     }
 
     [Theory]
-    [InlineData(300, 3)]
-    [InlineData(700, 3)]
-    [InlineData(1000, 2)]
-    [InlineData(1900, 2)]
-    [InlineData(2300, 1)]
-    public void LosesFrom_IsWhereALongerSolveStartsToCost(int rating, int over)
+    [InlineData(300, 2, 1, 1, -2)]
+    [InlineData(700, 2, 1, 1, -2)]
+    [InlineData(1000, 2, 1, -1, -2)]
+    [InlineData(1500, 2, 1, -1, -2)]
+    [InlineData(1900, 2, 1, -1, -2)]
+    [InlineData(2300, 2, -1, -1, -2)]
+    public void Worth_MatchesWhatTheRatingDoes(int rating, params int[] worth)
     {
-        Assert.Equal(over, RatingRules.LosesFrom(rating));
         var player = new Rating(rating, 60);
         var board = new Rating(rating, RatingRules.BoardDeviation);
-        Assert.True(RatingRules.After(player, board, RatedOutcome.Shortest - over).Value < rating);
-        if (over > 1)
-            Assert.True(RatingRules.After(player, board, RatedOutcome.Shortest - over + 1).Value > rating);
+        for (int over = 0; over < worth.Length; over++)
+        {
+            RatedOutcome outcome = RatedOutcome.Shortest - over;
+            Assert.Equal(worth[over], RatingRules.Worth(rating, outcome));
+            Assert.Equal(Math.Sign(worth[over]), Math.Sign(RatingRules.After(player, board, outcome).Value - rating));
+        }
     }
 
     // The average rating over plays 1000-1500 and 2500-3000.
