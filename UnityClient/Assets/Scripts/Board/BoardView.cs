@@ -69,6 +69,18 @@ namespace Ricochet.Client.Board
 
         [Tooltip("Cells per second. 50 crosses the whole board in about 0.3 s.")]
         [SerializeField] private float _slideSpeed = 50f;
+
+        // As fast on screen on a small board, whose tiles are bigger: the trail needs the time to be seen.
+        private float SlideSpeed => _slideSpeed * _round.Grid.Width / 16f;
+
+        /// <summary>How long the slide between two positions one move apart takes.</summary>
+        public float SlideSeconds(RobotPositions from, RobotPositions to)
+        {
+            int cells = 0;
+            foreach (RobotColor robot in AllRobots)
+                cells += Mathf.Abs(from[robot].X - to[robot].X) + Mathf.Abs(from[robot].Y - to[robot].Y);
+            return cells / SlideSpeed;
+        }
         [SerializeField] private GameTheme _theme;
         [Tooltip("Sound effects volume (0 = silent).")]
         [Range(0f, 1f)]
@@ -994,8 +1006,7 @@ namespace Ricochet.Client.Board
             if (robot.Moving)
             {
                 Vector3 from = robot.Root.localPosition;
-                // As fast on screen on a small board, whose tiles are bigger: the trail needs the time to be seen.
-                float speed = _slideSpeed * _round.Grid.Width / 16f * (robot.LastRewind != null ? RewindSlideSpeed : 1f);
+                float speed = SlideSpeed * (robot.LastRewind != null ? RewindSlideSpeed : 1f);
                 Vector3 to = Vector3.MoveTowards(from, robot.Destination, speed * Time.deltaTime);
                 SpawnGhosts(robot, from, to);
                 robot.Root.localPosition = to;

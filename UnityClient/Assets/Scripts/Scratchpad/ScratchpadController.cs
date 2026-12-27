@@ -193,11 +193,17 @@ namespace Ricochet.Client.Scratchpad
                     yield return null;
                     continue;
                 }
+                RobotPositions before = Session.Robots;
                 Session.ReplayNextMove();
                 MarkPerfectEnd();
                 _boardView.ShowSelection(Session.Selected);
                 _boardView.ShowRobots(Session.Robots, instant: false);
-                yield return Wait(segment.StepSeconds);
+                // Landings on an even beat, so a longer slide sets off earlier.
+                float slide = _boardView.SlideSeconds(before, Session.Robots), next = slide;
+                if (Session.ReplayStep < segment.Moves.Count
+                    && GameRules.TryMove(Session.Round.Grid, Session.Robots, segment.Moves[Session.ReplayStep], out RobotPositions after))
+                    next = _boardView.SlideSeconds(Session.Robots, after);
+                yield return Wait(segment.StepSeconds + slide - next);
             }
         }
 
