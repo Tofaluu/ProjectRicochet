@@ -352,13 +352,13 @@ namespace Ricochet.Client.App
                     DailyState daily = _daily.State;
                     if (daily.Number <= 0 || daily.Stage != DailyStage.Playing)
                         return "Daily puzzle";
-                    string so = daily.HasSolved ? $"best {daily.BestMoves}/{daily.ShortestLength}" : _dailyTime.text;
+                    string so = daily.IsPerfect ? $"best {daily.BestMoves}/{daily.ShortestLength}" : DailyState.Clock(daily.Elapsed(Time.time));
                     return Join($"Daily #{daily.Number}", so, BoardCounter());
                 case Screen.Mini:
                     DailyState mini = _mini.State;
                     if (mini.Stage != DailyStage.Playing)
                         return "Mini daily";
-                    return Join("Mini", mini.HasSolved ? $"best {mini.BestMoves}/{mini.ShortestLength}" : _miniTime.text, BoardCounter());
+                    return Join("Mini", mini.IsPerfect ? $"best {mini.BestMoves}/{mini.ShortestLength}" : DailyState.Clock(mini.Elapsed(Time.time)), BoardCounter());
                 case Screen.Archive:
                     PastPuzzle past = _daily.Shown.Past;
                     return past == null ? _archiveTitle.text : Join($"{_daily.Shown.Kind} #{past.Number} · {past.Date:MMM d}", BoardCounter());

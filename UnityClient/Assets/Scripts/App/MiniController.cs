@@ -349,7 +349,7 @@ namespace Ricochet.Client.App
             }
             if (!ShowingBoard)
                 return;
-            Scratchpad.Session.Title = State.IsPerfect ? "Mini  ·  perfect!" : State.HasSolved ? $"Mini  ·  best {State.BestMoves}"
+            Scratchpad.Session.Title = State.IsPerfect ? "Mini  ·  perfect!" : State.HasSolved ? $"Mini  ·  best {State.BestMoves}  ·  {DailyState.Clock(State.Elapsed(Time.time))}"
                 : $"Mini  ·  {DailyState.Clock(State.Elapsed(Time.time))}";
             if (State.UntilNext(Time.time) <= 0)
                 LoadNext();

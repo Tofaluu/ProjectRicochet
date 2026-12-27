@@ -699,7 +699,7 @@ namespace Ricochet.Client.App
             if (!OnDailyBoard)
                 return;
             Scratchpad.Session.Title = State.IsPerfect ? $"Daily #{State.Number}  ·  perfect!"
-                : State.HasSolved ? $"Daily #{State.Number}  ·  best {State.BestMoves}"
+                : State.HasSolved ? $"Daily #{State.Number}  ·  best {State.BestMoves}  ·  {DailyState.Clock(State.Elapsed(Time.time))}"
                 : $"Daily #{State.Number}  ·  {DailyState.Clock(State.Elapsed(Time.time))}";
             if (State.UntilNext(Time.time) <= 0f && State.Stage == DailyStage.Playing)
             {

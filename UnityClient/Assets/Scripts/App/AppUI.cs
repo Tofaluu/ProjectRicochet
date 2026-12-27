@@ -1107,14 +1107,14 @@ namespace Ricochet.Client.App
                 : counted < daily.BestMoves ? $"{(int)counted + 1}"
                 : $"{daily.BestMoves}/{daily.ShortestLength}";
             _dailyMovesLabel.text = solved ? "moves" : "best possible";
-            // The clock runs until the best possible is found (a shorter solution is timed at the running total), so it only
-            // stops on a perfect solve; the best so far is in the line below.
-            _dailyTime.text = DailyState.Clock(daily.IsPerfect ? daily.BestSeconds : daily.Elapsed(now));
+            // The solve's own time. The clock runs on until the best possible is found (a shorter solution is timed at the
+            // running total): the board's title shows it.
+            _dailyTime.text = DailyState.Clock(solved ? daily.BestSeconds : daily.Elapsed(now));
             _dailyTime.EnableInClassList("stat-value--long", _dailyTime.text.Length > 5); // "12h 30m" doesn't fit at full size
             _dailyStreak.text = _daily.KnownStreak.ToString();
             _dailyDetail.text = error ? daily.Error
                 : loading ? ""
-                : solved && !daily.IsPerfect ? $"{daily.BestMoves} moves in {DailyState.Clock(daily.BestSeconds)}. Beat it before midnight."
+                : solved && !daily.IsPerfect ? "Beat it before midnight."
                 : "";
             _dailyDetail.style.display = _dailyDetail.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Display(_dailyRatedSlot, solved);

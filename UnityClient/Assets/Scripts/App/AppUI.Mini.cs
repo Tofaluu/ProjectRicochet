@@ -147,11 +147,11 @@ namespace Ricochet.Client.App
 
             _miniMoves.text = solved ? $"{mini.BestMoves}/{mini.ShortestLength}" : "?";
             _miniMovesLabel.text = solved ? "moves" : "best possible";
-            _miniTime.text = DailyState.Clock(mini.IsPerfect ? mini.BestSeconds : mini.Elapsed(now));
+            _miniTime.text = DailyState.Clock(solved ? mini.BestSeconds : mini.Elapsed(now));
             _miniTime.EnableInClassList("stat-value--long", _miniTime.text.Length > 5);
             _miniStreak.text = (mini.Number > 0 ? mini.Streak : _mini.Home.Streak).ToString();
             _miniDetail.text = error ? mini.Error
-                : solved && !mini.IsPerfect ? $"{mini.BestMoves} moves in {DailyState.Clock(mini.BestSeconds)}. It can be shorter." : "";
+                : solved && !mini.IsPerfect ? "It can be shorter." : "";
             Display(_miniDetail, _miniDetail.text.Length > 0);
             FillSquares(_miniSquares, solved ? mini.BestSolution : new Move[0], ref _shownMiniSquares);
             Display(_miniOn.parent, solved);
