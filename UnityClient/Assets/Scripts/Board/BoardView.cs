@@ -1411,8 +1411,8 @@ namespace Ricochet.Client.Board
         private const float LitSeconds = 0.5f;
         // Tiles lit by the note they just played, and the notes still to come after a solve.
         private readonly List<(SpriteRenderer Tile, float At, Color Color)> _lit = new List<(SpriteRenderer, float, Color)>();
-        private readonly List<(float At, int Note, RobotColor Robot, float Volume, GridPos? Lights, Landing Landing)> _tune =
-            new List<(float, int, RobotColor, float, GridPos?, Landing)>();
+        private readonly List<(float At, int Note, RobotColor Robot, float Volume, bool Rings, GridPos? Lights, Landing Landing)> _tune =
+            new List<(float, int, RobotColor, float, bool, GridPos?, Landing)>();
         private float _tuneEnds; // a long solve's tune outlasts the wave
 
         // A slide plays the tiles it passes, like a stick along a xylophone; sliding back plays them the other way.
@@ -1457,10 +1457,10 @@ namespace Ricochet.Client.Board
             AddChord(Time.time + 0.08f, _recording);
         }
 
-        private const float TuneVolume = 0.6f, TuneRing = 0.3f;
+        private const float TuneVolume = 0.6f, TuneRing = 0.6f;
 
         private void AddTile(float at, GridPos cell, RobotColor robot, Landing landing) =>
-            _tune.Add((at, BoardScale.Note(cell, _target.Position), robot, TuneVolume, cell, landing));
+            _tune.Add((at, BoardScale.Note(cell, _target.Position), robot, TuneVolume, false, cell, landing));
 
         private void PlayTune(Landing solve)
         {
@@ -1468,7 +1468,7 @@ namespace Ricochet.Client.Board
             float start = Time.time; // the burst is the first beat
             foreach (SolveTune.Note note in SolveTune.Of(_stops, _target.Position, _round.Grid.Width))
             {
-                _tune.Add((start + note.At, note.Pitch, note.Robot, TuneVolume * note.Volume,
+                _tune.Add((start + note.At, note.Pitch, note.Robot, TuneVolume * note.Volume, note.Rings,
                     note.Move < 0 ? (GridPos?)null : _stops[note.Move].At, solve));
                 _tuneEnds = start + note.At + TuneRing;
             }
@@ -1483,19 +1483,22 @@ namespace Ricochet.Client.Board
             if (home + 7 > BoardScale.Highest)
                 home -= 5;
             for (int i = 0; i < 3; i++)
-                _tune.Add((at + 0.08f * i, home + 3 + 2 * i, robot, TuneVolume, null, solve));
+                _tune.Add((at + 0.08f * i, home + 3 + 2 * i, robot, TuneVolume, false, null, solve));
         }
 
         private void PlayMusic(float time)
         {
             BoardSounds.WarmNotes();
+            foreach (var coming in _tune)
+                if (coming.Rings && BoardSounds.WarmRinging(coming.Note, coming.Robot))
+                    break; // one a frame
             for (int i = 0; i < _tune.Count; i++)
             {
                 if (time < _tune[i].At)
                     continue;
-                (_, int note, RobotColor robot, float volume, GridPos? lights, _) = _tune[i];
+                (_, int note, RobotColor robot, float volume, bool rings, GridPos? lights, _) = _tune[i];
                 _tune.RemoveAt(i--);
-                PlayNote(note, robot, volume);
+                PlayNote(note, robot, volume, rings);
                 if (lights.HasValue)
                     PlayTile(lights.Value, robot, 0f, 0.95f);
             }

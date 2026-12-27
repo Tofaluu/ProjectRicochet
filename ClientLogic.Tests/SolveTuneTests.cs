@@ -48,18 +48,22 @@ namespace ClientLogic.Tests
 
         [Theory]
         [InlineData(2, 2)]
-        [InlineData(4, 2)]
+        [InlineData(3, 4)]
+        [InlineData(4, 4)]
         [InlineData(5, 4)]
         [InlineData(8, 4)]
         [InlineData(10, 4)]
         [InlineData(15, 6)]
         [InlineData(24, 6)]
-        public void TheBurstAndTheChordAreOnStrongBeats_WithANoteOnEveryBeatBetween(int count, int beats)
+        public void TheBurstAndTheRingingChordAreOnStrongBeats_WithTheBeatsBetweenPlayed(int count, int beats)
         {
             List<SolveTune.Note> notes = SolveTune.Of(Slides(new Random(count), count, 16), new GridPos(4, 9), 16);
             Assert.Equal((0f, -1), (notes[0].At, notes[0].Move));
             Assert.Equal(beats * 0.4f, notes.Last(note => note.Move >= 0).At, 3);
-            for (int beat = 1; beat < beats; beat++)
+            float end = notes.Last().At;
+            Assert.Equal(5, notes.Count(note => note.At == end));
+            Assert.All(notes, note => Assert.Equal(note.At == end, note.Rings));
+            for (int beat = count < beats ? beats - count + 1 : 1; beat < beats; beat++)
                 Assert.Contains(notes, note => note.Move >= 0 && Math.Abs(note.At - beat * 0.4f) < 0.001f);
         }
 

@@ -16,15 +16,17 @@ namespace Ricochet.Client.Game
             public readonly float At, Volume;
             public readonly int Pitch; // a BoardScale note
             public readonly RobotColor Robot;
-            public readonly int Move; // the move it stands for, -1 for the notes under and after the tune
+            public readonly int Move; // the move it stands for, -1 for the notes under the tune
+            public readonly bool Rings;
 
-            public Note(float at, int pitch, RobotColor robot, float volume, int move = -1)
+            public Note(float at, int pitch, RobotColor robot, float volume, int move = -1, bool rings = false)
             {
                 At = at;
                 Pitch = pitch;
                 Robot = robot;
                 Volume = volume;
                 Move = move;
+                Rings = rings;
             }
         }
 
@@ -54,24 +56,25 @@ namespace Ricochet.Client.Game
                 (int beat, float within) = places[i + 1];
                 float at = At(beat, within);
                 bool last = i == count - 1;
-                notes.Add(new Note(at, home + melody[i], moves[i].Robot, last ? 1.15f : within > 0f ? 0.72f : 1f, i));
+                notes.Add(new Note(at, home + melody[i], moves[i].Robot, last ? 1.15f : within > 0f ? 0.72f : 1f, i, last));
                 if (strong[i])
-                    notes.Add(new Note(at, home - (last || beat % 4 == 0 ? 5 : 7), RobotColor.Blue, last ? 0.7f : 0.45f));
+                    notes.Add(new Note(at, home - (last || beat % 4 == 0 ? 5 : 7), RobotColor.Blue, last ? 0.7f : 0.45f, rings: last));
             }
-            // The fifth, the octave and the third above it.
-            for (int i = 0; i < 3; i++)
-                notes.Add(new Note(At(places[count].Beat, (i + 1) / 4f), home + 3 + 2 * i, winner, 0.95f));
+            foreach (int above in new[] { 2, 3, 5 }) // the third, the fifth and the octave
+                notes.Add(new Note(At(places[count].Beat, 0f), home + above, winner, 0.6f, rings: true));
             return notes;
         }
 
         // The burst's place, then every move's: spread evenly over a whole number of half bars, so both ends fall on a strong beat.
         private static List<(int Beat, float Within)> Places(int count)
         {
-            int beats = count <= 4 ? 2 : count <= 10 ? 4 : 6, each = count / beats, extra = count % beats;
+            int beats = count <= 2 ? 2 : count <= 10 ? 4 : 6, each = count / beats, extra = count % beats;
             var places = new List<(int, float)>();
             for (int beat = 0; beat < beats; beat++)
             {
                 int here = each + ((beat + 1) * extra / beats > beat * extra / beats ? 1 : 0);
+                if (each == 0) // fewer notes than beats: a rest after the burst
+                    here = beat == 0 || beat > beats - count ? 1 : 0;
                 for (int i = 0; i < here; i++)
                     places.Add((beat, here == 3 && i > 0 ? 0.25f + 0.25f * i : i / (float)here));
             }
