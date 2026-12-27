@@ -9,7 +9,7 @@ namespace Ricochet.Client.Game
     /// </summary>
     public sealed class SheetDrag
     {
-        private const float TapSlop = 6f, FlickSpeed = 250f, FlickWindow = 0.1f, LeaveShare = 0.15f;
+        private const float TapSlop = 6f, FlickSpeed = 120f, FlickWindow = 0.1f, LeaveShare = 0.08f;
 
         private readonly List<(float Y, float Time)> _recent = new List<(float, float)>();
         private readonly float _startY, _startT, _range;

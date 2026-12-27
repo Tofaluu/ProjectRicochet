@@ -20,6 +20,8 @@ namespace ClientLogic.Tests
         [InlineData(true, 3f, 0.1f, false)]
         [InlineData(false, -30f, 0.08f, true)] // short flicks
         [InlineData(true, 30f, 0.08f, false)]
+        [InlineData(false, -35f, 0.18f, true)] // a gentle one
+        [InlineData(true, 35f, 0.18f, false)]
         [InlineData(true, -30f, 0.08f, true)] // a flick towards where it already is
         [InlineData(false, 30f, 0.08f, false)]
         [InlineData(false, -80f, 2f, true)] // slow drags past the first bit
