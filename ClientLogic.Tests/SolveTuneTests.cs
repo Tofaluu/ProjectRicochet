@@ -46,26 +46,21 @@ namespace ClientLogic.Tests
                 }
         }
 
-        [Fact]
-        public void TheChordFollowsTheLastMove_InTheTunesOwnTime()
+        [Theory]
+        [InlineData(2, 2)]
+        [InlineData(4, 2)]
+        [InlineData(5, 4)]
+        [InlineData(8, 4)]
+        [InlineData(10, 4)]
+        [InlineData(15, 6)]
+        [InlineData(24, 6)]
+        public void TheBurstAndTheChordAreOnStrongBeats_WithANoteOnEveryBeatBetween(int count, int beats)
         {
-            for (int count = 2; count <= 17; count++)
-            {
-                List<SolveTune.Note> notes = SolveTune.Of(Slides(new Random(count), count, 16), new GridPos(4, 9), 16);
-                List<float> moves = notes.Where(note => note.Move >= 0).Select(note => note.At).ToList();
-                float beat = moves[^1] - moves[^2];
-                Assert.Equal(new[] { 0.5f, 1f, 1.5f }, notes.TakeLast(3).Select(note => (float)Math.Round((note.At - moves[^1]) / beat, 3)));
-                for (int i = 1; i < count; i++)
-                    Assert.Contains((float)Math.Round((moves[i] - moves[i - 1]) / beat, 2), new[] { 1f, 2f });
-            }
-        }
-
-        [Fact]
-        public void ShortSolvesTakeTheirTime_AndLongOnesDontDrag()
-        {
-            float Lands(int count) => SolveTune.Of(Slides(new Random(3), count, 16), new GridPos(4, 9), 16).Last(note => note.Move >= 0).At;
-            Assert.InRange(Lands(4), 0.7f, 0.75f);
-            Assert.InRange(Lands(15), 2.3f, 2.5f);
+            List<SolveTune.Note> notes = SolveTune.Of(Slides(new Random(count), count, 16), new GridPos(4, 9), 16);
+            Assert.Equal((0f, -1), (notes[0].At, notes[0].Move));
+            Assert.Equal(beats * 0.4f, notes.Last(note => note.Move >= 0).At, 3);
+            for (int beat = 1; beat < beats; beat++)
+                Assert.Contains(notes, note => note.Move >= 0 && Math.Abs(note.At - beat * 0.4f) < 0.001f);
         }
 
         [Fact]

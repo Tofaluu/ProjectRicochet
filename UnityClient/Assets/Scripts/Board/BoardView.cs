@@ -1457,7 +1457,7 @@ namespace Ricochet.Client.Board
             AddChord(Time.time + 0.08f, _recording);
         }
 
-        private const float TuneDelay = 0.35f, TuneVolume = 0.6f, TuneRing = 0.3f;
+        private const float TuneVolume = 0.6f, TuneRing = 0.3f;
 
         private void AddTile(float at, GridPos cell, RobotColor robot, Landing landing) =>
             _tune.Add((at, BoardScale.Note(cell, _target.Position), robot, TuneVolume, cell, landing));
@@ -1465,7 +1465,7 @@ namespace Ricochet.Client.Board
         private void PlayTune(Landing solve)
         {
             _tune.Clear();
-            float start = Time.time + TuneDelay;
+            float start = Time.time; // the burst is the first beat
             foreach (SolveTune.Note note in SolveTune.Of(_stops, _target.Position, _round.Grid.Width))
             {
                 _tune.Add((start + note.At, note.Pitch, note.Robot, TuneVolume * note.Volume,

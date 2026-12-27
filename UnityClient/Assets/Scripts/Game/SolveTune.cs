@@ -6,8 +6,8 @@ namespace Ricochet.Client.Game
 {
     /// <summary>
     /// The tune a shortest solve plays, a note per move: up or right steps up, down or left steps down, a long slide steps
-    /// further. So it's the solve's own, but stays near the home note and walks back to it at the end. Bars of four counts
-    /// (short, short, long); the last four moves run straight onto the closing chord, whose first note is the last move.
+    /// further. So it's the solve's own, but stays near the home note and walks back to it at the end. The burst is its first
+    /// beat and the last move the closing chord's first note, with one steady, swung pulse in between.
     /// </summary>
     public static class SolveTune
     {
@@ -28,7 +28,8 @@ namespace Ricochet.Client.Game
             }
         }
 
-        private const int RunIn = 4, Lowest = -4, Highest = 5;
+        private const int Lowest = -4, Highest = 5;
+        private const float Beat = 0.4f;
 
         /// <summary>The notes in the order they sound; <paramref name="width"/> is the board's, for what counts as a long slide.</summary>
         public static List<Note> Of(IReadOnlyList<(RobotColor Robot, GridPos From, GridPos At)> moves, GridPos target, int width)
@@ -36,32 +37,54 @@ namespace Ricochet.Client.Game
             var notes = new List<Note>();
             if (moves.Count == 0)
                 return notes;
-            int count = moves.Count, last = count - 1;
+            int count = moves.Count;
             // In the middle of the range, so the lowest bass and the chord's top both fit.
             int home = Math.Max(5, Math.Min(10, BoardScale.Note(target, target)));
-            RobotColor winner = moves[last].Robot;
-            float gap = Math.Max(0.13f, Math.Min(0.25f, 0.278f - 0.0095f * count)), at = 0f; // a short solve takes its time
-            int[] melody = Melody(moves, width);
+            RobotColor winner = moves[count - 1].Robot;
+            notes.Add(new Note(0f, home, winner, 1.25f));
+            notes.Add(new Note(0f, home - 5, RobotColor.Blue, 0.75f));
+
+            List<(int Beat, float Within)> places = Places(count);
+            var strong = new bool[count];
+            for (int i = 0; i < count; i++)
+                strong[i] = places[i + 1].Within == 0f && places[i + 1].Beat % 2 == 0;
+            int[] melody = Melody(moves, width, strong);
             for (int i = 0; i < count; i++)
             {
-                int left = last - i;
-                bool barStarts = left == 0 || left == RunIn || (left > RunIn && (left - RunIn - 1) % 3 == 2);
-                notes.Add(new Note(at, home + melody[i], moves[i].Robot, left == 0 ? 1.1f : barStarts ? 1f : 0.85f, i));
-                if (left == 0 || (barStarts && count > RunIn))
-                    notes.Add(new Note(at, home - (left == RunIn ? 7 : 5), RobotColor.Blue, left == 0 ? 0.6f : 0.45f));
-                if (left > 0)
-                    at += IsLong(left) ? 2f * gap : gap;
+                (int beat, float within) = places[i + 1];
+                float at = At(beat, within);
+                bool last = i == count - 1;
+                notes.Add(new Note(at, home + melody[i], moves[i].Robot, last ? 1.15f : within > 0f ? 0.72f : 1f, i));
+                if (strong[i])
+                    notes.Add(new Note(at, home - (last || beat % 4 == 0 ? 5 : 7), RobotColor.Blue, last ? 0.7f : 0.45f));
             }
-            // The fifth, the octave and the third above it, two to a count.
+            // The fifth, the octave and the third above it.
             for (int i = 0; i < 3; i++)
-                notes.Add(new Note(at + (i + 1) * gap / 2f, home + 3 + 2 * i, winner, 0.95f));
+                notes.Add(new Note(At(places[count].Beat, (i + 1) / 4f), home + 3 + 2 * i, winner, 0.95f));
             return notes;
         }
 
-        private static bool IsLong(int left) => left > RunIn && (left - RunIn - 1) % 3 == 0;
+        // The burst's place, then every move's: spread evenly over a whole number of half bars, so both ends fall on a strong beat.
+        private static List<(int Beat, float Within)> Places(int count)
+        {
+            int beats = count <= 4 ? 2 : count <= 10 ? 4 : 6, each = count / beats, extra = count % beats;
+            var places = new List<(int, float)>();
+            for (int beat = 0; beat < beats; beat++)
+            {
+                int here = each + ((beat + 1) * extra / beats > beat * extra / beats ? 1 : 0);
+                for (int i = 0; i < here; i++)
+                    places.Add((beat, here == 3 && i > 0 ? 0.25f + 0.25f * i : i / (float)here));
+            }
+            places.Add((beats, 0f));
+            return places;
+        }
+
+        // The second half of a beat comes late: that's the bounce.
+        private static float At(int beat, float within) =>
+            Beat * (beat + (within <= 0.5f ? within * 1.28f : 0.64f + (within - 0.5f) * 0.72f));
 
         // Steps from the home note.
-        private static int[] Melody(IReadOnlyList<(RobotColor Robot, GridPos From, GridPos At)> moves, int width)
+        private static int[] Melody(IReadOnlyList<(RobotColor Robot, GridPos From, GridPos At)> moves, int width, bool[] strong)
         {
             var melody = new int[moves.Count];
             int note = 0;
@@ -75,7 +98,7 @@ namespace Ricochet.Client.Game
                 if (Math.Abs(note + step) > room || note + step < Lowest)
                     step = -step;
                 int next = note + step, degree = (next % 5 + 5) % 5;
-                if (IsLong(left) && (degree == 1 || degree == 4)) // a long note rests on the chord
+                if (strong[i] && (degree == 1 || degree == 4)) // a strong beat has a note of the chord
                     next += Math.Sign(step);
                 next = Math.Max(Math.Max(Lowest, -room), Math.Min(room, next));
                 if (left == 1 && next == 0)
