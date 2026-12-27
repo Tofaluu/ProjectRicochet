@@ -324,7 +324,6 @@ namespace Ricochet.Client.App
             _dailyCopy = Click("daily-copy", () => _daily.Share());
             _dailyShareImage = Click("daily-share-image", ShareDailyImage);
             _dailyRetry = Click("daily-retry", _daily.Open);
-            Click("daily-back", () => Choose(Screen.Practice));
             _dailyBoardEmpty = _root.Q<Label>("daily-board-empty");
             _dailyTabToday = Click("daily-tab-today", () =>
             {
@@ -945,8 +944,9 @@ namespace Ricochet.Client.App
             {
                 int moves = PlayerSettings.PracticeMoves;
                 value.text = $"Solve in {moves}";
-                minus.SetEnabled(PlayerSettings.PracticeExact && moves > MatchSettings.MinMinMoves);
-                plus.SetEnabled(PlayerSettings.PracticeExact && moves < PlayerSettings.PracticeMaxMoves);
+                minus.SetEnabled(moves > MatchSettings.MinMinMoves);
+                plus.SetEnabled(moves < PlayerSettings.PracticeMaxMoves);
+                value.parent.style.display = PlayerSettings.PracticeExact ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
             ShowSheet(screen);
