@@ -692,11 +692,11 @@
 .topbar { display: none; }
 .sheet-head { display: none; }
 .app--compact .sheet-head {
-    display: flex; position: absolute; height: 48px; padding: 4px 14px 0 14px; background-color: var(--panel);
+    display: flex; position: absolute; height: 48px; padding: 0 14px; justify-content: center; background-color: var(--panel);
     border-radius: 10px;
 }
-.sheet-handle { width: 40px; height: 4px; border-radius: 2px; background-color: var(--line); align-self: center; margin-bottom: 4px; }
-.sheet-row { flex-direction: row; align-items: center; }
+.sheet-handle { width: 40px; height: 4px; border-radius: 2px; background-color: var(--line); position: absolute; top: 4px; left: 50%; margin-left: -20px; }
+.sheet-row { flex-direction: row; align-items: center; margin-top: 4px; }
 .sheet-summary { flex-grow: 1; flex-shrink: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .sheet-toggle { flex-shrink: 0; margin-left: 10px; font-size: 14px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 /* The panel under the sheet's head: opaque, since it slides up over the board. */
