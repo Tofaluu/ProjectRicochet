@@ -407,6 +407,7 @@
 .rating-text { flex-grow: 1; flex-shrink: 1; margin-left: 12px; }
 .rating-top { flex-direction: row; align-items: center; }
 .rating-number { font-size: 26px; margin: 0; padding: 0; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.rating-title { font-size: 20px; margin: 3px 10px 0 0; padding: 0; color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .rating-change { font-size: 17px; margin: 3px 0 0 8px; padding: 0; color: var(--good); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .rating-level { font-size: 14px; margin: 0; padding: 0; color: var(--muted); white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .rating-side { align-items: flex-end; flex-shrink: 0; margin-left: 10px; }
@@ -710,7 +711,7 @@
 .app--compact { flex-direction: column; }
 .app--compact .topbar { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; padding: 8px 12px; background-color: var(--nav); }
 .topbar-name { font-size: 20px; margin-left: 8px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-.app .topbar-settings { margin-right: 10px; }
+.app .topbar-settings { margin-right: 10px; min-width: 92px; }
 .topbar-avatar { width: 36px; height: 36px; }
 .avatar-pawn { margin: 0 auto; }
 
@@ -756,7 +757,8 @@
 .app--compact .h1 { font-size: 26px; }
 /* The sheet's head already says it. */
 .app--compact .rated-title { display: none; }
-.app--compact .rating-line { width: 104px; }
+.app--compact .rating-line { width: 90px; }
+.app--compact .rating-title { font-size: 18px; margin-right: 8px; }
 .app.app--compact .home-link { margin-right: 10px; padding: 0 12px; height: 58px; }
 .app.app--compact .home-link--last { margin-right: 0; }
 .app.app--compact .home-mini { padding: 10px 14px 10px 10px; }

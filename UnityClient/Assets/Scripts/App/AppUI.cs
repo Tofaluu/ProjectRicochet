@@ -36,7 +36,7 @@ namespace Ricochet.Client.App
         private Button _leaveConfirm;
         // Where a nav tab clicked in a lobby was going: asked first (the leave popover), done once the lobby is left.
         private Action _askedToGo, _afterLeave;
-        private Label _paletteLabel;
+        private Label _paletteLabel, _soundLabel;
         private readonly List<(Button, Palette)> _swatches = new List<(Button, Palette)>();
         private Screen _chosen = Screen.Home;
 
@@ -403,7 +403,7 @@ namespace Ricochet.Client.App
             AddStepper(_root.Q("practice-stepper-slot"));
 
             VisualElement settingsList = _root.Q("settings-list");
-            AddSwitch(AddRow(settingsList), "Sound  (M)", () => !PlayerSettings.Muted, () => PlayerSettings.Muted = !PlayerSettings.Muted);
+            _soundLabel = AddSwitch(AddRow(settingsList), "Sound  (M)", () => !PlayerSettings.Muted, () => PlayerSettings.Muted = !PlayerSettings.Muted);
             AddSwitch(AddRow(settingsList), "Notes on every move", () => PlayerSettings.MusicalBoard, () => PlayerSettings.MusicalBoard = !PlayerSettings.MusicalBoard);
             AddSwitch(AddRow(settingsList), "Move dots", () => PlayerSettings.MovePreview, () => PlayerSettings.MovePreview = !PlayerSettings.MovePreview);
             AddSwitch(AddRow(settingsList), "Big win explosion", () => PlayerSettings.BigBurst, () => PlayerSettings.BigBurst = !PlayerSettings.BigBurst);
@@ -673,7 +673,7 @@ namespace Ricochet.Client.App
             return row;
         }
 
-        private void AddSwitch(VisualElement row, string label, Func<bool> isOn, Action toggle)
+        private Label AddSwitch(VisualElement row, string label, Func<bool> isOn, Action toggle)
         {
             var text = new Label(label);
             text.AddToClassList("setting-label");
@@ -690,6 +690,7 @@ namespace Ricochet.Client.App
             };
             row.Add(button);
             _switches.Add((button, isOn));
+            return text;
         }
 
         // Full or mini boards.
@@ -929,6 +930,7 @@ namespace Ricochet.Client.App
             _navPuzzles.EnableInClassList("is-active", screen == Screen.Puzzles || screen == Screen.Rated);
             _navSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
             _topbarSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
+            _topbarSettings.text = _settings.ClassListContains("is-open") ? "Close" : "Settings";
             _profileButton.EnableInClassList("is-active", _profilePopover.ClassListContains("is-open"));
 
             ShowProfile();

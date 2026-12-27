@@ -24,6 +24,7 @@ namespace Ricochet.Client.App
         private const float CompactDesignWidth = 430f;  // CSS px: wider compact screens (tablets) scale up a little...
         private const float CompactMaxZoom = 1.25f;     // ...up to this
         private const float SheetHeadHeight = 48f;      // the sheet's handle + summary row
+        private const float SheetTuck = 12f;            // the panel reaches this far under the head, or the board shows at its round corners
         private const float SheetEase = 14f;            // how fast the sheet slides (per second, exponential)
         private const float ShortBelowHeight = 960f;   // panel units
         private const float MediumBelowWidth = 1400f;   // panel units: a narrower desktop layout (tablets held sideways)
@@ -172,6 +173,7 @@ namespace Ricochet.Client.App
                 _boardArea.style.height = fits ? square : StyleKeyword.Null;
                 _boardArea.style.flexGrow = fits ? 0f : StyleKeyword.Null;
                 _sheetHead.style.display = StyleKeyword.Null;
+                _side.style.paddingTop = StyleKeyword.Null;
                 foreach (VisualElement element in new[] { _side, _sheetHead })
                 {
                     element.style.left = StyleKeyword.Null;
@@ -190,8 +192,9 @@ namespace Ricochet.Client.App
             bool tap = compact || Touch;
             _navDaily.text = compact ? "Daily" : "Daily puzzle";
             _navMini.text = compact ? "Mini" : "Mini daily";
-            _navPlay.text = compact ? "Play" : "Play with friends";
+            _navPlay.text = compact ? "Friends" : "Play with friends";
             _homePlayTitle.text = _shortLabels ? "Friends" : "Play with friends";
+            _soundLabel.text = _shortLabels ? "Sound" : "Sound  (M)";
             _undo.text = _shortLabels ? "Undo" : "Undo  (Z)";
             _reset.text = _shortLabels ? "Reset" : "Reset  (R)";
             _newBoard.text = compact ? "New" : _shortLabels ? "New board" : "New board  (N)";
@@ -325,7 +328,8 @@ namespace Ricochet.Client.App
             _sheetHead.style.top = top;
             _side.style.left = padLeft;
             _side.style.right = padRight;
-            _side.style.top = home ? padTop : top + SheetHeadHeight;
+            _side.style.top = home ? padTop : top + SheetHeadHeight - SheetTuck;
+            _side.style.paddingTop = home ? 0f : SheetTuck;
             _side.style.bottom = 0f;
 
             _sheetSummary.text = SheetSummary(screen);

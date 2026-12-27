@@ -453,6 +453,12 @@ namespace Ricochet.Client.App
                 _number.AddToClassList("rating-number");
                 _change.AddToClassList("rating-change");
                 _level.AddToClassList("rating-level");
+                if (line)
+                {
+                    var title = new Label("Puzzles");
+                    title.AddToClassList("rating-title");
+                    top.Add(title);
+                }
                 top.Add(_number);
                 top.Add(_change);
                 text.Add(top);
