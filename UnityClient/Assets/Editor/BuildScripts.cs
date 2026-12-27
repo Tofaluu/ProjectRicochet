@@ -1,4 +1,6 @@
+using System;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -25,7 +27,24 @@ namespace Ricochet.Editor
             PlayerSettings.WebGL.dataCaching = true;
             // High stripping: drops unused engine and package code from the download (link.xml keeps what reflection needs).
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.High);
-            Build(BuildTarget.WebGL, "../Builds/WebGL");
+            if (Environment.GetEnvironmentVariable("RICOCHET_SMALL") != "1")
+            {
+                Build(BuildTarget.WebGL, "../Builds/WebGL");
+                return;
+            }
+            // Link-time optimization: about 10% less code to download at the same speed, for twice the build time and most of
+            // 16 GB of memory. By reflection, because this class only exists where the WebGL module is installed.
+            PropertyInfo code = Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions", true).GetProperty("codeOptimization");
+            object before = code.GetValue(null);
+            code.SetValue(null, Enum.Parse(code.PropertyType, "DiskSizeLTO"));
+            try
+            {
+                Build(BuildTarget.WebGL, "../Builds/WebGL");
+            }
+            finally
+            {
+                code.SetValue(null, before);
+            }
         }
 
         private static void Build(BuildTarget target, string path)
@@ -45,8 +64,9 @@ namespace Ricochet.Editor
             BuildReport report = BuildPipeline.BuildPlayer(options);
             Debug.Log($"[Build] {target}: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, " +
                       $"{report.summary.totalErrors} errors");
+            // Thrown rather than Exit(1), which would skip putting the setting back; batch mode still exits with an error.
             if (report.summary.result != BuildResult.Succeeded)
-                EditorApplication.Exit(1);
+                throw new BuildFailedException("The build failed.");
         }
     }
 }
