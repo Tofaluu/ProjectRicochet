@@ -430,6 +430,9 @@ namespace Ricochet.Client.App
             private readonly VisualElement _fill = new VisualElement(), _gain = new VisualElement(), _flash = new VisualElement();
             private readonly StarBurst _stars = new StarBurst(12);
             private readonly RatingLine _line;
+            // Home: a bar to the next badge instead of the rank's name.
+            private readonly VisualElement _goal;
+            private readonly RankBadge _next;
             private readonly float _size;
             private bool _posed;
 
@@ -462,8 +465,19 @@ namespace Ricochet.Client.App
                 }
                 row.Add(text);
                 slot.Add(row);
+                var bar = new VisualElement();
+                bar.AddToClassList("rating-bar");
+                _fill.AddToClassList("rating-fill");
+                _gain.AddToClassList("rating-gain");
+                bar.Add(_fill);
+                bar.Add(_gain);
                 if (line)
                 {
+                    _goal = new VisualElement();
+                    _goal.AddToClassList("rating-goal");
+                    _goal.Add(bar);
+                    _goal.Add(_next = new RankBadge(theme, 24f));
+                    text.Add(_goal);
                     var side = new VisualElement();
                     side.AddToClassList("rating-side");
                     _line = new RatingLine();
@@ -473,12 +487,6 @@ namespace Ricochet.Client.App
                     row.Add(side);
                     return;
                 }
-                var bar = new VisualElement();
-                bar.AddToClassList("rating-bar");
-                _fill.AddToClassList("rating-fill");
-                _gain.AddToClassList("rating-gain");
-                bar.Add(_fill);
-                bar.Add(_gain);
                 _flash.AddToClassList("rating-flash");
                 bar.Add(_flash);
                 slot.Add(bar);
@@ -602,7 +610,11 @@ namespace Ricochet.Client.App
                     _line.style.visibility = status.History != null && status.History.Length > 1 ? Visibility.Visible : Visibility.Hidden;
                     _recent.text = recent == 0 ? "" : $"{RatedState.Signed(recent)} this month";
                     _recent.EnableInClassList("is-loss", recent < 0);
-                    return;
+                    int division = RatingRules.DivisionOf(status.RankFrom);
+                    Display(_goal, division > 0);
+                    Display(_level, division == 0); // the top rank has nothing after it
+                    if (division > 0)
+                        _next.RankFrom = RatingRules.DivisionFrom(RatingRules.LevelOf(status.RankFrom), division + 1);
                 }
                 float now = RatedState.Progress(status.Rating, status.RankFrom);
                 float before = Math.Min(now, RatedState.Progress(status.Rating - Math.Max(0, change ?? 0), status.RankFrom));
@@ -750,16 +762,14 @@ namespace Ricochet.Client.App
                 from.AddToClassList("rank-from");
                 text.Add(from);
                 row.Add(text);
-                // Everyone starts in the first rank, so that one has nothing to play and one badge will do.
-                int divisions = i > 0 && i < RatingRules.LevelCount - 1 ? RatingRules.Divisions : 1;
+                int divisions = i < RatingRules.LevelCount - 1 ? RatingRules.Divisions : 1;
                 for (int division = 1; division <= divisions; division++)
                 {
                     int start = divisions > 1 ? RatingRules.DivisionFrom(level, division) : level.From;
                     var tile = new VisualElement();
                     tile.AddToClassList("rank-tile");
                     var badge = new RankBadge(Theme, 42f, i);
-                    if (i > 0)
-                        badge.RankFrom = start;
+                    badge.RankFrom = start;
                     tile.Add(badge);
                     tile.RegisterCallback<ClickEvent>(e =>
                     {

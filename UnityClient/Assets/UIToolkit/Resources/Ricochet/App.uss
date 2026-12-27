@@ -413,6 +413,9 @@
 .rating-line { width: 150px; height: 34px; }
 .rating-recent { font-size: 13px; margin: 2px 0 0 0; padding: 0; color: var(--good); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .rating-change.is-loss, .rating-recent.is-loss { color: var(--loss); }
+.rating-goal { flex-direction: row; align-items: center; max-width: 220px; }
+.app .rating-goal .rating-bar { flex-grow: 1; margin: 0 8px 0 0; background-color: rgba(236, 222, 193, 0.18); }
+.app.palette--table .rating-goal .rating-bar, .app.palette--toybox .rating-goal .rating-bar { background-color: rgba(43, 33, 23, 0.16); }
 .rating-bar { flex-direction: row; height: 10px; margin-top: 12px; border-radius: 3px; overflow: hidden; background-color: var(--input); }
 .rating-fill, .rating-gain { height: 100%; transition-property: width; transition-duration: 0.45s; transition-timing-function: ease-out; }
 .rating-gain { background-color: var(--good); }
@@ -733,6 +736,7 @@
 .app.app--compact.app--tutorial-done .tutorial-card { width: auto; }
 .app--compact .board-controls { margin: 0 -4px; }
 .app--compact .board-controls .btn { height: 44px; margin: 0 4px; padding: 0 6px; font-size: 15px; }
+.app--compact .board-controls.has-hint .btn { margin: 0 3px; padding: 0 2px; font-size: 13px; }
 .app--compact .replay-bar { height: 44px; margin: 0 4px; }
 .app--compact .replay-btn { width: 34px; }
 .app--compact .side, .app--compact .main--home .side { width: auto; margin: 0; }
