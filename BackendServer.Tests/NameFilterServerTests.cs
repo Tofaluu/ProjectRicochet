@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using BackendServer.Services;
 using SharedLogic;
 
@@ -23,9 +25,26 @@ public class NameFilterServerTests
     }
 
     [Fact]
-    public async Task BlockedNames_AreTakenAwayForGood()
+    public Task BlockedNames_AreTakenAwayForGood() => BlockScenario(new InMemoryDailyStore());
+
+    [Fact]
+    public async Task TheDatabaseStore_BlocksNames()
     {
-        var store = new InMemoryDailyStore();
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<DailyDbContext>().UseSqlite(connection).Options;
+        using (var db = new DailyDbContext(options))
+            db.Database.EnsureCreated();
+        await BlockScenario(new EfDailyStore(new Factory(options)));
+    }
+
+    private sealed class Factory(DbContextOptions<DailyDbContext> options) : IDbContextFactory<DailyDbContext>
+    {
+        public DailyDbContext CreateDbContext() => new(options);
+    }
+
+    private static async Task BlockScenario(IDailyStore store)
+    {
         string first = new('a', 32), second = new('b', 32), kim = new('c', 32);
         DateTime now = new(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
         await NameClaims.ClaimAsync(store, null, first, "Bad Name", now);

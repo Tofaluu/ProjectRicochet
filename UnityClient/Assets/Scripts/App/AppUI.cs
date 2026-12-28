@@ -94,7 +94,7 @@ namespace Ricochet.Client.App
         private WeekBarKind _homeTodaySeen = WeekBarKind.None;
         private int _homeStreakSeen = -1;
         private float _homeCopiedUntil;
-        private bool _linkFailureShown;
+        private bool _linkFailureShown, _removedShown;
         // The browser asks for less motion: UI animations are skipped (USS app--still).
         private bool _still;
         private readonly List<Action> _settingRefreshers = new List<Action>();
@@ -1739,7 +1739,12 @@ namespace Ricochet.Client.App
                 _linkFailureShown = true;
                 _chosen = Screen.Play;
             }
-            _playStatus.text = _game.Status.StartsWith("Join failed") || _game.Status.StartsWith("Enter") || _game.Status == NetworkManager.RemovedStatus ? _game.Status : "";
+            // Removed by the host: the join screen says so, once.
+            bool removed = _game.Status == NetworkManager.RemovedStatus;
+            if (removed && !_removedShown)
+                _chosen = Screen.Play;
+            _removedShown = removed;
+            _playStatus.text = _game.Status.StartsWith("Join failed") || _game.Status.StartsWith("Enter") || removed ? _game.Status : "";
             Display(_playStatus, _playStatus.text.Length > 0);
             ShowCodeEntry();
             HomeDaily home = _daily.Home;

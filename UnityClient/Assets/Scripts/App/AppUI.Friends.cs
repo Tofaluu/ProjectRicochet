@@ -378,7 +378,6 @@ namespace Ricochet.Client.App
                         _removing = null;
                 }).ExecuteLater(4000);
             }) { text = sure ? "Sure?" : "Remove" };
-            button.AddToClassList("btn");
             button.AddToClassList("link-quiet");
             button.AddToClassList("seat-remove");
             button.EnableInClassList("is-sure", sure);
