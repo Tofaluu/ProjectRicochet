@@ -58,7 +58,7 @@ namespace Ricochet.Client.App
                     OpenRated();
             });
             _miniShare = Click("mini-share", _mini.Share);
-            _miniRetry = Click("mini-retry", _mini.Open);
+            _miniRetry = Click("mini-retry", () => _mini.Open());
             _miniPast = _root.Q("mini-past");
             _miniStrip = _root.Q("mini-strip");
             Click("mini-see-all", () => OpenPastMini(0));
@@ -68,8 +68,7 @@ namespace Ricochet.Client.App
 
         private void OpenPastMini(int number)
         {
-            LeavePuzzles();
-            _daily.OpenArchive(_daily.MiniArchive, number);
+            _daily.OpenArchive(_daily.MiniArchive, number, _rated.HandOver() ?? _mini.HandOver());
         }
 
         private bool DailyWaits => _daily.Home.HasData && !_daily.Home.Solved;
@@ -83,9 +82,8 @@ namespace Ricochet.Client.App
             }
             if (_mini.State.IsActive)
                 return;
-            LeavePuzzles();
             _allMiniRows = false;
-            _mini.Open();
+            _mini.Open(_daily.HandOver() ?? _rated.HandOver());
         }
 
         // Each of them borrows the board: only one at a time.

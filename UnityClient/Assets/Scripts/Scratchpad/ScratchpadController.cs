@@ -1040,9 +1040,9 @@ namespace Ricochet.Client.Scratchpad
         }
 
         // Fits the board into the area the UI reserves for it.
-        private void FrameCamera()
+        public void FrameCamera()
         {
-            if (_camera == null)
+            if (_camera == null || Session?.Round == null)
                 return;
 
             float width = Session.Round.Grid.Width;

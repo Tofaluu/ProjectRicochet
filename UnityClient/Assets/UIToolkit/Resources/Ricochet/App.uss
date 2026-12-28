@@ -515,8 +515,10 @@
 .app .link-quiet.reminder-no { flex-grow: 1; flex-basis: 0; margin: 0; }
 .reminder-message { margin-top: 0; }
 /* A new screen fades up into place. */
-.screen { transition-property: opacity, translate; transition-duration: 0.18s; transition-timing-function: ease-out; }
-.screen.is-entering { opacity: 0; translate: 0 8px; transition-duration: 0s; }
+.screen { transition-property: opacity, translate; transition-duration: 0.14s; transition-timing-function: ease-out; }
+.screen.is-entering { opacity: 0.6; translate: 0 5px; transition-duration: 0s; }
+.screen.is-waiting { opacity: 0; transition-duration: 0s; }
+.app--still .screen.is-entering { opacity: 1; translate: 0 0; }
 /* Reduced motion (the browser's setting): no movement anywhere. */
 .app--still .screen, .app--still .home-bar, .app--still .home-pawn, .app--still .home-daily-streak, .app--still .tutorial-bubble, .app--still .tutorial-pawn, .app--still .rating-fill, .app--still .rating-gain { transition-duration: 0s; }
 .pill { padding: 5px 12px; border-radius: 8px; font-size: 14px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }

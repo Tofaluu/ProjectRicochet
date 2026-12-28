@@ -110,11 +110,11 @@ namespace Ricochet.Client.App
             }
         }
 
-        public void Open()
+        public void Open(ScratchpadController.SavedBoard practice = null)
         {
             if (State.IsActive)
                 return;
-            _practice = Scratchpad.SaveBoard();
+            _practice = practice ?? Scratchpad.SaveBoard();
             State.IsActive = true;
             switch (State.Stage)
             {
@@ -137,6 +137,16 @@ namespace Ricochet.Client.App
                     Next();
                     break;
             }
+        }
+
+        /// <summary>Closes for another puzzle: its board stays up until that one arrives, and the practice board to go back to goes along.</summary>
+        public ScratchpadController.SavedBoard HandOver()
+        {
+            if (!State.IsActive)
+                return null;
+            ScratchpadController.SavedBoard practice = _practice;
+            Close(backToPractice: practice == null);
+            return practice;
         }
 
         public void Close(bool backToPractice)

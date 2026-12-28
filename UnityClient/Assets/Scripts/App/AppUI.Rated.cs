@@ -885,11 +885,9 @@ namespace Ricochet.Client.App
                 AskToLeave(OpenRated);
                 return;
             }
-            if (_daily.State.IsActive || _daily.Shown.IsOpen)
-                _daily.Close(backToPractice: true);
-            _mini.Close(backToPractice: true);
+            var practice = _daily.HandOver() ?? _mini.HandOver();
             _chosen = Screen.Puzzles;
-            _rated.Open();
+            _rated.Open(practice);
         }
 
         // It costs rating, so the first click only asks.

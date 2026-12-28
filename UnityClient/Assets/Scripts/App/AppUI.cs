@@ -76,10 +76,14 @@ namespace Ricochet.Client.App
         private bool _allRows, _allPastRows; // a leaderboard opened up past those
         private Button _dailyAll, _archiveAll;
         private bool _streaksTab; // the daily leaderboard shows streaks instead of today's results
-        private Screen? _scrolledFor; // the screen the side panel's scroll belongs to
+        private Screen? _shown; // the screen on view: Current, or the one before it while that one gets ready
+        private Screen _next;
+        private float _nextSince;
+        private bool _holding, _fromTutorial;
+        private RoundSetup _shownRound;
         private const float EnterWait = 1f;
         private VisualElement _entering;
-        private float _enteringSince;
+        private int _enteringFrames, _shownFrame;
         private Label _homeDailyStreak, _playStatus, _profileAvatar, _profileName;
         // Home's daily card (Home v2): the week's columns are built in code, one per day, Monday first.
         private VisualElement _homeDaily, _homeWeek;
@@ -180,10 +184,11 @@ namespace Ricochet.Client.App
             Bind();
             _root.Query<Button>(className: "btn").ForEach(AddShadow);
             InitLayout();
+            _app.EnableInClassList("app--still", _still);
             ApplyPalette();
             Palette.Changed += ApplyPalette;
             Scratchpad.BoardArea = BoardAreaOnScreen;
-            ScratchpadController.TypingInOtherUI = () => IsTyping() || Current == Screen.Puzzles; // the practice board is still there, unseen
+            ScratchpadController.TypingInOtherUI = () => IsTyping() || _holding || Current == Screen.Puzzles; // the practice board is still there, unseen
             ScratchpadController.PointerBlocked = PointerBlocked;
         }
 
@@ -324,7 +329,7 @@ namespace Ricochet.Client.App
             _dailyNext = _root.Q<Label>("daily-next");
             _dailyCopy = Click("daily-copy", () => _daily.Share());
             _dailyShareImage = Click("daily-share-image", ShareDailyImage);
-            _dailyRetry = Click("daily-retry", _daily.Open);
+            _dailyRetry = Click("daily-retry", () => _daily.Open());
             _dailyBoardEmpty = _root.Q<Label>("daily-board-empty");
             _dailyTabToday = Click("daily-tab-today", () =>
             {
@@ -808,9 +813,7 @@ namespace Ricochet.Client.App
                 AskToLeave(OpenDaily);
                 return;
             }
-            _rated.Close(backToPractice: true);
-            _mini.Close(backToPractice: true);
-            _daily.Open();
+            _daily.Open(_rated.HandOver() ?? _mini.HandOver());
         }
 
         private void AskToLeave(Action then)
@@ -842,6 +845,8 @@ namespace Ricochet.Client.App
             _afterLeave = null;
             go();
         }
+
+        private Screen Showing => _shown ?? Current;
 
         private Screen Current => _game.Match.InLobby ? (_game.Match.Stage == MatchStage.BetweenMatches ? Screen.Lobby : Screen.Match)
             : _daily.State.IsActive ? Screen.Daily : _daily.Shown.IsOpen ? Screen.Archive
@@ -891,29 +896,43 @@ namespace Ricochet.Client.App
             GoAfterLeaving();
             GlideSide();
             Screen screen = Current;
-            if (_scrolledFor != screen)
+            if (_shown != screen && Hold(screen))
+            {
+                ShowNav(screen);
+                ShowIcons();
+                ShowRating(screen);
+                ShowDetails(screen);
+                return;
+            }
+            _holding = false;
+            if (_shown != screen)
             {
                 // Home, Play with friends and Practice share a board: a replay ends with the screen it was watched on.
-                if (_scrolledFor != null && screen is (Screen.Home or Screen.Play or Screen.Practice) && Session.CanStopReplay)
+                if (_shown != null && screen is (Screen.Home or Screen.Play or Screen.Practice) && Session.CanStopReplay)
                     Scratchpad.Perform(ControlAction.Reset);
                 // A new screen starts at its top (the panel's scroll would otherwise carry over from the last one).
-                _scrolledFor = screen;
+                _shown = screen;
+                _shownFrame = Time.frameCount;
                 _scrollGliding = false;
                 _entering?.RemoveFromClassList("is-entering");
-                if (_screens.TryGetValue(screen, out _entering))
-                    _entering.AddToClassList("is-entering");
-                _enteringSince = Time.unscaledTime;
+                _entering?.RemoveFromClassList("is-waiting");
+                _screens.TryGetValue(screen, out _entering);
+                _enteringFrames = 0;
                 _side.scrollOffset = new Vector2(_side.scrollOffset.x, 0f);
                 if (!_still)
                     (screen == Screen.Home ? _homeFlame : screen == Screen.Daily ? _dailyFlame : screen == Screen.Mini ? _miniFlame : null)?.Flicker();
             }
             // The new screen fades up into place, whole: it waits a moment for the server rather than growing in view.
-            float waited = Time.unscaledTime - _enteringSince;
-            if (_entering != null && waited > 0.04f && (waited > EnterWait || IsWhole(screen)))
+            if (_entering != null)
             {
-                _entering.RemoveFromClassList("is-entering");
-                _entering = null;
+                bool ready = IsWhole(screen) || Time.unscaledTime - _nextSince > EnterWait;
+                _entering.EnableInClassList("is-waiting", !ready);
+                _entering.EnableInClassList("is-entering", _enteringFrames < 2);
+                if (ready && _enteringFrames++ == 2)
+                    _entering = null;
             }
+            _fromTutorial = _tutorial.IsActive;
+            _shownRound = Session.Round;
             ShowBoardVisibility();
             // Picking a length is the Practice side's: Play with friends and the lobby get plain random boards.
             Scratchpad.PlainPractice = screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match;
@@ -922,16 +941,7 @@ namespace Ricochet.Client.App
             _main.EnableInClassList("main--puzzles", screen == Screen.Puzzles);
             foreach (KeyValuePair<Screen, VisualElement> pair in _screens)
                 pair.Value.EnableInClassList("is-visible", pair.Key == screen);
-            _navHome.EnableInClassList("is-active", screen == Screen.Home || (Compact && screen == Screen.Practice)); // no Practice tab there
-            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || (screen == Screen.Archive && !_daily.Shown.IsMini));
-            _navMini.EnableInClassList("is-active", screen == Screen.Mini || (screen == Screen.Archive && _daily.Shown.IsMini));
-            _navPlay.EnableInClassList("is-active", screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match);
-            _navPractice.EnableInClassList("is-active", screen == Screen.Practice);
-            _navPuzzles.EnableInClassList("is-active", screen == Screen.Puzzles || screen == Screen.Rated);
-            _navSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
-            _topbarSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
-            _topbarSettings.text = _settings.ClassListContains("is-open") ? "Close" : "Settings";
-            _profileButton.EnableInClassList("is-active", _profilePopover.ClassListContains("is-open"));
+            ShowNav(screen);
 
             ShowProfile();
             ShowHome();
@@ -940,18 +950,7 @@ namespace Ricochet.Client.App
             ShowIcons();
             ShowNames(screen);
             ShowReminder(screen);
-            if (screen == Screen.Daily)
-                ShowDaily();
-            else if (screen == Screen.Rated)
-                ShowRated();
-            else if (screen == Screen.Mini)
-                ShowMini();
-            else if (screen == Screen.Archive)
-                ShowArchive();
-            else if (screen == Screen.Lobby)
-                ShowLobby();
-            else if (screen == Screen.Match)
-                ShowMatch();
+            ShowDetails(screen);
             foreach ((Button button, Func<bool> isOn) in _switches)
                 button.EnableInClassList("is-on", isOn());
             foreach ((Label value, Button minus, Button plus) in _steppers)
@@ -968,6 +967,50 @@ namespace Ricochet.Client.App
             if (Session.Round != null)
                 ShowStage();
             ShowTutorial();
+        }
+
+        // The screen before stays up until the next one is whole, so nothing blank shows between them. Not once the
+        // board has changed: it would show under the wrong screen.
+        private bool Hold(Screen screen)
+        {
+            if (!_holding || _next != screen)
+            {
+                _next = screen;
+                _nextSince = Time.unscaledTime;
+            }
+            _holding = _shown != null && !_fromTutorial && Session.Round == _shownRound
+                && !IsWhole(screen) && Time.unscaledTime - _nextSince < EnterWait;
+            return _holding;
+        }
+
+        private void ShowNav(Screen screen)
+        {
+            _navHome.EnableInClassList("is-active", screen == Screen.Home || (Compact && screen == Screen.Practice)); // no Practice tab there
+            _navDaily.EnableInClassList("is-active", screen == Screen.Daily || (screen == Screen.Archive && !_daily.Shown.IsMini));
+            _navMini.EnableInClassList("is-active", screen == Screen.Mini || (screen == Screen.Archive && _daily.Shown.IsMini));
+            _navPlay.EnableInClassList("is-active", screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match);
+            _navPractice.EnableInClassList("is-active", screen == Screen.Practice);
+            _navPuzzles.EnableInClassList("is-active", screen == Screen.Puzzles || screen == Screen.Rated);
+            _navSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
+            _topbarSettings.EnableInClassList("is-active", _settings.ClassListContains("is-open"));
+            _topbarSettings.text = _settings.ClassListContains("is-open") ? "Close" : "Settings";
+            _profileButton.EnableInClassList("is-active", _profilePopover.ClassListContains("is-open"));
+        }
+
+        private void ShowDetails(Screen screen)
+        {
+            if (screen == Screen.Daily)
+                ShowDaily();
+            else if (screen == Screen.Rated)
+                ShowRated();
+            else if (screen == Screen.Mini)
+                ShowMini();
+            else if (screen == Screen.Archive)
+                ShowArchive();
+            else if (screen == Screen.Lobby)
+                ShowLobby();
+            else if (screen == Screen.Match)
+                ShowMatch();
         }
 
         // The settings and profile popovers: one open at a time, closed by a click anywhere else (the board included) or
@@ -1632,7 +1675,6 @@ namespace Ricochet.Client.App
             }
             _root.Query(className: "brand-robots").ForEach(FillLogo);
             _still = Viewport.ReducedMotion;
-            _app.EnableInClassList("app--still", _still);
         }
 
         // The board's wooden pawn in UI elements (BoardView's Wood case, scaled to `size` px across): edge, body, band, head, eyes.
@@ -1861,7 +1903,7 @@ namespace Ricochet.Client.App
             // sentence doesn't fit beside the banner (a narrow stage, a replay's longer banner), else an ellipsis.
             string full = $"Get <b><color=#{color}>{robot}</color></b> to its target" + (best > 0 ? $" in {best} move{(best == 1 ? "" : "s")}" : "");
             string brief = $"<b><color=#{color}>{(target.Robot.HasValue ? $"{target.Robot.Value} robot" : "Any robot")}</color></b> to its target" + (best > 0 ? $" in {best}" : "");
-            _goalLabel.text = replay != null ? $"<b>Replay: {replay.Name}</b>" : Compact || Current == Screen.Home || !GoalFits(full) ? brief : full;
+            _goalLabel.text = replay != null ? $"<b>Replay: {replay.Name}</b>" : Compact || Showing == Screen.Home || !GoalFits(full) ? brief : full;
 
             Color frame = Scratchpad.View.FrameColor;
             _banner.text = BannerText(Session);
@@ -1970,7 +2012,7 @@ namespace Ricochet.Client.App
             ClearTutorialHints();
             Scratchpad.PlayOffline();
             _chosen = Screen.Home;
-            _scrolledFor = null;
+            _shown = null;
         }
 
         private void NextTutorialLesson()

@@ -59,7 +59,6 @@ namespace Ricochet.Client.App
 
         private float _sheetT = 1f, _sheetTarget = 1f, _sheetRange = 1f; // 0 = down (board shown), 1 = up (panel shown)
         private Screen? _sheetScreen;
-        private int _sheetHidden; // frames left until the board coming into view has its size, so the sheet its place
         private bool _wasReplaying;
         private SheetDrag _sheetDrag;
 
@@ -73,9 +72,9 @@ namespace Ricochet.Client.App
 
         // The board isn't on screen: compact Home, or the rotate notice.
         // The daily screen hides the board until today's puzzle is on it (no flash of the practice board while it loads).
-        private bool BoardHidden => _layout == Layout.Rotate || _tutorial.IsDone || Current == Screen.Puzzles || (Compact && Current == Screen.Home && !_tutorial.IsActive)
-            || (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard)
-            || (Current == Screen.Rated && !_rated.ShowingBoard) || (Current == Screen.Mini && !_mini.ShowingBoard);
+        private bool BoardHidden => _layout == Layout.Rotate || _tutorial.IsDone || Showing == Screen.Puzzles || (Compact && Showing == Screen.Home && !_tutorial.IsActive)
+            || (Showing == Screen.Daily && !_daily.ShowingBoard) || (Showing == Screen.Archive && !_daily.ShowingPastBoard)
+            || (Showing == Screen.Rated && !_rated.ShowingBoard) || (Showing == Screen.Mini && !_mini.ShowingBoard);
 
         private void InitLayout()
         {
@@ -92,6 +91,8 @@ namespace Ricochet.Client.App
             _stageHead = _stage.Q(className: "stage-head");
             _boardControls = _root.Q("board-controls");
             _sheetHead = _root.Q("sheet-head");
+            foreach (VisualElement element in new[] { _stage, _stageHead, _boardControls, _boardArea })
+                element.RegisterCallback<GeometryChangedEvent>(_ => SettleBoard());
             _sheetSummary = _root.Q<Label>("sheet-summary");
             _sheetToggle = _root.Q<Label>("sheet-toggle");
             _sheetHead.RegisterCallback<PointerDownEvent>(OnSheetDown);
@@ -167,12 +168,7 @@ namespace Ricochet.Client.App
             if (!Compact)
             {
                 // Back to the desktop layout: the sheet's sizes and positions go, and its head hides again (App.uss).
-                // Home's stage is taller than the board is wide: a square area keeps the goal and the buttons beside the board.
-                float square = Mathf.Floor(Mathf.Min(_stage.layout.width,
-                    _main.contentRect.height - _stageHead.layout.height - _boardControls.layout.height - 32f));
-                bool fits = Current == Screen.Home && !_tutorial.IsActive && square > 0f;
-                _boardArea.style.height = fits ? square : StyleKeyword.Null;
-                _boardArea.style.flexGrow = fits ? 0f : StyleKeyword.Null;
+                SizeDesktopBoard();
                 _sheetHead.style.display = StyleKeyword.Null;
                 _side.style.paddingTop = StyleKeyword.Null;
                 foreach (VisualElement element in new[] { _side, _sheetHead })
@@ -185,6 +181,30 @@ namespace Ricochet.Client.App
                 }
                 _sheetScreen = null;
             }
+        }
+
+        // Home's stage is taller than the board is wide: a square area keeps the goal and the buttons beside the board.
+        private void SizeDesktopBoard()
+        {
+            float square = Mathf.Floor(Mathf.Min(_stage.layout.width,
+                _main.contentRect.height - _stageHead.layout.height - _boardControls.layout.height - 32f));
+            bool fits = Showing == Screen.Home && !_tutorial.IsActive && square > 0f;
+            _boardArea.style.height = fits ? square : StyleKeyword.Null;
+            _boardArea.style.flexGrow = fits ? 0f : StyleKeyword.Null;
+        }
+
+        // The UI is laid out after the frame's updates: without this the board would follow a frame late, and show in the
+        // last screen's place for that frame.
+        private void SettleBoard()
+        {
+            if (_shownFrame == Time.frameCount)
+            {
+                if (Compact)
+                    ShowSheet(Showing);
+                else
+                    SizeDesktopBoard();
+            }
+            Scratchpad.FrameCamera();
         }
 
         private void ApplyLayoutTexts()
@@ -210,8 +230,8 @@ namespace Ricochet.Client.App
         private void ShowBoardVisibility()
         {
             // The goal line and controls wait with the board on the daily screen.
-            _stage.style.visibility = (Current == Screen.Daily && !_daily.ShowingBoard) || (Current == Screen.Archive && !_daily.ShowingPastBoard)
-                || (Current == Screen.Rated && !_rated.ShowingBoard) || (Current == Screen.Mini && !_mini.ShowingBoard)
+            _stage.style.visibility = (Showing == Screen.Daily && !_daily.ShowingBoard) || (Showing == Screen.Archive && !_daily.ShowingPastBoard)
+                || (Showing == Screen.Rated && !_rated.ShowingBoard) || (Showing == Screen.Mini && !_mini.ShowingBoard)
                 ? Visibility.Hidden : Visibility.Visible;
             Camera camera = Scratchpad.Camera;
             if (camera == null || BoardHidden == _boardCulled)
@@ -296,7 +316,6 @@ namespace Ricochet.Client.App
                 _sheetTarget = SheetUpByDefault(screen) ? 1f : 0f;
                 if (first)
                     _sheetT = _sheetTarget;
-                _sheetHidden = first && _sheetTarget < 0.5f ? 2 : 0;
             }
             // Picking a history solution in the lobby plays it on the board: bring the board into view.
             bool replaying = Session.IsReplaying;
@@ -327,8 +346,6 @@ namespace Ricochet.Client.App
             _sheetRange = Mathf.Max(1f, down - up);
             float top = Mathf.Lerp(down, up, _sheetT);
 
-            _sheetHead.style.visibility = _side.style.visibility = _sheetHidden > 0 ? Visibility.Hidden : StyleKeyword.Null;
-            _sheetHidden = Mathf.Max(0, _sheetHidden - 1);
             _sheetHead.style.display = home ? DisplayStyle.None : DisplayStyle.Flex;
             _sheetHead.style.left = padLeft;
             _sheetHead.style.right = padRight;
@@ -448,7 +465,7 @@ namespace Ricochet.Client.App
         // A press on the UI (a button, a card, a popover over the board) or on a hidden board doesn't reach the board.
         private bool PointerBlocked(Vector2 screenPosition)
         {
-            if (BoardHidden)
+            if (BoardHidden || _holding)
                 return true;
             if (_root.panel == null)
                 return false;

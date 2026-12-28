@@ -109,12 +109,12 @@ namespace Ricochet.Client.App
 
         // ---- Flow ----
 
-        public async void Open()
+        public async void Open(ScratchpadController.SavedBoard practice = null)
         {
             if (State.Stage == DailyStage.Loading || ShowingBoard)
                 return;
             if (!State.IsActive)
-                _practice = Scratchpad.SaveBoard();
+                _practice = practice ?? Scratchpad.SaveBoard();
             if (!State.IsActive && State.CanReopen(Time.time))
             {
                 State.Reopen();
@@ -174,6 +174,16 @@ namespace Ricochet.Client.App
             if (State.IsPerfect && State.BestSolution.Length > 0)
                 Scratchpad.PlayReplays(new[] { new ReplaySegment("Your solution", State.BestSolution, 0.6f, isPerfect: true) }, 0.5f,
                     lockUntilNextBoard: true, controllable: true);
+        }
+
+        /// <summary>Closes for another puzzle: its board stays up until that one arrives, and the practice board to go back to goes along.</summary>
+        public ScratchpadController.SavedBoard HandOver()
+        {
+            if (!State.IsActive)
+                return null;
+            ScratchpadController.SavedBoard practice = _practice;
+            Close(backToPractice: practice == null);
+            return practice;
         }
 
         public void Close(bool backToPractice)

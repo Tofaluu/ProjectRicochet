@@ -155,14 +155,14 @@ namespace Ricochet.Client.App
 
         // ---- Flow ----
 
-        public async void Open()
+        public async void Open(ScratchpadController.SavedBoard practice = null)
         {
             if (State.Stage == DailyStage.Loading || OnDailyBoard)
                 return; // already loading, or already on today's board (a failed load still retries)
             if (Shown.IsOpen)
                 Shown.Close(); // the practice board it saved stays the one to go back to
             else if (!State.IsActive)
-                _practice = Scratchpad.SaveBoard();
+                _practice = practice ?? Scratchpad.SaveBoard();
             // Opened earlier this visit: show it straight away (the server already started the clock).
             if (!State.IsActive && State.CanReopen(Time.time))
             {
@@ -213,6 +213,16 @@ namespace Ricochet.Client.App
                 Scratchpad.RestoreBoard(attempt);
             else
                 Scratchpad.ShowDaily(State.Round);
+        }
+
+        /// <summary>Closes for another puzzle: its board stays up until that one arrives, and the practice board to go back to goes along.</summary>
+        public ScratchpadController.SavedBoard HandOver()
+        {
+            if (!State.IsActive && !Shown.IsOpen)
+                return null;
+            ScratchpadController.SavedBoard practice = _practice;
+            Close(backToPractice: practice == null);
+            return practice;
         }
 
         public void Close(bool backToPractice)
@@ -376,7 +386,7 @@ namespace Ricochet.Client.App
         /// The past-puzzles screen of the dailies or the minis, with <paramref name="number"/> (else the latest past day) on the board. Coming from
         /// today's puzzle keeps the player's attempt for later, like any screen switch.
         /// </summary>
-        public void OpenArchive(DailyArchive archive, int number = 0)
+        public void OpenArchive(DailyArchive archive, int number = 0, ScratchpadController.SavedBoard practice = null)
         {
             _missUntil = 0f;
             _holdBoard = OnDailyBoard || OnPastBoard;
@@ -387,7 +397,7 @@ namespace Ricochet.Client.App
                 State.Close();
             }
             else if (!Shown.IsOpen)
-                _practice = Scratchpad.SaveBoard();
+                _practice = practice ?? Scratchpad.SaveBoard();
             archive.Open();
             if (number == 0)
                 number = archive.LatestPast; // known already when the day's screen loaded the calendar
