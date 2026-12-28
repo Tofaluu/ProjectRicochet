@@ -57,6 +57,27 @@ namespace BackendServer.Services
             return await db.Players.AsNoTracking().ToListAsync();
         }
 
+        public async Task<IReadOnlyList<BlockedNameRecord>> GetBlockedNamesAsync()
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            return await db.BlockedNames.AsNoTracking().OrderByDescending(b => b.AtUtc).ToListAsync();
+        }
+
+        public async Task BlockNameAsync(BlockedNameRecord name)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            if (await db.BlockedNames.AnyAsync(b => b.Key == name.Key))
+                return;
+            db.BlockedNames.Add(name);
+            await db.SaveChangesAsync();
+        }
+
+        public async Task AllowNameAsync(string key)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            await db.BlockedNames.Where(b => b.Key == key).ExecuteDeleteAsync();
+        }
+
         public async Task SeenAsync(string guestId, DateTime now)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();

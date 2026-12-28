@@ -7,7 +7,8 @@ namespace BackendServer.Services
     public static class UsagePage
     {
         public static string Render(UsageSummary summary, IReadOnlyList<FeedbackRecord>? feedback = null, TimeZoneInfo? zone = null,
-            IReadOnlyDictionary<string, string>? names = null, PuzzleSummary? puzzles = null)
+            IReadOnlyDictionary<string, string>? names = null, PuzzleSummary? puzzles = null,
+            IReadOnlyList<BlockedNameRecord>? blocked = null, string? key = null)
         {
             IReadOnlyList<UsageDay> days = summary.Days;
             UsageDay today = days[0];
@@ -51,6 +52,8 @@ namespace BackendServer.Services
                   .visit em { font-style: normal; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 6px; margin-left: 6px; color: #fff; }
                   .visit em.back { color: #1f1914; }
                   .visit div { display: grid; grid-template-columns: 74px 1fr; font-size: 14px; font-variant-numeric: tabular-nums; } .visit div small { color: var(--muted); font-size: 13px; }
+                  form { display: flex; gap: 8px; margin-top: 10px; align-items: center; } form b { flex: 1; overflow-wrap: anywhere; }
+                  input { flex: 1; min-width: 0; max-width: 320px; } input, button { font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--track); color: var(--text); } button { cursor: pointer; font-weight: 600; }
                   table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
                   th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
                   th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
@@ -104,6 +107,8 @@ namespace BackendServer.Services
             if (puzzles != null)
                 Puzzles(html, puzzles, days.Count);
             Activity(html, summary.Visits, names ?? new Dictionary<string, string>(), zone);
+            if (key != null)
+                Names(html, blocked ?? Array.Empty<BlockedNameRecord>(), key);
             Feedback(html, feedback ?? Array.Empty<FeedbackRecord>(), zone);
 
             html.Append("""
@@ -229,6 +234,17 @@ namespace BackendServer.Services
                 case UsageService.SignIn: return "Signed in";
                 default: return kind.StartsWith("tutorial_lesson_") ? "Finished tutorial lesson " + kind["tutorial_lesson_".Length..] : kind;
             }
+        }
+
+        private static void Names(StringBuilder html, IReadOnlyList<BlockedNameRecord> blocked, string key)
+        {
+            string start = "<form method=\"post\" action=\"/api/stats/names\"><input type=\"hidden\" name=\"key\" value=\"" + WebUtility.HtmlEncode(key) + "\">";
+            html.Append("<section id=\"names\"><h2>Blocked names</h2><p>Whoever has the name goes back to a nickname, and nobody can pick it or a lookalike again.</p>")
+                .Append(start).Append("<input name=\"block\" maxlength=\"20\" required placeholder=\"Name\" aria-label=\"Name to block\"><button>Block</button></form>");
+            foreach (BlockedNameRecord name in blocked)
+                html.Append(start).Append("<b>").Append(WebUtility.HtmlEncode(name.Name)).Append("</b><button name=\"allow\" value=\"")
+                    .Append(WebUtility.HtmlEncode(name.Key)).Append("\">Allow again</button></form>");
+            html.Append("</section>\n");
         }
 
         // Written by strangers: always encoded.

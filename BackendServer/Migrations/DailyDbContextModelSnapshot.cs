@@ -79,6 +79,25 @@ namespace BackendServer.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("BackendServer.Services.BlockedNameRecord", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("blocked_names", (string)null);
+                });
+
             modelBuilder.Entity("BackendServer.Services.DailyArchiveRecord", b =>
                 {
                     b.Property<int>("Number")

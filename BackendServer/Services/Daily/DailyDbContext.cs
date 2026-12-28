@@ -13,6 +13,7 @@ namespace BackendServer.Services
 
         public DbSet<DailyPuzzleRecord> Puzzles => Set<DailyPuzzleRecord>();
         public DbSet<DailyPlayerRecord> Players => Set<DailyPlayerRecord>();
+        public DbSet<BlockedNameRecord> BlockedNames => Set<BlockedNameRecord>();
         public DbSet<DailyEntryRecord> Entries => Set<DailyEntryRecord>();
         public DbSet<DailyArchiveRecord> Archive => Set<DailyArchiveRecord>();
         public DbSet<MiniArchiveRecord> MiniArchive => Set<MiniArchiveRecord>();
@@ -44,6 +45,13 @@ namespace BackendServer.Services
                 e.HasKey(p => p.GuestId);
                 e.Property(p => p.GuestId).HasMaxLength(64);
                 e.Property(p => p.Name).HasMaxLength(20);
+            });
+            model.Entity<BlockedNameRecord>(e =>
+            {
+                e.ToTable("blocked_names");
+                e.HasKey(b => b.Key);
+                e.Property(b => b.Key).HasMaxLength(100);
+                e.Property(b => b.Name).HasMaxLength(20);
             });
             model.Entity<DailyEntryRecord>(e =>
             {

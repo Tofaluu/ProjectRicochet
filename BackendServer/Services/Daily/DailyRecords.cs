@@ -24,6 +24,15 @@ namespace BackendServer.Services
         public DateTime LastSeenUtc { get; set; }
     }
 
+    /// <summary>A name nobody may have, blocked on the stats page (the <c>blocked_names</c> table).</summary>
+    public class BlockedNameRecord
+    {
+        /// <summary><see cref="SharedLogic.PlayerNames.Key"/>, so lookalikes are blocked with it.</summary>
+        public string Key { get; set; } = "";
+        public string Name { get; set; } = "";
+        public DateTime AtUtc { get; set; }
+    }
+
     /// <summary>One player on one day's puzzle: when they opened it and their best solution so far.</summary>
     public class DailyEntryRecord
     {

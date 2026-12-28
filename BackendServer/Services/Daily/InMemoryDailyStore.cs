@@ -8,6 +8,7 @@ namespace BackendServer.Services
         private readonly Dictionary<string, DailyPlayerRecord> _players = new();
         private readonly Dictionary<(int, string), DailyEntryRecord> _entries = new();
         private readonly Dictionary<(int, string), DailyArchiveRecord> _archive = new();
+        private readonly Dictionary<string, BlockedNameRecord> _blocked = new();
 
         public Task<DailyPuzzleRecord?> GetPuzzleAsync(int number)
         {
@@ -45,6 +46,26 @@ namespace BackendServer.Services
             lock (_gate)
                 return Task.FromResult<IReadOnlyList<DailyPlayerRecord>>(_players.Values.Select(p => new DailyPlayerRecord
                     { GuestId = p.GuestId, Name = p.Name, CreatedUtc = p.CreatedUtc, LastSeenUtc = p.LastSeenUtc }).ToList());
+        }
+
+        public Task<IReadOnlyList<BlockedNameRecord>> GetBlockedNamesAsync()
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlyList<BlockedNameRecord>>(_blocked.Values.OrderByDescending(b => b.AtUtc).ToList());
+        }
+
+        public Task BlockNameAsync(BlockedNameRecord name)
+        {
+            lock (_gate)
+                _blocked.TryAdd(name.Key, name);
+            return Task.CompletedTask;
+        }
+
+        public Task AllowNameAsync(string key)
+        {
+            lock (_gate)
+                _blocked.Remove(key);
+            return Task.CompletedTask;
         }
 
         public Task SeenAsync(string guestId, DateTime now)

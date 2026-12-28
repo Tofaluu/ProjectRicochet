@@ -149,6 +149,10 @@ namespace BackendServer.Services
             return await NameClaims.IsTakenAsync(_store, _accounts, guestId, name, UtcNow) ? DefaultName : CleanName(name);
         }
 
+        public Task<int> BlockNameAsync(string name) => NameClaims.BlockAsync(_store, name, UtcNow);
+        public Task AllowNameAsync(string key) => _store.AllowNameAsync(key);
+        public Task<IReadOnlyList<BlockedNameRecord>> BlockedNamesAsync() => _store.GetBlockedNamesAsync();
+
         /// <summary>These guests' names as the leaderboards show them.</summary>
         public async Task<IReadOnlyDictionary<string, string>> ListedNamesAsync(IEnumerable<string> guestIds)
         {

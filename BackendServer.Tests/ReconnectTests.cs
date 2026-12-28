@@ -184,7 +184,7 @@ public class ReconnectTests
     {
         var h = new LobbyHarness();
         TestClient alice = await h.JoinAsync("<size=99>Alice");
-        Assert.Equal("size=99Alice", alice.Name);
+        Assert.Equal("size 99Alice", alice.Name);
     }
 
     [Fact]

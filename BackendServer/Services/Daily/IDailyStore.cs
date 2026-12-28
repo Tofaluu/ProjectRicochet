@@ -27,6 +27,13 @@ namespace BackendServer.Services
         /// <summary>Every player: id, name and when they last played.</summary>
         Task<IReadOnlyList<DailyPlayerRecord>> GetPlayersAsync();
 
+        /// <summary>The names nobody may have, newest first.</summary>
+        Task<IReadOnlyList<BlockedNameRecord>> GetBlockedNamesAsync();
+
+        /// <summary>Blocks a name; nothing if it already is.</summary>
+        Task BlockNameAsync(BlockedNameRecord name);
+        Task AllowNameAsync(string key);
+
         /// <summary>The player is playing now; nothing if they aren't stored.</summary>
         Task SeenAsync(string guestId, DateTime now);
 

@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using SharedLogic;
 
 namespace BackendServer.Services
@@ -49,6 +47,30 @@ namespace BackendServer.Services
         public static async Task<bool> IsTakenAsync(IDailyStore store, IAccountStore? accounts, string guestId, string name, DateTime now) =>
             (await HoldersAsync(store, accounts, guestId, DailyService.CleanName(name), now)).Taken;
 
+        /// <summary>
+        /// Takes the name, and any that looks like it, from everyone who has it and gives it to nobody again. Returns how many
+        /// players lost it.
+        /// </summary>
+        public static async Task<int> BlockAsync(IDailyStore store, string name, DateTime now)
+        {
+            name = DailyService.CleanName(name);
+            if (LooksUnnamed(name))
+                return 0;
+            await Gate.WaitAsync();
+            try
+            {
+                await store.BlockNameAsync(new BlockedNameRecord { Key = Key(name), Name = name, AtUtc = now });
+                List<DailyPlayerRecord> holders = (await store.GetPlayersAsync()).Where(p => Key(p.Name) == Key(name)).ToList();
+                foreach (DailyPlayerRecord holder in holders)
+                    await store.SetNameAsync(holder.GuestId, DailyService.DefaultName, now);
+                return holders.Count;
+            }
+            finally
+            {
+                Gate.Release();
+            }
+        }
+
         // Reads every player: names change rarely, and there are few enough.
         private static async Task<(bool Taken, IReadOnlyList<string> Away)> HoldersAsync(IDailyStore store, IAccountStore? accounts, string guestId,
             string name, DateTime now)
@@ -59,6 +81,8 @@ namespace BackendServer.Services
             if (LooksUnnamed(name) || !NameFilter.IsAllowed(name))
                 return (true, away);
             string key = Key(name);
+            if ((await store.GetBlockedNamesAsync()).Any(b => b.Key == key))
+                return (true, away);
             foreach (DailyPlayerRecord other in await store.GetPlayersAsync())
             {
                 // Nicknames count: they're on the leaderboards too.
@@ -73,19 +97,6 @@ namespace BackendServer.Services
 
         private static bool LooksUnnamed(string name) => Key(name) is "" or "player";
 
-        // Names that look the same are the same: capitals, spaces, invisible and full-width characters don't count.
-        private static string Key(string name)
-        {
-            try
-            {
-                name = name.Normalize(NormalizationForm.FormKC);
-            }
-            catch (ArgumentException)
-            {
-                // Half an emoji, cut at the length limit: compared as it is.
-            }
-            return string.Concat(name.Where(c => !char.IsWhiteSpace(c) && !char.IsControl(c)
-                && CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.Format)).ToLowerInvariant();
-        }
+        private static string Key(string name) => PlayerNames.Key(name);
     }
 }
