@@ -158,13 +158,16 @@ namespace Ricochet.Client.App
 
         // Optional overrides, e.g. for quick testing or a link to a lobby. Desktop command line:
         //   Ricochet.exe -name Alice -lobby TEST -server http://localhost:5022 -internal
-        // Browser: the page's query string, e.g. https://ricochet.thomasliu.dev/?lobby=TEST&name=Alice
+        // Browser: the page's query string, e.g. https://playrocade.com/?lobby=TEST&name=Alice
         // Passing a lobby joins straight away.
         private void Start()
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             string name = QueryValue(Application.absoluteURL, "name");
-            string server = QueryValue(Application.absoluteURL, "server");
+            // The live game only talks to its own address: player ids are secrets, and a link mustn't send them elsewhere.
+            string server = Application.absoluteURL.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                ? new Uri(Application.absoluteURL).GetLeftPart(UriPartial.Authority)
+                : QueryValue(Application.absoluteURL, "server");
             string lobby = QueryValue(Application.absoluteURL, "lobby");
             LaunchedIntoDaily = QueryValue(Application.absoluteURL, "daily") == "1";
             string internalFlag = QueryValue(Application.absoluteURL, "internal");
