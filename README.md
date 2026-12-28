@@ -44,7 +44,7 @@ every past day to replay.
 ## How it fits together
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph Browser
         Client["Unity client<br/>(WebAssembly)"]
     end
