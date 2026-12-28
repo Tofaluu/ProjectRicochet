@@ -11,7 +11,7 @@ bundle="$stage/bundle"
 mkdir "$bundle"
 tar -xzf - -C "$bundle"
 
-for file in index.html privacy.html move.html carry.js sw.js manifest.webmanifest icon-192.png icon-512.png preview.png Build/WebGL.loader.js Build/WebGL.framework.js.br Build/WebGL.data.br Build/WebGL.wasm.br; do
+for file in index.html privacy.html about.html move.html carry.js sw.js manifest.webmanifest icon-192.png icon-512.png preview.png Build/WebGL.loader.js Build/WebGL.framework.js.br Build/WebGL.data.br Build/WebGL.wasm.br; do
     if [[ ! -s "$bundle/$file" ]]; then
         echo "Missing build file: $file" >&2
         exit 1
@@ -24,14 +24,16 @@ release_id="${fingerprint%% *}"
 release="$web_root/releases/$release_id"
 release_url="/releases/$release_id/"
 
-# Keep the address in the browser at / or /privacy.html. Relative assets come from this release.
+# Keep the address in the browser at /, /privacy.html or /about.html. Relative assets come from this release.
 # Unity resolves StreamingAssets against document.URL, which ignores the HTML base element.
 sed -e "s#<head>#<head><base href=\"$release_url\">#" \
     -e "s#streamingAssetsUrl: \"StreamingAssets\"#streamingAssetsUrl: \"${release_url}StreamingAssets\"#" \
     "$bundle/index.html" > "$stage/index.html"
-sed -e "s#<head>#<head><base href=\"$release_url\">#" \
-    -e 's#href="\./"#href="/"#g' "$bundle/privacy.html" > "$stage/privacy.html"
-for page in index.html privacy.html; do
+for page in privacy.html about.html; do
+    sed -e "s#<head>#<head><base href=\"$release_url\">#" \
+        -e 's#href="\./"#href="/"#g' -e 's#href="privacy\.html"#href="/privacy.html"#g' "$bundle/$page" > "$stage/$page"
+done
+for page in index.html privacy.html about.html; do
     if ! grep -Fq "<base href=\"$release_url\">" "$stage/$page"; then
         echo "Could not set release URL in $page" >&2
         exit 1
@@ -49,5 +51,6 @@ for file in move.html carry.js sw.js manifest.webmanifest icon-192.png icon-512.
     mv -fT -- "$stage/$file" "$web_root/$file"
 done
 mv -fT -- "$stage/privacy.html" "$web_root/privacy.html"
+mv -fT -- "$stage/about.html" "$web_root/about.html"
 mv -fT -- "$stage/index.html" "$web_root/index.html"
 echo "Web release: $release_url"

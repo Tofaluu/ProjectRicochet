@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="toynight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<title>About Rocade, a free sliding robot puzzle</title>
+<link rel="canonical" href="https://playrocade.com/about.html">
+<meta name="description" content="Rocade is a free puzzle game in your browser: slide the robots and find the shortest way to the target. No account needed.">
+<link rel="stylesheet" href="page.css">
+<style>
+  /* Toybox night until the game has saved the player's palette (same script as index.html). */
+  :root { --bg: #1f1914; --text: #fbf0d9; --muted: #c8b697; --body: #eadcc2; }
+  html { background: var(--bg); }
+  body { margin: 0 auto; max-width: 680px; padding: 28px 16px 56px; color: var(--text); line-height: 1.6;
+    font-family: "Nunito", system-ui, sans-serif; font-size: 16px; }
+  .brand { margin: 0 0 18px; font-size: 15px; font-weight: 800; color: var(--muted); letter-spacing: 0.04em; }
+  .brand a { color: inherit; text-decoration: none; }
+  h1 { margin: 0 0 4px; font-size: 32px; font-weight: 800; line-height: 1.15; }
+  h2 { margin: 0 0 6px; font-size: 19px; font-weight: 800; }
+  .rc-card { margin-top: 16px; padding: 18px 20px; }
+  .rc-card p, .rc-card li { margin: 0 0 8px; }
+  .rc-card > :last-child { margin-bottom: 0; }
+  ul { padding-left: 22px; margin: 0 0 8px; }
+  .muted { color: var(--muted); }
+  a { color: var(--text); text-decoration-color: var(--muted); }
+  .shot { display: block; width: 100%; height: auto; margin-top: 18px; border-radius: 10px; }
+  .play { margin: 20px 0 0; }
+  .back { margin-top: 24px; }
+</style>
+<script>
+  try {
+    var saved = JSON.parse(localStorage.getItem("ricochet.loadingColors") || "null") || {};
+    var root = document.documentElement;
+    for (var key in saved)
+      if (/^[a-z0-9-]+$/.test(key) && /^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},[0-9.]+\))$/i.test(saved[key]))
+        root.style.setProperty("--" + key, saved[key]);
+    if (/^[a-z]+$/.test(saved.palette || "")) root.setAttribute("data-palette", saved.palette);
+    if (saved.light === "1") root.setAttribute("data-light", "1");
+  } catch (e) { }
+</script>
+</head>
+<body>
+<p class="brand"><a href="./">ROCADE</a></p>
+<h1>Slide the robots, find the shortest way</h1>
+<p class="muted">Rocade is a free puzzle game you play in your browser. No account or download needed.</p>
+<p class="play"><a class="rc-btn rc-btn--primary" href="./">Play Rocade</a></p>
+<img class="shot" src="preview.png" width="1200" height="630" alt="The green robot slides right, stops against the blue robot, then slides up to its target">
+<div class="rc-card">
+<h2>How it works</h2>
+<p>A robot slides until a wall or another robot stops it. Get the right robot to its target in as few moves as you can.</p>
+</div>
+<div class="rc-card">
+<h2>What you can play</h2>
+<ul>
+<li>A new daily puzzle and a mini daily, the same for everyone</li>
+<li>Rated puzzles, with ranks to climb</li>
+<li>Live games with friends, through a link</li>
+<li>Practice boards</li>
+</ul>
+</div>
+<div class="rc-card">
+<h2>Signing in is optional</h2>
+<p>You can play everything without an account. If you sign in with Google or an email address, your streak, rating and results
+follow you to your other devices. From Google we only store your account id and
+email address.</p>
+<p><a href="privacy.html">Privacy policy</a></p>
+</div>
+</body>
+</html>
