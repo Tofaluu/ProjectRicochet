@@ -42,7 +42,11 @@ www.playrocade.com {
 	redir https://playrocade.com{uri} permanent
 }
 
-# The old address. It has to stay: links, notifications and saved progress still lead here.
+# The old address sends players on to the new one with their progress (move.html). It has to stay: links, notifications and
+# saved progress still lead here, and pages opened before the move still play through it.
 ricochet.thomasliu.dev {
+	@game path / /index.html
+	rewrite @game /move.html
+	redir /privacy.html https://playrocade.com/privacy.html
 	import game
 }
