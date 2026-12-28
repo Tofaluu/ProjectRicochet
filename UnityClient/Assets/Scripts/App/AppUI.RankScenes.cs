@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 namespace Ricochet.Client.App
 {
     // What happens on the board at a new rank or division: a scene for each rank, and a short one in the same style for its
-    // divisions. Places are in tiles from the board's top left, times are RankFanfare's.
+    // divisions. Places are in tiles from the board's top left, times are by the scene's own clock (RankFanfare.Tune.Drawn).
     public partial class AppUI
     {
         private static float Part(float t, float from, float to) => Mathf.Clamp01((t - from) / (to - from));
@@ -155,9 +155,9 @@ namespace Ricochet.Client.App
             public int To, Stars;
             public GameTheme Theme;
 
-            protected float Pop => Tune.Pop;
-            protected float Finish => Tune.Finish;
-            protected float Leaves => Tune.Leaves;
+            protected float Pop => Tune.Drawn(Tune.Pop);
+            protected float Finish => Tune.Drawn(Tune.Finish);
+            protected float Leaves => Tune.Drawn(Tune.Leaves);
             protected Color Red => Theme.RobotColor(RobotColor.Red);
             protected Color Blue => Theme.RobotColor(RobotColor.Blue);
             protected Color Green => Theme.RobotColor(RobotColor.Green);

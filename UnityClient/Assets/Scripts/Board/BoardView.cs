@@ -1197,6 +1197,9 @@ namespace Ricochet.Client.Board
         /// <summary>When the board is done celebrating the solve on it; 0 = there's none (yet).</summary>
         public float CelebrationEnds => float.IsInfinity(_reachedAt) ? 0f : Mathf.Max(_reachedAt + _reachSeconds, _tuneEnds);
 
+        /// <summary>Four beats after the last chord of a shortest solve's tune, for the next music to come in on its pulse; 0 = no tune.</summary>
+        public float NextBar => _tuneEnds > 0f && !float.IsInfinity(_reachedAt) ? _tuneEnds - SolveChime.Ring + 4 * SolveChime.Beat : 0f;
+
         /// <summary>When the frame is fully painted and only the last tiles still fade; 0 = no celebration (yet).</summary>
         public float FramePainted => float.IsInfinity(_reachedAt) ? 0f : _reachedAt + _reachSeconds * FrameFull;
 

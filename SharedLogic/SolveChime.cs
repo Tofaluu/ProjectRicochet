@@ -5,6 +5,9 @@ namespace SharedLogic
     {
         public const float Beat = 0.4f;
 
+        /// <summary>The second half of a beat comes late: that's the bounce.</summary>
+        public const float LateHalf = Beat * 0.64f;
+
         /// <summary>For the last chord to ring.</summary>
         public const float Ring = 0.6f;
 

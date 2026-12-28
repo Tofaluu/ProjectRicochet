@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Ricochet.Client.Game;
@@ -30,11 +31,29 @@ namespace ClientLogic.Tests
         }
 
         [Fact]
+        public void TheBigMomentsAreOnTheSolvesBeat()
+        {
+            foreach (RankFanfare.Tune tune in Ranks.Concat(Divisions))
+            {
+                float bars = tune.Finish / (2 * SolveChime.Beat);
+                Assert.Equal(Math.Round(bars), bars, 3);
+                // The scene's clock only ever runs forward, and is right at the hits.
+                for (float t = -0.35f; t < tune.Leaves + 0.5f; t += 0.01f)
+                    Assert.True(tune.Drawn(t + 0.01f) > tune.Drawn(t));
+                Assert.InRange(tune.Drawn(-0.35f), -0.6f, 0.05f);
+            }
+            Assert.Equal(RankFanfare.Knocks[1], RankFanfare.Rank(1).Drawn(1.6f), 4);
+            Assert.Equal(RankFanfare.StampsTogether[1], RankFanfare.Rank(4).Drawn(2 * 0.8f + 0.4f + SolveChime.LateHalf), 4);
+            Assert.Equal(RankFanfare.Clash, RankFanfare.Division(3, 3).Drawn(0.8f), 4);
+            Assert.Equal(RankFanfare.StarStamps(3)[2], RankFanfare.Division(4, 3).Drawn(0.8f), 4);
+        }
+
+        [Fact]
         public void EachSoundsLikeItself()
         {
             List<RankFanfare.Tune> all = Ranks.Concat(Divisions).ToList();
             Assert.Equal(all.Count, all.Select(t => string.Join(" ", t.Notes.Select(n => n.Pitch))).Distinct().Count());
-            Assert.All(RankFanfare.Rank(1).Notes, n => Assert.Equal(RobotColor.Green, n.Robot));
+            Assert.All(RankFanfare.Rank(1).Notes, n => Assert.True(n.Robot == RobotColor.Green || n.Pitch <= 3 && n.Robot == RobotColor.Blue)); // blue has the bass
             Assert.All(RankFanfare.Rank(2).Notes, n => Assert.Equal(RobotColor.Blue, n.Robot));
             Assert.Equal(new[] { RobotColor.Red, RobotColor.Blue }, RankFanfare.Rank(3).Notes.Select(n => n.Robot).Distinct().OrderBy(r => r));
             Assert.Equal(4, RankFanfare.Rank(4).Notes.Select(n => n.Robot).Distinct().Count());
@@ -48,7 +67,7 @@ namespace ClientLogic.Tests
                 {
                     RankFanfare.Tune tune = RankFanfare.Division(level, stars);
                     Assert.True(tune.Leaves < RankFanfare.Rank(level).Leaves - 1f);
-                    Assert.Equal(tune.Finish, RankFanfare.Lights(tune, stars - 1), 3);
+                    Assert.Equal(tune.Drawn(tune.Finish), RankFanfare.Lights(tune, stars - 1), 3);
                 }
             Assert.Equal(Ranks.Max(t => t.Leaves), RankFanfare.Rank(RatingRules.LevelCount - 1).Leaves);
         }

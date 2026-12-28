@@ -30,7 +30,7 @@ namespace Ricochet.Client.App
             private readonly OutlinedText _name = new OutlinedText("rank-moment-name"), _line = new OutlinedText("rank-moment-line");
             private RankScene _scene;
             private RankBadge _badge;
-            private float _side, _tile, _time;
+            private float _side, _tile, _time, _drawn;
             private int _used, _x, _y, _note, _boom;
 
             public RankStage(GameTheme theme, Action skip, bool ownBoard = false)
@@ -131,21 +131,21 @@ namespace Ricochet.Client.App
 
                 _time = t;
                 bool on = t > -Enters && t < _scene.Tune.Leaves + Leaving + 0.05f;
-                float enter = Part(t, -Enters, 0f), leave = Part(t, _scene.Tune.Leaves, _scene.Tune.Leaves + Leaving);
-                _dim.style.backgroundColor = new Color(0.12f, 0.08f, 0.04f, on ? _scene.Dim(t) * enter * (1f - leave) : 0f);
-                float shake = _scene.Shake(t) * _tile;
+                float drawn = _drawn = _scene.Tune.Drawn(t), enter = Part(t, -Enters, 0f), leave = Part(t, _scene.Tune.Leaves, _scene.Tune.Leaves + Leaving);
+                _dim.style.backgroundColor = new Color(0.12f, 0.08f, 0.04f, on ? _scene.Dim(drawn) * enter * (1f - leave) : 0f);
+                float shake = _scene.Shake(drawn) * _tile;
                 _shaken.style.translate = new Translate(shake * 0.5f, shake);
 
-                _scene.Prepare(t);
+                _scene.Prepare(drawn);
                 _tiles.Clean();
                 for (_x = 0; on && _x < 16; _x++)
                     for (_y = 0; _y < 16; _y++)
-                        _scene.Tiles(this, _x, _y, t);
+                        _scene.Tiles(this, _x, _y, drawn);
                 _tiles.MarkDirtyRepaint();
                 _used = 0;
                 _badgeSlot.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
                 if (on)
-                    _scene.Pose(this, t);
+                    _scene.Pose(this, drawn);
                 for (int i = _used; i < _actors.Count; i++)
                     _actors[i].Hide();
                 ShowResting(on ? t : -1f);
@@ -162,8 +162,8 @@ namespace Ricochet.Client.App
                 if (_scene == null || _time < 0f || _time > _scene.Tune.Leaves + Leaving)
                     return;
                 _pen.Begin(context.painter2D, _tile);
-                if (front) _scene.Front(_pen, _time);
-                else _scene.Behind(_pen, _time);
+                if (front) _scene.Front(_pen, _drawn);
+                else _scene.Behind(_pen, _drawn);
             }
 
             // ---- What a scene puts on it ----

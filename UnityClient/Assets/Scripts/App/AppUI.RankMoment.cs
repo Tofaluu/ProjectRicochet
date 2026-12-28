@@ -72,6 +72,9 @@ namespace Ricochet.Client.App
                 if (!landing && (big || !Compact || _sheetT > 0.95f))
                     _rankMoveAt = Mathf.Max(now + 0.5f, ends);
             }
+            // The tune can still shift a little once it has begun.
+            if (big && !float.IsInfinity(_rankMoveAt) && now < _rankMoveAt - RankStage.Enters)
+                _rankMoveAt = Mathf.Max(_rankMoveAt, Scratchpad.View.NextBar);
             _rankTime = float.IsInfinity(_rankMoveAt) ? -1f : now - _rankMoveAt;
 
             int from = RatingRules.LevelOf(result.RankBefore).Index, to = RatingRules.LevelOf(result.Status.RankFrom).Index;
