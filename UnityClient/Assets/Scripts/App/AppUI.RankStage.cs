@@ -505,7 +505,6 @@ namespace Ricochet.Client.App
 
         private VisualElement _replayShade;
         private RankStage _replayStage;
-        private Label _replayNote; // only under the player's own board
         private bool _replaying;
         private int _replayAsked; // a rank whose board is on its way
         private float _replayAskedAt;
@@ -520,9 +519,6 @@ namespace Ricochet.Client.App
             _replayShade.style.opacity = 0f; // the first frame has no layout yet to fade from
             _replayStage = new RankStage(Theme, StopRankReplay, ownBoard: true);
             _replayShade.Add(_replayStage);
-            _replayNote = new Label("The puzzle that got you here") { pickingMode = PickingMode.Ignore };
-            _replayNote.AddToClassList("rank-replay-note");
-            _replayShade.Add(_replayNote);
             _replayShade.RegisterCallback<PointerDownEvent>(e =>
             {
                 e.StopPropagation();
@@ -557,7 +553,6 @@ namespace Ricochet.Client.App
                 round = null;
             _replayStage.SetBoard(round, moves);
             _replayStage.Set(rankFrom, RatingRules.DivisionOf(rankFrom) < 2);
-            Display(_replayNote, round != null);
             _replaying = true;
             _replayAt = float.PositiveInfinity;
         }
@@ -597,7 +592,6 @@ namespace Ricochet.Client.App
                 return;
             float side = Mathf.Min(area.width * 0.94f, area.height * 0.8f, 720f);
             _replayStage.Show(new Rect((area.width - side) / 2f, (area.height - side) / 2f, side, side), t);
-            _replayNote.style.top = (area.height + side) / 2f + 10f;
             float shown = Mathf.SmoothStep(0f, 1f, _replayShown);
             _replayShade.style.opacity = shown;
             _replayStage.style.scale = new Scale(new Vector3(0.92f + 0.08f * shown, 0.92f + 0.08f * shown, 1f));
