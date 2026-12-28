@@ -42,8 +42,8 @@ public sealed class AccountMail : BackgroundService, IAccountMail, IReminderMail
         !string.IsNullOrWhiteSpace(_options.EmailFrom));
 
     public bool TrySend(string address, string code, bool reset, DateTime expires) => TryQueue(new Message(address,
-        reset ? "Reset your Ricochet password" : "Verify your Ricochet email",
-        $"Your Ricochet code is {code}. It expires 15 minutes after you requested it.\n\nIf you didn't request this code, you can ignore this email.",
+        reset ? "Reset your Rocade password" : "Verify your Rocade email",
+        $"Your Rocade code is {code}. It expires 15 minutes after you requested it.\n\nIf you didn't request this code, you can ignore this email.",
         expires));
 
     public bool TrySendReminder(string address, string subject, string text, string stopUrl, DateTime expires) =>

@@ -186,7 +186,7 @@ namespace Ricochet.Client.Game
         /// </summary>
         public string ShareText(string link, bool mini = false)
         {
-            var text = new StringBuilder($"Ricochet {(mini ? "Mini " : "")}No. {Number} · {BestMoves}/{ShortestLength}{(IsPerfect ? " \u2713" : "")} · {Clock(BestSeconds)}");
+            var text = new StringBuilder($"Rocade {(mini ? "Mini " : "")}No. {Number} · {BestMoves}/{ShortestLength}{(IsPerfect ? " \u2713" : "")} · {Clock(BestSeconds)}");
             text.Append('\n');
             foreach (Move move in BestSolution)
                 text.Append(Square(move.Robot));

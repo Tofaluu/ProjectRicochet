@@ -166,7 +166,7 @@ public class ReminderTests
         Assert.Equal(1, await s.RunHoursAsync(6)); // the day's limit
         var mail = s.Mail.Messages.Single();
         Assert.Empty(s.Push.Messages);
-        Assert.Contains("https://ricochet.thomasliu.dev/?daily=1", mail.Text);
+        Assert.Contains("https://playrocade.com/?daily=1", mail.Text);
 
         Assert.False(await s.Reminders.StopAsync("nonsense"));
         Assert.False(await s.Reminders.StopAsync(null));

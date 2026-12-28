@@ -97,13 +97,13 @@ mergeInto(LibraryManager.library, {
       });
     }
 
-    // Header: the logo (the four robots) + Ricochet, the puzzle on the right.
+    // Header: the logo (the four robots) + the name, the puzzle on the right.
     var colors = card.Colors;
     [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (p, i) { pawn(80 + p[0] * 34, 122 + p[1] * 34, 35, colors[i], p[0] ? -1 : 1); });
     font(44);
     g.fillStyle = CREAM;
     g.textBaseline = 'middle';
-    g.fillText('Ricochet', 146, 140);
+    g.fillText('Rocade', 146, 140);
     font(30);
     g.fillStyle = GOLD;
     g.textAlign = 'right';

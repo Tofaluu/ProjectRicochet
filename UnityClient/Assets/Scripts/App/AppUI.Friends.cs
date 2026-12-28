@@ -91,7 +91,7 @@ namespace Ricochet.Client.App
             _matchFeedback = _root.Q<Label>("match-feedback");
             _matchPlayers = _root.Q("match-players");
 
-            _lobbyCopy = Click("lobby-copy", () => Copy(_lobbyCopy, $"https://ricochet.thomasliu.dev/?lobby={_game.Match.LobbyCode}"));
+            _lobbyCopy = Click("lobby-copy", () => Copy(_lobbyCopy, $"https://playrocade.com/?lobby={_game.Match.LobbyCode}"));
             _lobbyCopyCode = Click("lobby-copy-code", () => Copy(_lobbyCopyCode, _game.Match.LobbyCode));
         }
 

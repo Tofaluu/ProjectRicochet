@@ -26,19 +26,19 @@ namespace ClientLogic.Tests
         [Fact]
         public void ReadsTheResult()
         {
-            ShareCard card = ShareCard.ForDaily(Solved(9, 9, 5), "https://ricochet.thomasliu.dev");
+            ShareCard card = ShareCard.ForDaily(Solved(9, 9, 5), "https://playrocade.com");
             Assert.Equal("No. 62 · Thu, Dec 17", card.Title);
             Assert.Equal("9/9", card.Score);
             Assert.Equal("Perfect", card.Badge);
             Assert.Equal("2:14 · 5-day streak", card.Detail);
-            Assert.Equal("ricochet.thomasliu.dev", card.Link);
+            Assert.Equal("playrocade.com", card.Link);
             Assert.Equal(new[] { 0, 1, 0, 1, 0, 1, 0, 1, 0 }, card.Moves);
         }
 
         [Fact]
         public void NotPerfect_HasNoBadge()
         {
-            ShareCard card = ShareCard.ForDaily(Solved(11, 9, 0), "https://ricochet.thomasliu.dev");
+            ShareCard card = ShareCard.ForDaily(Solved(11, 9, 0), "https://playrocade.com");
             Assert.Equal("11/9", card.Score);
             Assert.Equal("", card.Badge);
             Assert.Equal("2:14", card.Detail);

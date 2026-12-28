@@ -114,13 +114,13 @@ namespace ClientLogic.Tests
         {
             var daily = new DailyState();
             daily.OnLoaded(Info(bestMoves: 9), 0f);
-            string[] lines = daily.ShareText("ricochet.thomasliu.dev").Split('\n');
-            Assert.Equal("Ricochet No. 12 · 9/8 · 1:42", lines[0]);
-            Assert.Equal("\U0001F525 2 · ricochet.thomasliu.dev", lines[2]);
+            string[] lines = daily.ShareText("playrocade.com").Split('\n');
+            Assert.Equal("Rocade No. 12 · 9/8 · 1:42", lines[0]);
+            Assert.Equal("\U0001F525 2 · playrocade.com", lines[2]);
             // blue, green, red, yellow, blue, green, red, yellow, blue
             Assert.Equal("\U0001F7E6\U0001F7E9\U0001F7E5\U0001F7E8\U0001F7E6\U0001F7E9\U0001F7E5\U0001F7E8\U0001F7E6", lines[1]);
 
-            Assert.StartsWith("Ricochet Mini No. 12 · ", daily.ShareText("x", mini: true));
+            Assert.StartsWith("Rocade Mini No. 12 · ", daily.ShareText("x", mini: true));
 
             // A new best brings its own moves.
             daily.OnSubmitted(new DailyResult
@@ -132,7 +132,7 @@ namespace ClientLogic.Tests
 
             daily.OnLoaded(Info(bestMoves: 8, streak: 1), 0f);
             string perfect = daily.ShareText("x");
-            Assert.StartsWith("Ricochet No. 12 · 8/8 \u2713 · 1:42\n", perfect); // a tick for the best possible
+            Assert.StartsWith("Rocade No. 12 · 8/8 \u2713 · 1:42\n", perfect); // a tick for the best possible
             Assert.EndsWith("\nx", perfect); // no streak for 1 day
         }
 

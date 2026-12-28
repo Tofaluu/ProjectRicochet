@@ -30,7 +30,7 @@ namespace SharedLogic
 
         // The game's own names, as PlayerNames.Key writes them; the first ones count in any word of a name.
         private static readonly HashSet<string> Staff = Keys("admin", "admins", "administrator", "moderator", "moderators", "official", "staff",
-            "support", "ricochet");
+            "support", "rocade", "ricochet");
         private static readonly HashSet<string> StaffAlone = Keys("mod", "mods", "dev", "devs", "developer", "system", "server", "host",
             "owner", "everyone", "null", "undefined");
 

@@ -12,7 +12,7 @@ namespace BackendServer.Services
         public string? PushPrivateKey { get; set; }
 
         /// <summary>The game's address, for links in emails and as the push services' contact.</summary>
-        public string SiteUrl { get; set; } = "https://ricochet.thomasliu.dev";
+        public string SiteUrl { get; set; } = "https://playrocade.com";
 
         /// <summary>Reminder emails a day at most, so sign-in codes always have room in the mail provider's limit.</summary>
         public int MaxEmailsPerDay { get; set; } = 60;

@@ -189,7 +189,7 @@ namespace Ricochet.Client.Game
             + (Result.Moves > 0 ? $" · {DailyState.Clock(Result.Seconds)}" : "")
             + (Result.SpeedPoints > 0 ? $" · {Signed(Result.SpeedPoints)} for speed" : "");
 
-        public string ShareText(string link) => $"I made {RatingRules.LevelOf(Status.RankFrom).Name} on Ricochet: {Number(Status.Rating)}\n{link}";
+        public string ShareText(string link) => $"I made {RatingRules.LevelOf(Status.RankFrom).Name} on Rocade: {Number(Status.Rating)}\n{link}";
 
         /// <summary>"1,240".</summary>
         public static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);

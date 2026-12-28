@@ -19,7 +19,7 @@ namespace Ricochet.Client.App
     {
         private const float SolvedLockDelay = 0.9f;
         private const float StatusSeconds = 60f;
-        private const string ShareLink = "https://ricochet.thomasliu.dev";
+        private const string ShareLink = "https://playrocade.com";
         // The rating last seen, so Home shows it from the first frame.
         private const string StatusPrefKey = "Ricochet.Rating";
 

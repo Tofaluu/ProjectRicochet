@@ -18,7 +18,7 @@ namespace BackendServer.Services
             html.Append("""
                 <!doctype html><html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-                <title>Ricochet usage</title>
+                <title>Rocade usage</title>
                 <style>
                   :root { color-scheme: dark; --bg: #1f1914; --panel: #2b231c; --track: #382e25; --line: #4a3d31; --text: #fbf0d9; --muted: #c8b697; --new: #4a80ec; --back: #bd8a10; }
                   * { box-sizing: border-box; }
@@ -65,7 +65,7 @@ namespace BackendServer.Services
                   .puzzles h3 { font-size: 15px; margin: 18px 0 2px; } .puzzles th { white-space: nowrap; } .puzzles .key + span { white-space: nowrap; } .puzzles td small { color: var(--muted); font-size: 12px; margin-left: 5px; }
                   @media (max-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; gap: 12px; } .pair { grid-template-columns: 1fr; } .split { width: 90px; } .days span:nth-child(even) { visibility: hidden; } }
                 </style></head><body>
-                <h1>Ricochet usage</h1>
+                <h1>Rocade usage</h1>
 
                 """);
 

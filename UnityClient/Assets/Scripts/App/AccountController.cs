@@ -132,7 +132,7 @@ namespace Ricochet.Client.App
             Message = null;
             try
             {
-                string token = await GoogleSignIn.RequestTokenAsync("Sign in to Ricochet",
+                string token = await GoogleSignIn.RequestTokenAsync("Sign in to Rocade",
                     "Keep your streak and daily results on every device you sign in on.");
                 if (token == null)
                     return; // closed the dialog

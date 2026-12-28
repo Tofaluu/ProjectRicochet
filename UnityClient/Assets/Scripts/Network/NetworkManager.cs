@@ -17,7 +17,7 @@ namespace Ricochet.Client.Network
     public class NetworkManager : MonoBehaviour
     {
         // The cloud server (deploy/). Local testing: type localhost:5022 in the Server field.
-        public const string DefaultServer = "https://ricochet.thomasliu.dev";
+        public const string DefaultServer = "https://playrocade.com";
 
         [SerializeField] private string _serverUrl = DefaultServer + HubMethods.HubPath;
 

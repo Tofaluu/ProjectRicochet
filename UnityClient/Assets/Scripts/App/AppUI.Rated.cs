@@ -1246,13 +1246,13 @@ namespace Ricochet.Client.App
                 bool on = info.On, guest = string.IsNullOrEmpty(info.Email);
                 _dailyReminderTitle.text = on ? "Reminder on" : "Remind you tomorrow?";
                 string phone = guest
-                    ? "Sign in first to bring your streak. Then in Safari tap Share, Add to Home Screen, and open Ricochet from there."
-                    : "In Safari tap Share, then Add to Home Screen, and open Ricochet from there.";
+                    ? "Sign in first to bring your streak. Then in Safari tap Share, Add to Home Screen, and open Rocade from there."
+                    : "In Safari tap Share, then Add to Home Screen, and open Rocade from there.";
                 _dailyReminderText.text = on ? $"See you at {ReminderOffer.Hour(info.Hour)}. Change it in Settings."
                     : _reminder.Message ?? (way != ReminderWay.HomeScreen ? "One a day, and only if you haven't solved it."
                     : _reminderShowHow ? phone
-                    : info.CanEmail ? "Add Ricochet to your Home Screen for notifications, or get an email."
-                    : "Add Ricochet to your Home Screen for notifications.");
+                    : info.CanEmail ? "Add Rocade to your Home Screen for notifications, or get an email."
+                    : "Add Rocade to your Home Screen for notifications.");
                 Display(_reminderButtons, !on);
                 Display(_offerTimeRow, !on && (way == ReminderWay.Push || (info.CanEmail && !guest && !_reminderShowHow)));
                 _offerTime.text = ReminderOffer.Hour(info.Hour);

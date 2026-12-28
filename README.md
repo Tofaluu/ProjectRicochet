@@ -1,6 +1,6 @@
-# Project Ricochet
+# Rocade
 
-**Play it in your browser: [ricochet.thomasliu.dev](https://ricochet.thomasliu.dev)** (computers and phones,
+**Play it in your browser: [playrocade.com](https://playrocade.com)** (computers and phones,
 nothing to install; send friends a link to play together)
 
 ![A 5-move solve on the wooden board: the red robot is moved into place so the green robot can stop on its target, which ends in a burst](docs/solve.gif)

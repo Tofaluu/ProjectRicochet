@@ -30,6 +30,8 @@ public class NameFilterTests
     [InlineData("Ricochet Team")]
     [InlineData("RICOCHET_official")]
     [InlineData("moderator")]
+    [InlineData("Rocade")]
+    [InlineData("R0cade Team")]
     [InlineData("Mod")]
     public void NamesThatPassForStaff_AreRefused(string name) => Assert.False(NameFilter.IsAllowed(name));
 

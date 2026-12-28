@@ -4,7 +4,7 @@
 #   Tools/check-site.sh [address] [seconds between tries]
 set -uo pipefail
 
-SITE="${1:-https://ricochet.thomasliu.dev}"
+SITE="${1:-https://playrocade.com}"
 WAIT="${2:-40}"
 
 check() {

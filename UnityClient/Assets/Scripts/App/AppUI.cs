@@ -1548,7 +1548,7 @@ namespace Ricochet.Client.App
             ShowAccount();
         }
 
-        private const string PrivacyUrl = "https://ricochet.thomasliu.dev/privacy.html";
+        private const string PrivacyUrl = "https://playrocade.com/privacy.html";
 
         // Guests can sign in. Signed-in players can manage their account.
         private void ShowAccount()
