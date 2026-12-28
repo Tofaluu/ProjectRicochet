@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- What the game's old address shows (deploy/Caddyfile): brings the player's progress to the new one and sends them on. -->
+<meta name="referrer" content="origin">
+<title>Rocade</title>
+<link rel="canonical" href="https://playrocade.com/">
+<meta name="description" content="A free puzzle game: slide the robots and find the shortest way to the target. New puzzles every day, and games with friends.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://playrocade.com/">
+<meta property="og:title" content="Rocade: a sliding robot puzzle">
+<meta property="og:description" content="Slide the robots and find the shortest way. New puzzles every day, and games with friends.">
+<meta property="og:image" content="https://playrocade.com/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  html, body { margin: 0; height: 100%; background: #1f1914; color: #f6eedd; font: 700 17px/1.5 "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 16px; box-sizing: border-box; text-align: center; }
+  h1 { margin: 0; font-size: 28px; font-weight: 800; }
+  p { margin: 0; color: #a0998d; }
+  a { color: inherit; }
+  button { display: none; font: inherit; color: #fff; background: #26914f; border: 2px solid #f6eedd; border-radius: 10px; padding: 11px 22px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Ricochet is now Rocade</h1>
+<p id="line" role="status">Bringing your progress along...</p>
+<button id="again">Try again</button>
+<noscript><p><a href="https://playrocade.com/">playrocade.com</a></p></noscript>
+<script src="/carry.js"></script>
+<script>
+  var line = document.querySelector('#line'), again = document.querySelector('#again');
+  function go(triesLeft) {
+    again.style.display = 'none';
+    line.textContent = 'Bringing your progress along...';
+    rocadeCarry.leave().then(function (to) { location.replace(to); }, function () {
+      if (triesLeft > 0) return setTimeout(function () { go(triesLeft - 1); }, 1500);
+      line.textContent = "We couldn't bring your progress along just now.";
+      again.style.display = 'block';
+    });
+  }
+  again.onclick = function () { go(1); };
+  go(2);
+</script>
+</body>
+</html>

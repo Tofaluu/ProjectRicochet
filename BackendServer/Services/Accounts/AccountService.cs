@@ -140,6 +140,37 @@ namespace BackendServer.Services
                 Name = name, HasPassword = provider == Password || await _accounts.HasPasswordAsync(account.Id) };
         }
 
+        /// <summary>
+        /// One player with progress under two ids of their own (the game's old and new address, <see cref="MoveService"/>):
+        /// merges them like a sign-in does and returns the id to play as. Two accounts stay apart.
+        /// </summary>
+        public async Task<string> JoinGuestsAsync(string old, string current)
+        {
+            CheckGuestId(old);
+            CheckGuestId(current);
+            if (old == current)
+                return current;
+            await _gate.WaitAsync();
+            try
+            {
+                bool intoCurrent = await _accounts.FindByHomeAsync(current) != null;
+                if (intoCurrent && await _accounts.FindByHomeAsync(old) != null)
+                    return current;
+                (string from, string into) = intoCurrent ? (old, current) : (current, old);
+                string? name = await _daily.GetNameAsync(from);
+                await _daily.MergeGuestAsync(from, into);
+                foreach (IGuestStore store in _others)
+                    await store.MergeGuestAsync(from, into);
+                if (name != null)
+                    await SettleNameAsync(into, from, name, false, _time.GetUtcNow().UtcDateTime);
+                return into;
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+
         /// <summary>The account this guest id is the home of, or null (a plain guest, or the account was deleted).</summary>
         public async Task<AccountInfo?> GetAccountAsync(string guestId)
         {
@@ -200,9 +231,11 @@ namespace BackendServer.Services
 
         private static string NewGuestId() => Guid.NewGuid().ToString("N");
 
+        public static bool IsGuestId(string? guestId) => guestId != null && GuestIdPattern.IsMatch(guestId);
+
         private static void CheckGuestId(string guestId)
         {
-            if (guestId == null || !GuestIdPattern.IsMatch(guestId))
+            if (!IsGuestId(guestId))
                 throw new HubException("That player id isn't valid.");
         }
     }

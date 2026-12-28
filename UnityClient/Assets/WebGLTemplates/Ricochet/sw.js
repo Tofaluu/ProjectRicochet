@@ -6,7 +6,7 @@ self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim(
 self.addEventListener('push', function (e) {
   var message = {};
   try { message = e.data.json(); } catch (error) { }
-  e.waitUntil(self.registration.showNotification(message.title || 'Ricochet', {
+  e.waitUntil(self.registration.showNotification(message.title || 'Rocade', {
     body: message.body || "Today's puzzle is up.",
     icon: '/icon-192.png',
     tag: 'daily'

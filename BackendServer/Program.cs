@@ -1,5 +1,6 @@
 using BackendServer.Hubs;
 using BackendServer.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using SharedLogic;
@@ -73,6 +74,7 @@ builder.Services.AddSingleton<AccountMail>();
 builder.Services.AddSingleton<IAccountMail>(services => services.GetRequiredService<AccountMail>());
 builder.Services.AddHostedService(services => services.GetRequiredService<AccountMail>());
 builder.Services.AddSingleton<AccountService>();
+builder.Services.AddSingleton<MoveService>();
 builder.Services.AddHostedService<DailyPrepareService>();
 builder.Services.AddSingleton<RatedBoardPool>();
 builder.Services.AddHostedService(services => services.GetRequiredService<RatedBoardPool>());
@@ -113,7 +115,7 @@ if (app.Environment.IsDevelopment())
     app.UseCors();
 
 app.MapHub<GameHub>(HubMethods.HubPath);
-app.MapGet("/", () => "Ricochet Game Server is running!");
+app.MapGet("/", () => "The game server is running!");
 
 // Usage tracking (Services/Usage): the game reports events; the stats page needs the key from the server's environment.
 app.MapPost("/api/events", async (UsageEventRequest request, UsageService usage, ClientLimits limits, HttpContext http) =>
@@ -151,6 +153,14 @@ app.MapPost("/api/feedback", async (FeedbackRequest request, FeedbackService fee
     FeedbackOutcome.TooMany => Results.StatusCode(StatusCodes.Status429TooManyRequests),
     _ => Results.BadRequest(),
 });
+
+// Moving to the game's new address (move.html and carry.js in the web page's files).
+app.MapPost("/api/move", (MoveRequest request, MoveService moves, ClientLimits limits, HttpContext http) =>
+    limits.Event(limits.NetworkOf(http)) && moves.Leave(request) is { } code ? Results.Json(new { code }) : Results.BadRequest())
+    .WithMetadata(new RequestSizeLimitAttribute(2 * MoveService.MaxLength));
+app.MapPost("/api/move/take", async (MoveTakeRequest request, MoveService moves, ClientLimits limits, HttpContext http) =>
+    limits.Event(limits.NetworkOf(http)) && await moves.TakeAsync(request) is { } result ? Results.Json(result) : Results.NotFound())
+    .WithMetadata(new RequestSizeLimitAttribute(2 * MoveService.MaxLength));
 
 // The "stop" link in reminder emails. Opening it only asks (mail scanners open links too); the button, and mail apps' own
 // unsubscribe button, post.

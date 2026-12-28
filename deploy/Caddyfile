@@ -1,5 +1,5 @@
 # HTTPS in front of the game server: Caddy gets and renews the certificate itself.
-ricochet.thomasliu.dev {
+(game) {
 	# The game server (SignalR; WebSockets pass through reverse_proxy as is).
 	handle /gamehub* {
 		reverse_proxy server:8080 {
@@ -32,4 +32,17 @@ ricochet.thomasliu.dev {
 		header @data Content-Type application/octet-stream
 		file_server
 	}
+}
+
+playrocade.com {
+	import game
+}
+
+www.playrocade.com {
+	redir https://playrocade.com{uri} permanent
+}
+
+# The old address. It has to stay: links, notifications and saved progress still lead here.
+ricochet.thomasliu.dev {
+	import game
 }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BackendServer.Services;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.Sqlite;
@@ -168,6 +169,74 @@ public class AccountTests
             var rejected = await Assert.ThrowsAsync<HubException>(() => Finish(guest, mode, address, code, FakeBreachCheck.Breached));
             Assert.Contains("appeared in a data breach", rejected.Message);
         }
+    }
+
+    private static JsonElement Saved(string json) => JsonDocument.Parse(json).RootElement;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MovingToTheNewAddress_BringsProgressAlong(bool database)
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<DailyDbContext>().UseSqlite(connection).Options;
+        using (var db = new DailyDbContext(options))
+            db.Database.EnsureCreated();
+        var factory = new Factory(options);
+        Setup s = database
+            ? Create(new EfDailyStore(factory), new EfUsageStore(factory), new EfAccountStore(factory))
+            : Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore());
+        var moves = new MoveService(s.Accounts, s.Time);
+        string Leave(string guest) => moves.Leave(new MoveRequest(guest, Saved("{\"Ricochet.Palette\":\"night\"}")))!;
+
+        // Never been to the new address: the old id and everything saved with it. The code works once.
+        string code = Leave(Laptop);
+        MoveResult fresh = (await moves.TakeAsync(new MoveTakeRequest(code, "")))!;
+        Assert.Equal(Laptop, fresh.GuestId);
+        Assert.Equal("night", fresh.Saved!.Value.GetProperty("Ricochet.Palette").GetString());
+        Assert.Null(await moves.TakeAsync(new MoveTakeRequest(code, "")));
+
+        // Played at the new address first: both are one player, under the old id.
+        var puzzle = await s.Daily.GetDailyAsync(Phone, "Sam");
+        await s.Daily.SubmitAsync(Phone, puzzle.Number, Shortest(puzzle));
+        MoveResult both = (await moves.TakeAsync(new MoveTakeRequest(Leave(Laptop), Phone)))!;
+        Assert.Equal(Laptop, both.GuestId);
+        Assert.NotNull(both.Saved);
+        Assert.Equal("Sam", await s.Store.GetNameAsync(Laptop));
+        Assert.Null(await s.Store.GetNameAsync(Phone));
+        Assert.NotEqual(0, (await s.Daily.GetDailyAsync(Laptop, "")).BestMoves);
+
+        // Again from the same player: nothing to do.
+        MoveResult same = (await moves.TakeAsync(new MoveTakeRequest(Leave(Laptop), Laptop)))!;
+        Assert.Equal((Laptop, (JsonElement?)null), (same.GuestId, same.Saved));
+
+        // Signed in at the new address: the account stays, and gets the old progress.
+        await s.Accounts.SignInWithGoogleAsync(Tablet, "google:sam");
+        MoveResult account = (await moves.TakeAsync(new MoveTakeRequest(Leave(Laptop), Tablet)))!;
+        Assert.Equal((Tablet, (JsonElement?)null), (account.GuestId, account.Saved));
+        Assert.NotEqual(0, (await s.Daily.GetDailyAsync(Tablet, "")).BestMoves);
+
+        // Two accounts stay apart.
+        await s.Accounts.SignInWithGoogleAsync(Phone, "google:alex");
+        Assert.Equal(Phone, (await moves.TakeAsync(new MoveTakeRequest(Leave(Tablet), Phone)))!.GuestId);
+        Assert.NotNull(await s.Accounts.GetAccountAsync(Tablet));
+    }
+
+    [Fact]
+    public async Task MoveCodes_ExpireAndRefuseNonsense()
+    {
+        var s = Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore());
+        var moves = new MoveService(s.Accounts, s.Time);
+        Assert.Null(moves.Leave(new MoveRequest("short", Saved("{}"))));
+        Assert.Null(moves.Leave(new MoveRequest(Laptop, Saved("[]"))));
+        Assert.Null(moves.Leave(new MoveRequest(Laptop, default)));
+        Assert.Null(moves.Leave(new MoveRequest(Laptop, Saved("{\"a\":\"" + new string('x', MoveService.MaxLength) + "\"}"))));
+        string code = moves.Leave(new MoveRequest(Laptop, Saved("{}")))!;
+        Assert.Null(await moves.TakeAsync(new MoveTakeRequest("nope", "")));
+        Assert.Null(await moves.TakeAsync(new MoveTakeRequest(null, null)));
+        s.Time.Advance(MoveService.Lifetime);
+        Assert.Null(await moves.TakeAsync(new MoveTakeRequest(code, "")));
     }
 
     [Fact]

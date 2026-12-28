@@ -8,14 +8,14 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#1f1914">
-    <title>{{{ PRODUCT_NAME }}}</title>
+    <title>Rocade</title>
     <!-- What a shared link shows. Chat apps want full addresses; the picture is made by Tools/link-preview.html. -->
     <meta name="description" content="A free puzzle game: slide the robots and find the shortest way to the target. New puzzles every day, and games with friends.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://ricochet.thomasliu.dev/">
-    <meta property="og:title" content="Ricochet: a sliding robot puzzle">
+    <meta property="og:url" content="https://playrocade.com/">
+    <meta property="og:title" content="Rocade: a sliding robot puzzle">
     <meta property="og:description" content="Slide the robots and find the shortest way. New puzzles every day, and games with friends.">
-    <meta property="og:image" content="https://ricochet.thomasliu.dev/preview.png">
+    <meta property="og:image" content="https://playrocade.com/preview.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Four wooden robots on a board, with a green robot's path to its target">
@@ -75,7 +75,7 @@
   <body>
     <canvas id="unity-canvas" tabindex="-1"></canvas>
     <div id="loading">
-      <h1>{{{ PRODUCT_NAME }}}</h1>
+      <h1>Rocade</h1>
       <div id="robots" aria-hidden="true"></div>
       <p id="hint" role="status">Waking up the robots...</p>
       <p id="error" role="alert"></p>
@@ -83,6 +83,7 @@
     <!-- The JavaScript SignalR client used by Plugins/WebGL/RicochetHub.jslib (MIT, see THIRD-PARTY-NOTICES.md). -->
     <script src="signalr.min.js"></script>
     <script src="password-form.js"></script>
+    <script src="carry.js"></script>
     <script src="Build/{{{ LOADER_FILENAME }}}"></script>
     <script>
       // Each state contains its own face: body and eyes crossfade together as one layer.
@@ -119,7 +120,7 @@
         });
       }
       var canvas = document.querySelector("#unity-canvas");
-      createUnityInstance(canvas, {
+      (window.rocadeCarry ? rocadeCarry.take() : Promise.resolve()).then(function () { return createUnityInstance(canvas, {
         arguments: [],
         dataUrl: "Build/{{{ DATA_FILENAME }}}",
         frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
@@ -133,7 +134,7 @@
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-      }, showProgress).then(function () {
+      }, showProgress); }).then(function () {
         showProgress(1);
         // Let the final robot finish its 180ms color/eye fade before opening the game.
         setTimeout(openGame, Math.max(0, nextWakeAt - 300 + 180 - performance.now()));
