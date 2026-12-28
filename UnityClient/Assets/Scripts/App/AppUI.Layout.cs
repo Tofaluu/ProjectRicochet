@@ -59,6 +59,7 @@ namespace Ricochet.Client.App
 
         private float _sheetT = 1f, _sheetTarget = 1f, _sheetRange = 1f; // 0 = down (board shown), 1 = up (panel shown)
         private Screen? _sheetScreen;
+        private int _sheetHidden; // frames left until the board coming into view has its size, so the sheet its place
         private bool _wasReplaying;
         private SheetDrag _sheetDrag;
 
@@ -180,6 +181,7 @@ namespace Ricochet.Client.App
                     element.style.right = StyleKeyword.Null;
                     element.style.top = StyleKeyword.Null;
                     element.style.bottom = StyleKeyword.Null;
+                    element.style.visibility = StyleKeyword.Null;
                 }
                 _sheetScreen = null;
             }
@@ -276,6 +278,7 @@ namespace Ricochet.Client.App
             {
                 _sheetHead.style.display = DisplayStyle.None;
                 _sheetScreen = null;
+                _side.style.visibility = StyleKeyword.Null;
                 _sheetT = _sheetTarget = 0f;
                 float room = _main.contentRect.height - _tutorialCard.layout.height - 8f
                     - _stageHead.layout.height - _boardControls.layout.height - 12f;
@@ -287,11 +290,13 @@ namespace Ricochet.Client.App
             bool home = screen == Screen.Home || screen == Screen.Puzzles; // no board, just the panel
             if (_sheetScreen != screen)
             {
-                bool first = _sheetScreen == null;
+                // From a screen that is all panel, the sheet is where it belongs at once: sliding there, it would cover the board.
+                bool first = _sheetScreen is null or Screen.Home or Screen.Puzzles;
                 _sheetScreen = screen;
                 _sheetTarget = SheetUpByDefault(screen) ? 1f : 0f;
                 if (first)
                     _sheetT = _sheetTarget;
+                _sheetHidden = first && _sheetTarget < 0.5f ? 2 : 0;
             }
             // Picking a history solution in the lobby plays it on the board: bring the board into view.
             bool replaying = Session.IsReplaying;
@@ -322,6 +327,8 @@ namespace Ricochet.Client.App
             _sheetRange = Mathf.Max(1f, down - up);
             float top = Mathf.Lerp(down, up, _sheetT);
 
+            _sheetHead.style.visibility = _side.style.visibility = _sheetHidden > 0 ? Visibility.Hidden : StyleKeyword.Null;
+            _sheetHidden = Mathf.Max(0, _sheetHidden - 1);
             _sheetHead.style.display = home ? DisplayStyle.None : DisplayStyle.Flex;
             _sheetHead.style.left = padLeft;
             _sheetHead.style.right = padRight;
