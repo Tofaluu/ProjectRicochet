@@ -1,53 +1,89 @@
 # Rocade
 
-**Play it in your browser: [playrocade.com](https://playrocade.com)** (computers and phones,
-nothing to install; send friends a link to play together)
+A puzzle game about sliding robots, played alone or live against friends.
 
-![A 5-move solve on the wooden board: the red robot is moved into place so the green robot can stop on its target, which ends in a burst](docs/solve.gif)
+**[Play it at playrocade.com](https://playrocade.com)** · free, in the browser, on computers and phones, no account needed
 
-A competitive multiplayer puzzle game. Every player gets the same board: robots slide in a straight
-line until they hit a wall or another robot, and the goal is to get the target robot onto the target
-square in as few moves as possible. The first solution starts a timer, shorter solutions extend it,
-and the shortest solution when time runs out wins the round.
+![The daily puzzle solved in 7 moves, the fewest possible: the red robot moves so the green one can stop on its target, and the board lights up](docs/solve.gif)
 
-There's a new daily puzzle for everyone, with streaks, a leaderboard and every past day to replay, plus rated
-puzzles with a leaderboard, practice, multiplayer lobbies and a one-minute tutorial.
+A robot slides until a wall or another robot stops it. Get the right one to its target in as few moves as
+you can. Rocade is a Unity game in the browser with its own .NET server, live on AWS.
 
-## Highlights
+## What's in it
 
-- **Optimal solver.** Iterative-deepening A* with an admissible per-cell lower bound and a transposition
-  table that treats interchangeable robots as one state. It proves the shortest solution of a typical board
-  in under a millisecond (p99 ~40 ms over 2,000 boards), so every round can end the moment someone finds the
-  optimum and replay it afterwards.
-- **Board search.** Boards are dealt with a minimum (or exact) solution length. Long boards are rare (about
-  1 in 350 random boards needs 14+ moves), so the search hill-climbs: it nudges robots and keeps changes
-  that don't make the puzzle shorter, which finds them several times faster than rerolling. The same code
-  runs on the server and, spread over frames, in the browser.
-- **Server-authoritative multiplayer.** ASP.NET Core SignalR server with lobbies, hosts, match settings,
-  round timers, votes and replays. It validates every solution, survives disconnects (seats are kept so
-  players can rejoin with their score) and never trusts the client.
-- **Rated boards.** Players and boards both carry a rating. A board's comes from what the solver knows (shortest
-  length, robots needed, how many shortest solutions there are); a player's moves by how close to the shortest they
-  came and how hard the board was for them. Boards come from a band around the player's rating, so the length can't be guessed from it, and the server sends
-  neither the length nor the board's rating before the result. A quick shortest solution earns more; the server keeps the clock.
-- **Daily reminders.** Opt-in web push, encrypted on the server from the RFCs (8291, 8292) without a library, or email.
-- **One codebase, two runtimes.** The rules, solver and wire formats are a plain C# library compiled by both
-  .NET and Unity. In the browser build (WebGL), which has no sockets or threads, the client talks to the
-  server through a small JavaScript bridge to the SignalR JS client.
-- **Tested and deployed.** 300+ xUnit tests (rules, solver, board generation, the server's lobby/match logic
-  with a fake clock, and the client's state). GitHub Actions runs them on every push and deploys the server
-  as a Docker image to AWS EC2 behind Caddy (automatic HTTPS).
-- **Everything drawn in code.** Board, robots, effects and sounds are generated at runtime, with no art assets.
+**Live matches.** Everyone gets the same board. The first solution starts a countdown, and a shorter one takes
+the lead. Below, a computer and a phone in the same match:
 
-## How it's built
+![A match seen from both sides: Ella leads with 7 moves on a computer, then Leo finds 6 on a phone and wins the round](docs/match.gif)
+
+**Ranks.** Rated puzzles climb from Novice to Grandmaster, and every rank up has its own animation and tune:
+
+![A solve that reaches Master: the badge turns over, gets its crown, and stars fly](docs/rank-up.gif)
+
+**Something new every day.** A daily puzzle and a mini one, the same for everyone, with streaks, leaderboards and
+every past day to replay.
+
+<p align="center"><img src="docs/phone.png" width="760" alt="Rocade on a phone: the home page, the mini daily and the puzzle ranks"></p>
+
+<sub>Recorded in the real game with scripted demo players. The game has sound, the recordings don't.</sub>
+
+## The interesting parts
+
+- **A solver that proves the shortest solution**, typically in under a millisecond (99% of 2,000 random boards
+  within about 40 ms). A round can end the moment someone finds it, and every board can be replayed perfectly.
+- **A server that never trusts the client.** It deals the boards, keeps the clocks and checks every solution.
+  Dropped players keep their seat and score.
+- **One set of rules, two runtimes.** The rules and the solver are plain C#, compiled into both the server
+  and the Unity client, so the two can't disagree.
+- **Load tested** with 400 simulated players in 100 matches: round results reached everyone in about 0.3
+  seconds, with the server held to two cores of a desktop PC and using 115 MB of memory.
+- **600+ automated tests**, run on every push: rules, solver, matches on a fake clock, accounts and client state.
+- **Everything drawn and played in code.** The board, robots, effects, sounds and tunes are generated while the
+  game runs, with no image or audio files for them.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        Client["Unity client<br/>(WebAssembly)"]
+    end
+    subgraph AWS["AWS EC2, Docker"]
+        Caddy["Caddy<br/>(HTTPS, website)"] --> Server["ASP.NET Core<br/>SignalR server"]
+        Server --> DB[("PostgreSQL")]
+    end
+    Client <-->|"WebSocket"| Caddy
+    Shared["SharedLogic<br/>(rules, solver, messages)"] -.->|"compiled into"| Client
+    Shared -.->|"compiled into"| Server
+```
 
 | Folder | What it is |
 |---|---|
-| `SharedLogic/` | Game rules, board generator, board search and optimal solver in plain C#, used by both the server and the Unity client |
-| `BackendServer/` | ASP.NET Core SignalR server: lobbies, matches and round timers. It has the final say on every move |
-| `UnityClient/` | Unity 6 game client (browser build via WebGL) |
-| `*.Tests/` | xUnit tests for the rules, the server's lobby/match logic and the client's state |
-| `deploy/`, `.github/` | Docker Compose + Caddy setup and the CI/deploy workflow |
+| `SharedLogic/` | Rules, board generator, solver and message formats, in plain C# |
+| `BackendServer/` | ASP.NET Core server: matches, daily puzzles, ratings, accounts, reminders |
+| `UnityClient/` | Unity 6 client, built for the browser with WebGL |
+| `*.Tests/` | xUnit tests for the rules, the server and the client's state |
+| `deploy/`, `.github/` | Docker Compose, Caddy, database backups, tests and deploys with GitHub Actions |
+
+<details>
+<summary><b>More detail</b></summary>
+
+- **Solver.** Iterative-deepening A* with an admissible lower bound per cell and a transposition table that
+  treats interchangeable robots as one state.
+- **Finding hard boards.** Only about 1 in 350 random boards needs 14 or more moves. The search nudges robots and
+  keeps changes that don't make the puzzle shorter, which is several times faster than dealing new boards.
+- **Ratings.** Players and boards both have one. A board's comes from its shortest length, how many robots it
+  needs and how many shortest solutions it has. The client isn't told the length or the rating before the result,
+  so neither can be used as a hint.
+- **Browser networking.** Unity's browser builds have no sockets or threads, so the client talks to SignalR's
+  JavaScript client through a small bridge, and board searches are spread over frames.
+- **Accounts are optional.** Guests keep their progress in the browser. Signing in with Google or an email address
+  brings it to other devices.
+- **Reminders.** Opt-in, by email or web push. The push encryption is written from the RFCs (8291 and 8292).
+- **Releases.** Each website build goes into its own folder named by its content, so a browser never mixes
+  files from two versions.
+
+</details>
 
 ## Running it locally
 
