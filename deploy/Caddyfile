@@ -9,7 +9,9 @@ ricochet.thomasliu.dev {
 
 	# Usage events from the game and the private stats page (Services/Usage).
 	handle /api/* {
-		reverse_proxy server:8080
+		reverse_proxy server:8080 {
+			header_up X-Ricochet-Client-IP {remote_host}
+		}
 	}
 
 	# The browser build (Builds/WebGL, uploaded by Tools/deploy-web.sh). Unity's files are

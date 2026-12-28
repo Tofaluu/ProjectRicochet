@@ -252,6 +252,9 @@ namespace Ricochet.Client.App
 
         public void Leave() => Network.LeaveLobby();
 
+        /// <summary>Host only: takes a player out of the lobby and keeps them out.</summary>
+        public void Remove(string player) => Network.RemovePlayer(player);
+
         public void StartMatch()
         {
             Network.StartMatch();

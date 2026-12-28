@@ -47,6 +47,8 @@ public partial class AccountService
         {
             DateTime now = _time.GetUtcNow().UtcDateTime;
             Limit("send", ip, normalized, now, perIp: 10, perEmail: 3, global: 40);
+            // The mail plan has a daily limit: one person mustn't use it up, or fill a stranger's inbox.
+            Limit("send-day", ip, normalized, now, perIp: 10, perEmail: 6, global: int.MaxValue, minutes: 24 * 60);
             AccountLoginRecord? existing = await _accounts.FindPasswordAsync(normalized);
             string? googleSubject = null;
             if (mode == "link")
@@ -94,7 +96,10 @@ public partial class AccountService
         try
         {
             DateTime now = _time.GetUtcNow().UtcDateTime;
-            Limit(mode == "sign-in" ? "sign-in" : "code", ip, normalized, now, perIp: 30, perEmail: 10, global: 120);
+            // Tries from one network count there, so nobody can lock another player (or everyone) out.
+            string action = mode == "sign-in" ? "sign-in" : "code";
+            Limit(action, ip, normalized, now, perIp: 30, perEmail: 60, global: 1200);
+            Limit(action + "-pair", ip + " " + normalized, normalized, now, perIp: 10, perEmail: int.MaxValue, global: int.MaxValue);
             if (mode == "sign-in")
             {
                 AccountLoginRecord? login = await _accounts.FindPasswordAsync(normalized);
@@ -183,27 +188,28 @@ public partial class AccountService
 
     private byte[] HashCode(string code) => HMACSHA256.HashData(_codeKey, Encoding.UTF8.GetBytes(code));
 
-    private void Limit(string action, string ip, string email, DateTime now, int perIp, int perEmail, int global)
+    private void Limit(string action, string ip, string email, DateTime now, int perIp, int perEmail, int global,
+        int minutes = 10)
     {
         foreach (var expired in _attempts.Where(pair => pair.Value.Ends <= now).Select(pair => pair.Key).ToArray())
             _attempts.Remove(expired);
-        var overall = Window(action, "global", now);
+        var overall = Window(action, "global", now, minutes);
         if (overall.Count >= global)
             throw new HubException("Too many attempts. Try again in a few minutes.");
         string network = "ip:" + ip;
         string address = "email:" + email;
         if (_attempts.GetValueOrDefault((action, network))?.Count >= perIp ||
             _attempts.GetValueOrDefault((action, address))?.Count >= perEmail)
-            throw new HubException("Too many attempts. Try again in a few minutes.");
+            throw new HubException(minutes > 60 ? "Too many codes today. Try again tomorrow." : "Too many attempts. Try again in a few minutes.");
         overall.Count++;
-        Window(action, network, now).Count++;
-        Window(action, address, now).Count++;
+        Window(action, network, now, minutes).Count++;
+        Window(action, address, now, minutes).Count++;
     }
 
-    private AttemptWindow Window(string action, string key, DateTime now)
+    private AttemptWindow Window(string action, string key, DateTime now, int minutes)
     {
         if (!_attempts.TryGetValue((action, key), out var window))
-            _attempts[(action, key)] = window = new AttemptWindow(now.AddMinutes(10));
+            _attempts[(action, key)] = window = new AttemptWindow(now.AddMinutes(minutes));
         return window;
     }
 

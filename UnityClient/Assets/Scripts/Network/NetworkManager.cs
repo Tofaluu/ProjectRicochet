@@ -30,6 +30,9 @@ namespace Ricochet.Client.Network
         private bool _listening;
         private string _lobbyCode;
 
+        /// <summary>The <see cref="StatusChanged"/> of a player the host just removed.</summary>
+        public const string RemovedStatus = "The host removed you from the lobby.";
+
         public event Action<LobbyState> LobbyStateChanged;
         /// <summary>(seconds until the next board is dealt)</summary>
         public event Action<float> RoundCountdown;
@@ -165,6 +168,21 @@ namespace Ricochet.Client.Network
             catch (Exception e)
             {
                 ReportError("Couldn't start: " + Describe(e));
+            }
+        }
+
+        public async void RemovePlayer(string player)
+        {
+            if (_connection == null || !IsInLobby)
+                return;
+
+            try
+            {
+                await _connection.InvokeAsync(HubMethods.RemovePlayer, player);
+            }
+            catch (Exception e)
+            {
+                ReportError($"Couldn't remove {player}: " + Describe(e));
             }
         }
 
@@ -502,6 +520,12 @@ namespace Ricochet.Client.Network
             });
             _connection.On<RoundRecord[]>(HubMethods.MatchHistory,
                 rounds => PostLobbyEvent(() => MatchHistory?.Invoke(rounds ?? Array.Empty<RoundRecord>())));
+            _connection.On<string>(HubMethods.Removed, _ => PostLobbyEvent(() =>
+            {
+                _listening = false;
+                IsInLobby = false;
+                SetStatus(RemovedStatus);
+            }));
             _connection.On<string>(HubMethods.SolutionRejected,
                 reason => PostLobbyEvent(() => SolutionRejected?.Invoke(reason)));
             _connection.On<RoundResult>(HubMethods.RoundEnded, result =>

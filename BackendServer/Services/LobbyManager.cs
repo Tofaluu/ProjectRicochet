@@ -70,6 +70,11 @@ namespace BackendServer.Services
         /// <summary>Lobbies searching for a board at once; more wait their turn. A long search can take ~80 MB and a whole core.</summary>
         public int MaxBoardSearches { get; set; } = 2;
 
+        public int MaxLobbyPlayers { get; set; } = 30;
+
+        /// <summary>Lobbies open at once, against scripts opening them until the memory runs out.</summary>
+        public int MaxLobbies { get; set; } = 1000;
+
         /// <summary>Highest <see cref="MatchSettings.MinMoves"/> / <see cref="MatchSettings.MaxMoves"/> a host may pick. Raise it only on a dev server (with a longer search).</summary>
         public int MaxMinMoves { get; set; } = MatchSettings.MaxMinMoves;
 
@@ -101,6 +106,7 @@ namespace BackendServer.Services
         /// <summary>Stable id the client sends with each join (falls back to the first connection id).</summary>
         public string Id { get; set; } = "";
         public string Name { get; set; } = "";
+        public string? Network { get; set; }
         public int Score { get; set; }
 
         /// <summary>Null while disconnected.</summary>
@@ -138,6 +144,9 @@ namespace BackendServer.Services
         /// <summary>Seats by <see cref="Player.Id"/>, connected or not.</summary>
         public Dictionary<string, Player> Players { get; } = new();
         public bool Closed { get; set; }
+
+        /// <summary>Player ids and networks the host removed.</summary>
+        public HashSet<string> Removed { get; } = new();
 
         public string? HostId { get; set; }
         public MatchSettings Settings { get; set; } = new();
@@ -229,7 +238,7 @@ namespace BackendServer.Services
         /// a disconnected seat (e.g. after restarting the game).
         /// </summary>
         /// <returns>The player's name as shown in the lobby (made unique, e.g. "Sam 2").</returns>
-        public async Task<string> JoinAsync(string connectionId, string playerName, string lobbyCode, string? playerId)
+        public async Task<string> JoinAsync(string connectionId, string playerName, string lobbyCode, string? playerId, string? network = null)
         {
             string code = (lobbyCode ?? "").Trim().ToUpperInvariant();
             if (!LobbyCodePattern.IsMatch(code))
@@ -243,7 +252,10 @@ namespace BackendServer.Services
 
             bool switchingLobby;
             lock (_gate)
+            {
+                CheckRoomLocked(connectionId, code, id, name, network);
                 switchingLobby = _seatByConnection.TryGetValue(connectionId, out Seat? current) && current.Lobby.Code != code;
+            }
             if (switchingLobby)
                 await LeaveAsync(connectionId);
 
@@ -263,6 +275,7 @@ namespace BackendServer.Services
             double? countdown;
             lock (_gate)
             {
+                CheckRoomLocked(connectionId, code, id, name, network); // again: others may have joined meanwhile
                 if (!_lobbies.TryGetValue(code, out lobby!))
                 {
                     // The creator becomes the host (below) and starts the first match when everyone's in.
@@ -302,6 +315,7 @@ namespace BackendServer.Services
 
                 // Names identify players to each other (and each client finds itself by name), so keep them unique.
                 player.Name = UniqueNameLocked(lobby, player.Id, name);
+                player.Network = network;
                 player.ConnectionId = connectionId;
                 player.DisconnectedAtUtc = null;
                 _seatByConnection[connectionId] = new Seat(lobby, player);
@@ -353,6 +367,24 @@ namespace BackendServer.Services
             return name;
         }
 
+        private void CheckRoomLocked(string connectionId, string code, string id, string name, string? network)
+        {
+            if (!_lobbies.TryGetValue(code, out Lobby? lobby))
+            {
+                if (_lobbies.Count >= _options.MaxLobbies)
+                    throw new HubException("Too many lobbies are open right now. Try again in a few minutes.");
+                return;
+            }
+            if (lobby.Removed.Contains(id) || (network != null && lobby.Removed.Contains(network)))
+                throw new HubException("The host removed you from this lobby.");
+            if (lobby.Players.Count >= _options.MaxLobbyPlayers && !HasSeatLocked(lobby, connectionId, id, name))
+                throw new HubException("This lobby is full.");
+        }
+
+        private bool HasSeatLocked(Lobby lobby, string connectionId, string id, string name) =>
+            (_seatByConnection.TryGetValue(connectionId, out Seat? seat) && seat.Lobby == lobby) || lobby.Players.ContainsKey(id)
+            || lobby.Players.Values.Any(p => !p.Connected && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+
         // This connection's seat if it's re-joining, else the seat with this player id, else a
         // disconnected seat with this name (the player restarted the game). Null for a newcomer.
         private Player? FindSeatLocked(Lobby lobby, string connectionId, string id, string name)
@@ -403,6 +435,44 @@ namespace BackendServer.Services
 
             await _hub.Groups.RemoveFromGroupAsync(connectionId, seat.Lobby.Code);
             await AfterSeatChangeAsync(seat.Lobby, state, endRound, round);
+        }
+
+        /// <summary>
+        /// Host only: takes a player out and keeps them out. Their whole network too, unless someone still in the lobby is on
+        /// it: reloading the game gives them a new player id.
+        /// </summary>
+        public async Task RemovePlayerAsync(string connectionId, string playerName)
+        {
+            Lobby lobby;
+            Player? player;
+            string? removed;
+            LobbyState? state;
+            bool endRound;
+            int round;
+            lock (_gate)
+            {
+                lobby = HostLobbyLocked(connectionId, "remove players");
+                player = lobby.Players.Values.FirstOrDefault(p => p.Name == playerName);
+                if (player == null)
+                    return; // they left meanwhile
+                if (player.Id == lobby.HostId)
+                    throw new HubException("You can't remove yourself.");
+                removed = player.ConnectionId;
+                if (removed != null)
+                    _seatByConnection.Remove(removed);
+                lobby.Removed.Add(player.Id);
+                state = RemoveSeatLocked(lobby, player, out endRound, out round);
+                if (player.Network != null && lobby.Players.Values.All(p => p.Network != player.Network))
+                    lobby.Removed.Add(player.Network);
+                _log.LogInformation("Lobby {Code}: the host removed {Name}", lobby.Code, player.Name);
+            }
+
+            if (removed != null)
+            {
+                await _hub.Groups.RemoveFromGroupAsync(removed, lobby.Code);
+                await _hub.Clients.Client(removed).SendAsync(HubMethods.Removed, lobby.Code);
+            }
+            await AfterSeatChangeAsync(lobby, state, endRound, round);
         }
 
         /// <summary>

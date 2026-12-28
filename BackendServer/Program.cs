@@ -1,5 +1,6 @@
 using BackendServer.Hubs;
 using BackendServer.Services;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using SharedLogic;
 
@@ -13,7 +14,10 @@ if (args.Contains("--make-push-keys"))
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(options => options.AddFilter<LimitFilter>());
+builder.Services.Configure<LimitOptions>(builder.Configuration.GetSection("Limits"));
+builder.Services.AddSingleton<ClientLimits>();
+builder.Services.AddSingleton<LimitFilter>();
 builder.Services.Configure<GameOptions>(builder.Configuration.GetSection("Game"));
 builder.Services.Configure<DailyOptions>(builder.Configuration.GetSection("Daily"));
 builder.Services.Configure<UsageOptions>(builder.Configuration.GetSection("Usage"));
@@ -112,19 +116,36 @@ app.MapHub<GameHub>(HubMethods.HubPath);
 app.MapGet("/", () => "Ricochet Game Server is running!");
 
 // Usage tracking (Services/Usage): the game reports events; the stats page needs the key from the server's environment.
-app.MapPost("/api/events", async (UsageEventRequest request, UsageService usage) =>
-    await usage.RecordAsync(request) ? Results.NoContent() : Results.BadRequest());
-app.MapPost("/api/online", async (OnlinePingRequest request, UsageService usage) =>
-    await usage.PingAsync(request) ? Results.NoContent() : Results.BadRequest());
+app.MapPost("/api/events", async (UsageEventRequest request, UsageService usage, ClientLimits limits, HttpContext http) =>
+    UnderLimits(limits, http, request.GuestId) && await usage.RecordAsync(request) ? Results.NoContent() : Results.BadRequest());
+app.MapPost("/api/online", async (OnlinePingRequest request, UsageService usage, ClientLimits limits, HttpContext http) =>
+    UnderLimits(limits, http, request.GuestId) && await usage.PingAsync(request) ? Results.NoContent() : Results.BadRequest());
 app.MapGet("/api/stats", async (string? key, UsageService usage, FeedbackService feedback, DailyService daily, PuzzleStats puzzles) =>
 {
     if (!usage.StatsKeyMatches(key))
         return Results.NotFound();
     UsageSummary summary = await usage.SummaryAsync();
     IReadOnlyDictionary<string, string> names = await daily.ListedNamesAsync(summary.Visits.Select(v => v.GuestId));
-    return Results.Content(UsagePage.Render(summary, await feedback.LatestAsync(), names: names, puzzles: await puzzles.SummaryAsync(summary.Days.Count)), "text/html");
+    return Results.Content(UsagePage.Render(summary, await feedback.LatestAsync(), names: names, puzzles: await puzzles.SummaryAsync(summary.Days.Count),
+        blocked: await daily.BlockedNamesAsync(), key: key), "text/html");
 });
-app.MapPost("/api/feedback", async (FeedbackRequest request, FeedbackService feedback) => await feedback.SendAsync(request) switch
+// The page's own form: takes a name off the leaderboards for good, or allows it again.
+app.MapPost("/api/stats/names", async (HttpRequest request, UsageService usage, DailyService daily) =>
+{
+    if (!request.HasFormContentType)
+        return Results.NotFound();
+    IFormCollection form = await request.ReadFormAsync();
+    string? key = form["key"];
+    if (!usage.StatsKeyMatches(key))
+        return Results.NotFound();
+    if (form.ContainsKey("allow"))
+        await daily.AllowNameAsync(form["allow"].ToString());
+    else
+        await daily.BlockNameAsync(form["block"].ToString());
+    return Results.Redirect("/api/stats?key=" + Uri.EscapeDataString(key!) + "#names");
+});
+app.MapPost("/api/feedback", async (FeedbackRequest request, FeedbackService feedback, ClientLimits limits, HttpContext http) =>
+    !limits.Feedback(limits.NetworkOf(http)) ? Results.StatusCode(StatusCodes.Status429TooManyRequests) : await feedback.SendAsync(request) switch
 {
     FeedbackOutcome.Saved => Results.NoContent(),
     FeedbackOutcome.TooMany => Results.StatusCode(StatusCodes.Status429TooManyRequests),
@@ -138,3 +159,9 @@ app.MapPost("/api/reminders/stop", async (string? token, ReminderService reminde
     Results.Content(ReminderPage.Done(await reminders.StopAsync(token)), "text/html"));
 
 app.Run();
+
+static bool UnderLimits(ClientLimits limits, HttpContext http, string? guestId)
+{
+    string network = limits.NetworkOf(http);
+    return limits.Event(network) && limits.Guest(network, guestId);
+}

@@ -1,7 +1,5 @@
 using BackendServer.Services;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.Extensions.Options;
-using System.Net;
 using SharedLogic;
 
 namespace BackendServer.Hubs
@@ -18,10 +16,12 @@ namespace BackendServer.Hubs
         private readonly RatingService _rating;
         private readonly ReminderService _reminders;
         private readonly MiniService _mini;
+        private readonly ClientLimits _limits;
 
         public GameHub(LobbyManager lobbies, DailyService daily, AccountService accounts, RatingService rating, ReminderService reminders,
-            MiniService mini)
+            MiniService mini, ClientLimits limits)
         {
+            _limits = limits;
             _mini = mini;
             _rating = rating;
             _reminders = reminders;
@@ -47,7 +47,7 @@ namespace BackendServer.Hubs
         public Task BeginPassword(string guestId, string mode, string email, string? googleToken, int protocolVersion)
         {
             CheckVersion(protocolVersion);
-            return _accounts.BeginPasswordAsync(guestId, mode, email, googleToken, AccountClientIp());
+            return _accounts.BeginPasswordAsync(guestId, mode, email, googleToken, Network);
         }
 
         [HubMethodName(HubMethods.FinishPassword)]
@@ -55,17 +55,10 @@ namespace BackendServer.Hubs
             string name, bool nameChanged, int protocolVersion)
         {
             CheckVersion(protocolVersion);
-            return _accounts.FinishPasswordAsync(guestId, mode, email, code, password, name, nameChanged, AccountClientIp());
+            return _accounts.FinishPasswordAsync(guestId, mode, email, code, password, name, nameChanged, Network);
         }
 
-        private string AccountClientIp()
-        {
-            var http = Context.GetHttpContext();
-            if (http != null && http.RequestServices.GetRequiredService<IOptions<AccountOptions>>().Value.UseCaddyClientIp &&
-                IPAddress.TryParse(http.Request.Headers["X-Ricochet-Client-IP"], out var forwarded))
-                return forwarded.ToString();
-            return http?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        }
+        private string Network => _limits.NetworkOf(Context.GetHttpContext());
 
         private static void CheckVersion(int protocolVersion)
         {
@@ -79,7 +72,7 @@ namespace BackendServer.Hubs
         public Task<string> JoinLobby(string playerName, string lobbyCode, int protocolVersion, string playerId)
         {
             CheckVersion(protocolVersion);
-            return _lobbies.JoinAsync(Context.ConnectionId, playerName, lobbyCode, playerId);
+            return _lobbies.JoinAsync(Context.ConnectionId, playerName, lobbyCode, playerId, Network);
         }
 
         [HubMethodName(HubMethods.GetDaily)]
@@ -201,6 +194,9 @@ namespace BackendServer.Hubs
 
         [HubMethodName(HubMethods.LeaveLobby)]
         public Task LeaveLobby() => _lobbies.LeaveAsync(Context.ConnectionId);
+
+        [HubMethodName(HubMethods.RemovePlayer)]
+        public Task RemovePlayer(string playerName) => _lobbies.RemovePlayerAsync(Context.ConnectionId, playerName);
 
         [HubMethodName(HubMethods.StartMatch)]
         public Task StartMatch() => _lobbies.StartMatchAsync(Context.ConnectionId);

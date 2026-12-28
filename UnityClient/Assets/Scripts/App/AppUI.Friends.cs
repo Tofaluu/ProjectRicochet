@@ -25,6 +25,7 @@ namespace Ricochet.Client.App
         private Label _lobbyTitle, _lobbySub, _lobbyPlayersCount, _lobbyAlone, _lobbyFeedback;
         private Label _matchTitle, _matchSub, _roundCaption, _roundHeadline, _timerValue, _roundTitle, _roundDetail, _timerSub, _matchFeedback;
         private Button _lobbyStart, _lobbyLeave, _lobbyCopy, _lobbyCopyCode, _matchWatch, _matchDone;
+        private string _removing; // the player the host is about to remove
         private string _shownCode, _shownEntry, _shownSeats, _shownRace, _shownHistory, _shownStandings, _shownLeader, _shownWinner;
         private int _historyIndex = -1; // the history board that's open (-1: none)
         private float _copiedUntil;
@@ -240,7 +241,7 @@ namespace Ricochet.Client.App
                 ShowStandings();
             else
                 _shownStandings = null;
-            Display(_lobbyPlayersCard, !finished);
+            Display(_lobbyPlayersCard, !finished || (match.IAmHost && players > 1)); // the host can remove someone here
             _lobbyPlayersCount.text = players.ToString();
             Display(_lobbyAlone, !finished && players < 2);
             ShowSeats();
@@ -303,7 +304,7 @@ namespace Ricochet.Client.App
             var signature = new System.Text.StringBuilder(ColorKey);
             foreach (PlayerInfo p in match.Players)
                 signature.Append(p.Name).Append('/').Append(p.Connected).Append('/').Append(match.Seat(p.Name)).Append('|');
-            signature.Append(match.Host).Append('|').Append(match.MyName);
+            signature.Append(match.Host).Append('|').Append(match.MyName).Append('|').Append(_removing);
             if (signature.ToString() == _shownSeats)
                 return;
             _shownSeats = signature.ToString();
@@ -345,10 +346,43 @@ namespace Ricochet.Client.App
                 var label = new Label(name);
                 label.AddToClassList("seat-name");
                 seat.Add(label);
+                if (match.IAmHost && i < count && name != match.MyName)
+                {
+                    seat.Add(RemoveButton(name));
+                    continue;
+                }
                 var tag = new Label(note);
                 tag.AddToClassList("seat-note");
                 seat.Add(tag);
             }
+        }
+
+        // Asks once more before removing: the next seat over is a slip away on a phone.
+        private Button RemoveButton(string player)
+        {
+            bool sure = _removing == player;
+            Button button = null;
+            button = new Button(() =>
+            {
+                button.Blur();
+                if (sure)
+                {
+                    _removing = null;
+                    _game.Remove(player);
+                    return;
+                }
+                _removing = player;
+                _lobbyPlayers.schedule.Execute(() =>
+                {
+                    if (_removing == player)
+                        _removing = null;
+                }).ExecuteLater(4000);
+            }) { text = sure ? "Sure?" : "Remove" };
+            button.AddToClassList("btn");
+            button.AddToClassList("link-quiet");
+            button.AddToClassList("seat-remove");
+            button.EnableInClassList("is-sure", sure);
+            return button;
         }
 
         // The finished match: a podium for the first three, then everyone else (players who left stay, marked) and anyone

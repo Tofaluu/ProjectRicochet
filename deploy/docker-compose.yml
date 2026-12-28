@@ -3,10 +3,17 @@
 # db.env (created once on the server, never in the repo) holds the database password:
 #   POSTGRES_PASSWORD=...
 #   ConnectionStrings__Daily=Host=db;Database=ricochet;Username=ricochet;Password=...
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   server:
     image: ghcr.io/tofaluu/ricochet-server:${TAG:-latest}
     restart: unless-stopped
+    logging: *logs
     environment:
       Accounts__UseCaddyClientIp: "true"
     env_file:
@@ -20,6 +27,7 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logs
     env_file:
       - path: db.env
         required: false
@@ -38,6 +46,7 @@ services:
   caddy:
     image: caddy:2.10
     restart: unless-stopped
+    logging: *logs
     ports:
       - "80:80"
       - "443:443"

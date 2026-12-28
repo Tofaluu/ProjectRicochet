@@ -198,6 +198,34 @@ public class AccountTests
     }
 
     [Fact]
+    public async Task OneNetwork_CantUseUpTheMailOrLockOthersOut()
+    {
+        var mail = new FakeMail();
+        var s = Create(new InMemoryDailyStore(), new InMemoryUsageStore(), new InMemoryAccountStore(), mail);
+        for (int i = 0; i < 40; i++)
+        {
+            try
+            {
+                await s.Accounts.BeginPasswordAsync(Laptop, "create", $"stranger{i}@example.test", null, "192.0.2.66");
+            }
+            catch (HubException)
+            {
+            }
+            s.Time.Advance(TimeSpan.FromMinutes(11));
+        }
+        Assert.Equal(10, mail.Messages.Count);
+
+        const string email = "puzzle@example.test";
+        const string password = "correct horse battery";
+        await s.Accounts.BeginPasswordAsync(Laptop, "create", email, null, "192.0.2.1");
+        await s.Accounts.FinishPasswordAsync(Laptop, "create", email, mail.Messages.Last().Code, password, "Sam", false, "192.0.2.1");
+        for (int i = 0; i < 200; i++)
+            await Assert.ThrowsAsync<HubException>(() =>
+                s.Accounts.FinishPasswordAsync(Phone, "sign-in", email, null, "wrong", "Sam", false, "192.0.2.66"));
+        Assert.NotNull(await s.Accounts.FinishPasswordAsync(Phone, "sign-in", email, null, password, "Sam", false, "192.0.2.1"));
+    }
+
+    [Fact]
     public async Task ResendReplacesCodeWhilePasswordCheckIsPending()
     {
         var mail = new FakeMail();

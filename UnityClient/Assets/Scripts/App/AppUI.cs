@@ -1739,7 +1739,7 @@ namespace Ricochet.Client.App
                 _linkFailureShown = true;
                 _chosen = Screen.Play;
             }
-            _playStatus.text = _game.Status.StartsWith("Join failed") || _game.Status.StartsWith("Enter") ? _game.Status : "";
+            _playStatus.text = _game.Status.StartsWith("Join failed") || _game.Status.StartsWith("Enter") || _game.Status == NetworkManager.RemovedStatus ? _game.Status : "";
             Display(_playStatus, _playStatus.text.Length > 0);
             ShowCodeEntry();
             HomeDaily home = _daily.Home;

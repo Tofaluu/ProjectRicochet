@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 25;
+        public const int ProtocolVersion = 26;
 
         // Client -> server
 
@@ -33,6 +33,12 @@ namespace SharedLogic
 
         /// <summary>() Leave the current lobby; same as disconnecting, but the connection stays open.</summary>
         public const string LeaveLobby = "LeaveLobby";
+
+        /// <summary>
+        /// (string playerName) Host only: takes a player out of the lobby (they get <see cref="Removed"/>) and keeps them
+        /// from joining it again. Protocol 26.
+        /// </summary>
+        public const string RemovePlayer = "RemovePlayer";
 
         /// <summary>
         /// () Host only, when no match is running: resets scores and starts a match with the lobby's
@@ -260,6 +266,9 @@ namespace SharedLogic
         /// <see cref="MatchSettings.ShowBestSolution"/> is on.
         /// </summary>
         public const string NewBestSolution = "NewBestSolution";
+
+        /// <summary>(string lobbyCode) Sent only to a player the host removed from the lobby: they're out.</summary>
+        public const string Removed = "Removed";
 
         /// <summary>(string reason). Sent only to the player whose submission was rejected.</summary>
         public const string SolutionRejected = "SolutionRejected";
