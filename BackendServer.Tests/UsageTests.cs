@@ -197,6 +197,7 @@ public class UsageTests
         var usage = new UsageService(new InMemoryUsageStore(), Options.Create(new UsageOptions { StatsDays = 14 }), Options.Create(new DailyOptions()), time);
         foreach (string guest in new[] { Alice, Bob, Carol })
             await usage.RecordAsync(E(guest, "tutorial_start"));
+        await usage.RecordAsync(E(Carol, "first_tap"));
         await usage.RecordAsync(E(Alice, "tutorial_lesson_1"));
         await usage.RecordAsync(E(Bob, "tutorial_lesson_1"));
         await usage.RecordAsync(E(Bob, "tutorial_lesson_5"));
@@ -220,6 +221,73 @@ public class UsageTests
         Assert.Equal(new UsageShare("Puzzles", 1, 2), summary.Modes[2]);
         Assert.Contains("33%", UsagePage.Render(summary));
         Assert.Contains("within a week (2 of 3)", UsagePage.Render(summary));
+    }
+
+    [Fact]
+    public async Task OnlyGuestsWhoEverTouchedTheGame_CountAsPlayers() => await UntouchedScenario(new InMemoryUsageStore());
+
+    [Fact]
+    public async Task OnlyGuestsWhoEverTouchedTheGame_CountAsPlayers_Database()
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<DailyDbContext>().UseSqlite(connection).Options;
+        using (var db = new DailyDbContext(options))
+            db.Database.EnsureCreated();
+        await UntouchedScenario(new EfUsageStore(new Factory(options)));
+    }
+
+    // Bob only ever looks. Alice taps on the second day, so her first day counts too.
+    private static async Task UntouchedScenario(IUsageStore store)
+    {
+        var (usage, time) = Create(store, start: Noon.AddDays(-1));
+        foreach (string guest in new[] { Alice, Bob })
+        {
+            await usage.RecordAsync(E(guest, "visit"));
+            await usage.RecordAsync(E(guest, "tutorial_start"));
+        }
+        Assert.Equal(2, (await usage.SummaryAsync()).Days[0].Untouched);
+
+        time.SetUtcNow(Noon);
+        await usage.RecordAsync(new UsageEventRequest { GuestId = Alice, Kind = "visit", Device = "phone" });
+        await usage.RecordAsync(new UsageEventRequest { GuestId = Alice, Kind = "first_tap", Device = "phone" });
+        UsageSummary summary = await usage.SummaryAsync();
+        Assert.Equal((1, 0), (summary.Days[0].Players, summary.Days[0].Untouched));
+        Assert.Equal((1, 1), (summary.Days[1].Players, summary.Days[1].Untouched));
+        Assert.Equal((1, 2, 1), (summary.AllTime.Players, summary.AllTime.Visits, summary.AllTime.TutorialStarts));
+        Assert.Equal(1, summary.Tutorial[0].Players);
+        Assert.All(summary.Visits, v => Assert.Equal(Alice, v.GuestId));
+        Assert.Equal("phone", summary.Visits[0].Device);
+        Assert.Equal(new[] { "visit" }, summary.Visits[0].Steps.Select(s => s.Kind));
+        Assert.Contains("<small>phone</small>", UsagePage.Render(summary));
+    }
+
+    // Three first visits on phones (in after 8 and 12 s, one leaves), a return on a computer, and one still loading.
+    [Fact]
+    public async Task Loading_CountsWhoLeaves_AndNeverAddsPlayers()
+    {
+        var (usage, time) = Create();
+        async Task Load(string id, string kind, string? device, int seconds)
+        {
+            await usage.RecordAsync(new UsageEventRequest { GuestId = id, Kind = kind, Device = device });
+            if (seconds == 0)
+                return;
+            time.Advance(TimeSpan.FromSeconds(seconds));
+            await usage.RecordAsync(new UsageEventRequest { GuestId = id, Kind = "load_done", Device = device });
+        }
+        await Load("load-0000000000001", "load_start", "phone", 8);
+        await Load("load-0000000000002", "load_start", "phone", 12);
+        await Load("load-0000000000003", "load_start", "phone", 0);
+        await Load("load-0000000000004", "load_again", "toaster", 3); // an unknown device isn't stored
+        time.Advance(TimeSpan.FromMinutes(3));
+        await Load("load-0000000000005", "load_start", "phone", 0);
+
+        UsageSummary summary = await usage.SummaryAsync();
+        Assert.Equal(new[] { new UsageLoads("First visit, phone", 3, 2, 12), new UsageLoads("Back again, computer", 1, 1, 3) }, summary.Loads);
+        Assert.Equal((0, 0), (summary.Days[0].Players, summary.Days[0].Untouched));
+        Assert.Equal(0, summary.AllTime.Players);
+        Assert.Empty(summary.Visits);
+        Assert.Contains("<td>1 (33%)</td><td>12 s</td>", UsagePage.Render(summary));
     }
 
     private sealed class Factory : IDbContextFactory<DailyDbContext>

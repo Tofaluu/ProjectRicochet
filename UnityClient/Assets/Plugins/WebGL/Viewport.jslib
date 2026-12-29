@@ -63,5 +63,10 @@ mergeInto(LibraryManager.library, {
   // The palette's colours for the loading page (index.html reads them on the next visit, before the game starts).
   Ricochet_SaveLoadingColors: function (json) {
     try { localStorage.setItem('ricochet.loadingColors', UTF8ToString(json)); } catch (e) { }
+  },
+
+  // For the loading page's own counts (index.html): the developer's device.
+  Ricochet_RememberInternal: function (on) {
+    try { on ? localStorage.setItem('ricochet.internal', '1') : localStorage.removeItem('ricochet.internal'); } catch (e) { }
   }
 });

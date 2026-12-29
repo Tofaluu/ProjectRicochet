@@ -134,6 +134,7 @@ namespace BackendServer.Services
                 e.HasKey(x => x.Id);
                 e.Property(x => x.GuestId).HasMaxLength(64);
                 e.Property(x => x.Kind).HasMaxLength(32);
+                e.Property(x => x.Device).HasMaxLength(16);
                 e.HasIndex(x => x.AtUtc);
                 e.HasIndex(x => x.GuestId);
             });

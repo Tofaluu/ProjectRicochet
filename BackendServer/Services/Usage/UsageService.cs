@@ -30,6 +30,9 @@ namespace BackendServer.Services
 
         /// <summary>From a device the developer marked (<c>?internal=1</c>): left out of the stats.</summary>
         public bool Internal { get; set; }
+
+        /// <summary>"phone" (tablets too) or "computer"; null for events from before it was sent.</summary>
+        public string? Device { get; set; }
     }
 
     /// <summary>What the game sends.</summary>
@@ -38,6 +41,7 @@ namespace BackendServer.Services
         public string? GuestId { get; set; }
         public string? Kind { get; set; }
         public bool Internal { get; set; }
+        public string? Device { get; set; }
     }
 
     /// <summary>A game still open on someone's screen (<c>POST /api/online</c>, about once a minute while the tab is visible).</summary>
@@ -65,7 +69,13 @@ namespace BackendServer.Services
         /// <summary>How many of the day's new players came back: null while the time isn't up yet.</summary>
         public int? BackNextDay { get; init; }
         public int? BackWithinWeek { get; init; }
+
+        /// <summary>Devices that opened the game and never tapped, clicked or pressed a key: not players.</summary>
+        public int Untouched { get; init; }
     }
+
+    /// <summary>Times the page was opened, how many of those got into the game, and the middle loading time.</summary>
+    public sealed record UsageLoads(string Label, int Opened, int Loaded, double? Seconds);
 
     /// <summary>Different players over the page's days who did something, and how often.</summary>
     public sealed record UsageShare(string Label, int Players, int Times);
@@ -96,6 +106,9 @@ namespace BackendServer.Services
         /// <summary>The tutorial step by step, for players who started it within the page's days.</summary>
         public IReadOnlyList<UsageShare> Tutorial { get; init; } = Array.Empty<UsageShare>();
 
+        /// <summary>The wait before the game: who leaves during it.</summary>
+        public IReadOnlyList<UsageLoads> Loads { get; init; } = Array.Empty<UsageLoads>();
+
         /// <summary>Turning the daily reminder on, and opening the game from one.</summary>
         public UsageShare RemindersOn { get; init; } = new("", 0, 0);
         public UsageShare ReminderOpens { get; init; } = new("", 0, 0);
@@ -108,7 +121,7 @@ namespace BackendServer.Services
     public sealed record UsageStep(DateTime AtUtc, DateTime LastUtc, string Kind, int Times);
 
     /// <summary>One player's events with no long gap between them. <c>IsNew</c> = the first ones ever.</summary>
-    public sealed record UsageVisit(string GuestId, bool IsNew, IReadOnlyList<UsageStep> Steps);
+    public sealed record UsageVisit(string GuestId, bool IsNew, IReadOnlyList<UsageStep> Steps, string? Device = null);
 
     public interface IUsageStore
     {
@@ -119,6 +132,9 @@ namespace BackendServer.Services
 
         /// <summary>When each of these guests was first seen (any time, non-internal events).</summary>
         Task<IReadOnlyDictionary<string, DateTime>> GetFirstSeenAsync(IReadOnlyCollection<string> guestIds);
+
+        /// <summary>Those of these guests who ever did something themselves (<see cref="UsageService.Untouched"/>).</summary>
+        Task<IReadOnlySet<string>> GetTouchedAsync(IReadOnlyCollection<string> guestIds);
 
         /// <summary>Raises the day's online peak to <paramref name="peak"/> (a lower one leaves it as it is).</summary>
         Task RaisePeakAsync(DateOnly day, int peak, DateTime atUtc);
@@ -133,7 +149,7 @@ namespace BackendServer.Services
         Task<IReadOnlyList<string>> GetInternalGuestsAsync();
 
         /// <summary>
-        /// All-time counts (non-internal events; players leave out the server's own account events). Counted by the
+        /// All-time counts (non-internal events of guests who ever did something themselves; players leave out the server's own account events). Counted by the
         /// database, so the page never loads every event.
         /// </summary>
         Task<UsageCounts> GetAllTimeAsync();
@@ -149,6 +165,7 @@ namespace BackendServer.Services
     /// <c>/api/stats</c> turns them into players per day, new vs returning. Events from the developer's own devices
     /// (<c>?internal=1</c>) are stored but never counted. Unvalidated input: known kinds and well-formed ids only,
     /// and a per-guest hourly cap.
+    /// A guest counts as a player once they have ever done something themselves: link checkers open the game too.
     /// "Online now": the game also pings while it's open and visible; the last ping per guest lives in memory only (online =
     /// pinged in the last <see cref="UsageOptions.OnlineSeconds"/>), and each day's peak is stored whenever it rises.
     /// </summary>
@@ -162,7 +179,20 @@ namespace BackendServer.Services
             "tutorial_lesson_6",
             // Rated boards finished; the daily reminder turned on, and the game opened from one.
             "rated_board", "reminder_on", "reminder_open", "mini_open", "mini_solve",
+            // The first tap, click or key press after opening the game.
+            "first_tap",
+            LoadStart, LoadAgain, LoadDone, LoadFail,
         };
+        /// <summary>
+        /// Sent by the web page around the game, under an id made up for that one opening: a first visit or a later one, then
+        /// how it ended. Someone who leaves meanwhile sends only the first.
+        /// </summary>
+        public const string LoadStart = "load_start", LoadAgain = "load_again", LoadDone = "load_done", LoadFail = "load_fail";
+
+        /// <summary>What happens without the player doing anything.</summary>
+        public static readonly string[] Untouched = { "visit", "tutorial_start", LoadStart, LoadAgain, LoadDone, LoadFail };
+        private static readonly string[] Devices = { "phone", "computer" };
+        private static readonly TimeSpan StillLoading = TimeSpan.FromMinutes(2);
         /// <summary>Written by the server itself (<see cref="AccountService"/>), never accepted from the game.</summary>
         public const string AccountNew = "account_new", SignIn = "sign_in";
         private static readonly TimeSpan VisitGap = TimeSpan.FromMinutes(30);
@@ -194,7 +224,8 @@ namespace BackendServer.Services
             DateTime now = _time.GetUtcNow().UtcDateTime;
             if (!UnderCap(request.GuestId, now))
                 return false;
-            await _store.AddAsync(new UsageEventRecord { AtUtc = now, GuestId = request.GuestId, Kind = request.Kind!, Internal = request.Internal });
+            await _store.AddAsync(new UsageEventRecord { AtUtc = now, GuestId = request.GuestId, Kind = request.Kind!, Internal = request.Internal,
+                Device = Devices.Contains(request.Device) ? request.Device : null });
             return true;
         }
 
@@ -281,7 +312,11 @@ namespace BackendServer.Services
             DateOnly first = today.AddDays(1 - _options.StatsDays);
             DateTime fromUtc = TimeZoneInfo.ConvertTimeToUtc(first.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), _zone);
 
-            IReadOnlyList<UsageEventRecord> events = await _store.GetSinceAsync(fromUtc);
+            ILookup<bool, UsageEventRecord> sent = (await _store.GetSinceAsync(fromUtc)).ToLookup(e => IsLoadKind(e.Kind));
+            IReadOnlySet<string> touched = await _store.GetTouchedAsync(sent[false].Select(e => e.GuestId).Distinct().ToList());
+            IReadOnlyList<UsageEventRecord> events = sent[false].Where(e => touched.Contains(e.GuestId)).ToList();
+            Dictionary<DateOnly, int> untouched = sent[false].Where(e => !touched.Contains(e.GuestId))
+                .GroupBy(e => DayOf(e.AtUtc)).ToDictionary(g => g.Key, g => g.Select(e => e.GuestId).Distinct().Count());
             IReadOnlyDictionary<string, DateTime> firstSeen = await _store.GetFirstSeenAsync(events.Select(e => e.GuestId).Distinct().ToList());
             IReadOnlyDictionary<DateOnly, int> peaks = await _store.GetPeaksAsync(first);
 
@@ -304,7 +339,7 @@ namespace BackendServer.Services
                     Count("practice_solve"), Count("lobby_join"), Count("daily_open"), Count("daily_solve"),
                     Count("tutorial_start"), Count("tutorial_finish"), Count("tutorial_skip"), peaks.GetValueOrDefault(day),
                     Count(AccountNew), Count(SignIn), Count("rated_board"), Count("reminder_on"), Count("reminder_open"))
-                { BackNextDay = Back(1), BackWithinWeek = Back(7) });
+                { BackNextDay = Back(1), BackWithinWeek = Back(7), Untouched = untouched.GetValueOrDefault(day) });
             }
             UsageTotals recent = UsageTotals.From(recentPlayers.Count, days.Sum(d => d.NewPlayers),
                 kind => events.Count(e => e.Kind == kind), days.Max(d => d.PeakOnline));
@@ -335,7 +370,27 @@ namespace BackendServer.Services
                 RemindersOn = Share("Turned on", "reminder_on"),
                 ReminderOpens = Share("Opened from one", "reminder_open"),
                 Visits = Visits(events, firstSeen),
+                Loads = Loads(sent[true], now),
             };
+        }
+
+        private static IReadOnlyList<UsageLoads> Loads(IEnumerable<UsageEventRecord> events, DateTime now)
+        {
+            var loads = new List<(string Label, double? Seconds)>();
+            foreach (IGrouping<string, UsageEventRecord> load in events.GroupBy(e => e.GuestId))
+            {
+                UsageEventRecord? start = load.FirstOrDefault(e => e.Kind == LoadStart || e.Kind == LoadAgain);
+                UsageEventRecord? done = load.FirstOrDefault(e => e.Kind == LoadDone);
+                if (start == null || (done == null && now - start.AtUtc < StillLoading))
+                    continue;
+                loads.Add(((start.Kind == LoadStart ? "First visit" : "Back again") + (start.Device == "phone" ? ", phone" : ", computer"),
+                    done == null ? null : (done.AtUtc - start.AtUtc).TotalSeconds));
+            }
+            return loads.GroupBy(l => l.Label).OrderByDescending(g => g.Key).Select(g =>
+            {
+                List<double> took = g.Where(l => l.Seconds != null).Select(l => l.Seconds!.Value).Order().ToList();
+                return new UsageLoads(g.Key, g.Count(), took.Count, took.Count > 0 ? took[took.Count / 2] : null);
+            }).ToList();
         }
 
         private static IReadOnlyList<UsageVisit> Visits(IReadOnlyList<UsageEventRecord> events, IReadOnlyDictionary<string, DateTime> firstSeen)
@@ -344,16 +399,21 @@ namespace BackendServer.Services
             foreach (IGrouping<string, UsageEventRecord> guest in events.GroupBy(e => e.GuestId))
             {
                 var steps = new List<UsageStep>();
+                string? device = null;
                 void Close()
                 {
                     if (steps.Count > 0)
-                        visits.Add(new UsageVisit(guest.Key, steps[0].AtUtc == firstSeen[guest.Key], steps));
+                        visits.Add(new UsageVisit(guest.Key, steps[0].AtUtc == firstSeen[guest.Key], steps, device));
                     steps = new List<UsageStep>();
+                    device = null;
                 }
                 foreach (UsageEventRecord e in guest.OrderBy(e => e.AtUtc).ThenBy(e => e.Id))
                 {
                     if (steps.Count > 0 && e.AtUtc - steps[^1].LastUtc > VisitGap)
                         Close();
+                    device ??= e.Device;
+                    if (e.Kind == "first_tap" && steps.Count > 0)
+                        continue; // the rest of the visit says more
                     if (steps.Count > 0 && steps[^1].Kind == e.Kind)
                         steps[^1] = steps[^1] with { LastUtc = e.AtUtc, Times = steps[^1].Times + 1 };
                     else
@@ -363,6 +423,8 @@ namespace BackendServer.Services
             }
             return visits.OrderByDescending(v => v.Steps[0].AtUtc).ToList();
         }
+
+        private static bool IsLoadKind(string kind) => kind is LoadStart or LoadAgain or LoadDone or LoadFail;
 
         /// <summary>Events the server writes for accounts: not a sign of someone playing, so left out of player counts.</summary>
         public static bool IsAccountKind(string kind) => kind == AccountNew || kind == SignIn;

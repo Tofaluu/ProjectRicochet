@@ -20,6 +20,8 @@ namespace Ricochet.Client.App
 
         [DllImport("__Internal")]
         private static extern int Ricochet_ReducedMotion();
+        [DllImport("__Internal")]
+        private static extern void Ricochet_RememberInternal(int on);
 
         [DllImport("__Internal")]
         private static extern float Ricochet_VisibleTop();
@@ -133,6 +135,14 @@ namespace Ricochet.Client.App
                 return false;
 #endif
             }
+        }
+
+        /// <summary>Tells the loading page this is the developer's device (its visits aren't counted).</summary>
+        public static void RememberInternal(bool isInternal)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Ricochet_RememberInternal(isInternal ? 1 : 0);
+#endif
         }
 
         /// <summary>The player asked their system for less motion (prefers-reduced-motion): UI animations are skipped.</summary>

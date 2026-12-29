@@ -72,6 +72,21 @@
         if (/^[a-z]+$/.test(saved.palette || "")) root.setAttribute("data-palette", saved.palette);
         if (saved.light === "1") root.setAttribute("data-light", "1");
       } catch (e) { }
+
+      // Counts who leaves while the game loads: phone or computer, first visit or not, and whether it got to the end.
+      // The id is made up for this one opening and never kept, so it can't be tied to a player.
+      var reportLoad = function () { };
+      try {
+        var query = new URLSearchParams(location.search), mine = query.get("internal") || localStorage.getItem("ricochet.internal");
+        var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && query.get("server");
+        var loadId = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+        reportLoad = function (kind) {
+          fetch((local || "") + "/api/events", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ guestId: loadId, kind: kind, internal: mine === "1",
+              device: matchMedia("(pointer: coarse)").matches ? "phone" : "computer" }) }).catch(function () { });
+        };
+        reportLoad(localStorage.getItem("ricochet.loadingColors") ? "load_again" : "load_start");
+      } catch (e) { }
     </script>
   </head>
   <body>
@@ -138,10 +153,12 @@
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
       }, showProgress); }).then(function () {
+        reportLoad("load_done");
         showProgress(1);
         // Let the final robot finish its 180ms color/eye fade before opening the game.
         setTimeout(openGame, Math.max(0, nextWakeAt - 300 + 180 - performance.now()));
       }).catch(function (message) {
+        reportLoad("load_fail");
         document.querySelector("#loading").classList.add("failed");
         document.querySelector("#hint").style.display = "none";
         var error = document.querySelector("#error");

@@ -578,6 +578,10 @@ namespace BackendServer.Migrations
                     b.Property<DateTime>("AtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Device")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("GuestId")
                         .IsRequired()
                         .HasMaxLength(64)

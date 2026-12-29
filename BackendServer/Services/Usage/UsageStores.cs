@@ -37,6 +37,15 @@ namespace BackendServer.Services
             }
         }
 
+        public Task<IReadOnlySet<string>> GetTouchedAsync(IReadOnlyCollection<string> guestIds)
+        {
+            lock (_gate)
+                return Task.FromResult<IReadOnlySet<string>>(Touched().Where(guestIds.Contains).ToHashSet());
+        }
+
+        private HashSet<string> Touched() =>
+            _events.Where(e => !e.Internal && !UsageService.Untouched.Contains(e.Kind)).Select(e => e.GuestId).ToHashSet();
+
         public Task RaisePeakAsync(DateOnly day, int peak, DateTime atUtc)
         {
             lock (_gate)
@@ -61,7 +70,8 @@ namespace BackendServer.Services
         {
             lock (_gate)
             {
-                List<UsageEventRecord> counted = _events.Where(e => !e.Internal).ToList();
+                HashSet<string> touched = Touched();
+                List<UsageEventRecord> counted = _events.Where(e => !e.Internal && touched.Contains(e.GuestId)).ToList();
                 int players = counted.Where(e => !UsageService.IsAccountKind(e.Kind)).Select(e => e.GuestId).Distinct().Count();
                 IReadOnlyDictionary<string, int> kinds = counted.GroupBy(e => e.Kind).ToDictionary(g => g.Key, g => g.Count());
                 return Task.FromResult(new UsageCounts(players, kinds, _peaks.Values.DefaultIfEmpty(0).Max()));
@@ -116,6 +126,16 @@ namespace BackendServer.Services
                 .ToDictionaryAsync(x => x.Key, x => x.First);
         }
 
+        public async Task<IReadOnlySet<string>> GetTouchedAsync(IReadOnlyCollection<string> guestIds)
+        {
+            await using DailyDbContext db = await _contexts.CreateDbContextAsync();
+            List<string> ids = guestIds.ToList();
+            return await Touched(db).Where(id => ids.Contains(id)).ToHashSetAsync();
+        }
+
+        private static IQueryable<string> Touched(DailyDbContext db) => db.UsageEvents.AsNoTracking()
+            .Where(e => !e.Internal && !UsageService.Untouched.Contains(e.Kind)).Select(e => e.GuestId).Distinct();
+
         public async Task RaisePeakAsync(DateOnly day, int peak, DateTime atUtc)
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
@@ -147,7 +167,8 @@ namespace BackendServer.Services
         public async Task<UsageCounts> GetAllTimeAsync()
         {
             await using DailyDbContext db = await _contexts.CreateDbContextAsync();
-            IQueryable<UsageEventRecord> counted = db.UsageEvents.AsNoTracking().Where(e => !e.Internal);
+            IQueryable<string> touched = Touched(db);
+            IQueryable<UsageEventRecord> counted = db.UsageEvents.AsNoTracking().Where(e => !e.Internal && touched.Contains(e.GuestId));
             int players = await counted
                 .Where(e => e.Kind != UsageService.AccountNew && e.Kind != UsageService.SignIn)
                 .Select(e => e.GuestId).Distinct().CountAsync();

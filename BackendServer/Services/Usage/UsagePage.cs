@@ -103,6 +103,7 @@ namespace BackendServer.Services
             foreach (UsageShare step in summary.Tutorial)
                 Bar(html, step, started, null);
             html.Append("</section></div>\n");
+            Loading(html, summary.Loads, days);
 
             if (puzzles != null)
                 Puzzles(html, puzzles, days.Count);
@@ -113,17 +114,18 @@ namespace BackendServer.Services
 
             html.Append("""
                 <section><h2>Every day</h2>
-                <p>Toronto time. Your own devices (?internal=1) are left out. A player is a device. Online = the game open and visible in the
+                <p>Toronto time. Your own devices (?internal=1) are left out. A player is a device that has ever tapped, clicked or
+                pressed a key; the rest are under "Never touched", like link checkers. Online = the game open and visible in the
                 last 2 minutes. In the totals, someone back on 5 days counts once, and peak is the busiest day's.</p>
                 <div class="wrap"><table>
-                <tr><th>Day</th><th>Peak online</th><th>Players</th><th>New</th><th>Returning</th><th>Visits</th>
+                <tr><th>Day</th><th>Peak online</th><th>Players</th><th>New</th><th>Returning</th><th>Never touched</th><th>Visits</th>
                 <th>Daily opened</th><th>Daily solved</th><th>Puzzles</th><th>Practice solves</th><th>Lobby joins</th>
                 <th>Tutorial started</th><th>Tutorial finished</th><th>Tutorial skipped</th>
                 <th>Reminders on</th><th>From a reminder</th><th>New accounts</th><th>Sign-ins</th></tr>
 
                 """);
             foreach (UsageDay d in days)
-                Row(html, "", d.Day.ToString("ddd MMM d"), d.PeakOnline > 0 ? d.PeakOnline : null, d.Players, d.NewPlayers, d.ReturningPlayers, d.Visits,
+                Row(html, "", d.Day.ToString("ddd MMM d"), d.PeakOnline > 0 ? d.PeakOnline : null, d.Players, d.NewPlayers, d.ReturningPlayers, d.Untouched, d.Visits,
                     d.DailyOpens, d.DailySolves, d.RatedBoards, d.PracticeSolves, d.LobbyJoins, d.TutorialStarts, d.TutorialFinishes, d.TutorialSkips,
                     d.RemindersOn, d.ReminderOpens, d.NewAccounts, d.SignIns);
             Total(html, $"Last {days.Count} days", summary.Recent, "total");
@@ -198,7 +200,8 @@ namespace BackendServer.Services
                 foreach (UsageVisit visit in on)
                 {
                     html.Append("<div class=\"visit\"><b>").Append(WebUtility.HtmlEncode(names.GetValueOrDefault(visit.GuestId, "Player"))).Append("</b>")
-                        .Append(visit.IsNew ? "<em class=\"new\">new</em>" : "<em class=\"back\">returning</em>");
+                        .Append(visit.IsNew ? "<em class=\"new\">new</em>" : "<em class=\"back\">returning</em>")
+                        .Append(visit.Device == null ? "" : $" <small>{visit.Device}</small>");
                     foreach (UsageStep step in visit.Steps)
                     {
                         string until = $"{Local(step.LastUtc, zone):h:mm tt}", from = $"{Local(step.AtUtc, zone):h:mm tt}";
@@ -212,12 +215,30 @@ namespace BackendServer.Services
             html.Append("</section>\n");
         }
 
+        private static void Loading(StringBuilder html, IReadOnlyList<UsageLoads> loads, IReadOnlyList<UsageDay> days)
+        {
+            html.Append("<section><h2>Who leaves while it loads</h2><p>Last ").Append(days.Count)
+                .Append(" days. Tablets count as phones. Link checkers that run the page are in here too. ")
+                .Append(Count(days.Sum(d => d.Untouched), "time")).Append(" someone got in and never touched anything.</p>");
+            if (loads.Count == 0)
+                html.Append("<p>Nothing yet.</p></section>\n");
+            else
+            {
+                html.Append("<div class=\"wrap\"><table><tr><th></th><th>Opened the page</th><th>Got in</th><th>Left</th><th>Usual wait</th></tr>\n");
+                foreach (UsageLoads l in loads)
+                    html.Append($"<tr><td>{l.Label}</td><td>{l.Opened}</td><td>{l.Loaded}</td><td>{l.Opened - l.Loaded} ({Math.Round(100.0 * (l.Opened - l.Loaded) / l.Opened)}%)</td>")
+                        .Append(l.Seconds is double s ? $"<td>{Math.Round(s)} s</td>" : "<td>–</td>").Append("</tr>\n");
+                html.Append("</table></div></section>\n");
+            }
+        }
+
         private static string Did(string kind, int times)
         {
             string many = times == 1 ? "" : $" {times} times";
             switch (kind)
             {
                 case "visit": return "Opened the game" + many;
+                case "first_tap": return "Played";
                 case "daily_open": return "Opened the daily" + many;
                 case "daily_solve": return "Solved the daily";
                 case "mini_open": return "Opened the mini" + many;
@@ -313,7 +334,7 @@ namespace BackendServer.Services
         }
 
         private static void Total(StringBuilder html, string label, UsageTotals t, string cssClass) =>
-            Row(html, cssClass, label, t.PeakOnline > 0 ? t.PeakOnline : null, t.Players, t.NewPlayers, null, t.Visits,
+            Row(html, cssClass, label, t.PeakOnline > 0 ? t.PeakOnline : null, t.Players, t.NewPlayers, null, null, t.Visits,
                 t.DailyOpens, t.DailySolves, t.RatedBoards, t.PracticeSolves, t.LobbyJoins, t.TutorialStarts, t.TutorialFinishes, t.TutorialSkips,
                 t.RemindersOn, t.ReminderOpens, t.NewAccounts, t.SignIns);
 
