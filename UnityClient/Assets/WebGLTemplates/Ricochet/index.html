@@ -74,7 +74,9 @@
       #hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       #loading .privacy { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); font-size: 13px; }
       .privacy a { display: inline-block; padding: 12px; color: inherit; }
-      #error { display: none; color: #f07a7a; max-width: 480px; }
+      #loading #error { display: none; color: var(--text); font-size: 17px; max-width: 480px; }
+      #retry { display: none; min-height: 48px; padding: 0 24px; border: 0; border-radius: 8px; background: #ffc233; color: #221a10;
+        font: 800 17px "Nunito", system-ui, sans-serif; cursor: pointer; }
     </style>
     <script>
       // The palette the player picked last visit (saved by the game: Theme/Palette.cs, Plugins/WebGL/Viewport.jslib); the
@@ -112,6 +114,7 @@
       <div id="robots" aria-hidden="true"></div>
       <p id="hint" role="status">Loading the game</p>
       <p id="error" role="alert"></p>
+      <button id="retry" type="button" onclick="location.reload()">Try again</button>
       <p class="privacy"><a href="/about.html">About</a><a href="/privacy.html">Privacy</a></p>
     </div>
     <!-- The JavaScript SignalR client used by Plugins/WebGL/RicochetHub.jslib (MIT, see THIRD-PARTY-NOTICES.md). -->
@@ -215,8 +218,12 @@
         document.querySelector("#loading").classList.add("failed");
         document.querySelector("#hint").textContent = "";
         var error = document.querySelector("#error");
-        error.textContent = "The game couldn't start: " + message;
+        console.error(message);
+        var tooOld = !document.createElement("canvas").getContext("webgl2");
+        error.textContent = tooOld ? "This browser can't run the game. Try updating it, or use another one."
+          : "The game couldn't load. Check your connection and try again.";
         error.style.display = "block";
+        document.querySelector("#retry").style.display = tooOld ? "none" : "block";
       });
       // The game's first frame freezes the page for a second or more: three quick frames in a row mean it's over.
       function whenDrawn(then) {
