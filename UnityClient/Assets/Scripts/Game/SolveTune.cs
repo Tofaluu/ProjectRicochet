@@ -32,6 +32,7 @@ namespace Ricochet.Client.Game
 
         private const int Lowest = -4, Highest = 5;
         private const float Beat = SolveChime.Beat;
+        private const int Bass = BoardScale.LowestBass, Root = Bass + 5, Fifth = Root + 8, Octave = Root + 10, Third = Root + 12;
 
         /// <summary>The notes in the order they sound; <paramref name="width"/> is the board's, for what counts as a long slide.</summary>
         public static List<Note> Of(IReadOnlyList<(RobotColor Robot, GridPos From, GridPos At)> moves, GridPos target, int width)
@@ -40,7 +41,7 @@ namespace Ricochet.Client.Game
             if (moves.Count == 0)
                 return notes;
             int count = moves.Count;
-            // In the middle of the range, so the lowest bass and the chord's top both fit.
+            // In the middle of the range, so the melody and its bass both fit.
             int home = Math.Max(5, Math.Min(10, BoardScale.Note(target, target)));
             RobotColor winner = moves[count - 1].Robot;
             notes.Add(new Note(0f, home, winner, 1.25f));
@@ -57,11 +58,16 @@ namespace Ricochet.Client.Game
                 float at = At(beat, within);
                 bool last = i == count - 1;
                 notes.Add(new Note(at, home + melody[i], moves[i].Robot, last ? 1.15f : within > 0f ? 0.72f : 1f, i, last));
-                if (strong[i])
-                    notes.Add(new Note(at, home - (last || beat % 4 == 0 ? 5 : 7), RobotColor.Blue, last ? 0.7f : 0.45f, rings: last));
+                if (strong[i] && !last)
+                    notes.Add(new Note(at, home - (beat % 4 == 0 ? 5 : 7), RobotColor.Blue, 0.45f));
             }
-            foreach (int above in new[] { 2, 3, 5 }) // the third, the fifth and the octave
-                notes.Add(new Note(At(places[count].Beat, 0f), home + above, winner, 0.6f, rings: true));
+            // The closing chord is spread from low to high: close together, its notes blur.
+            float end = At(places[count].Beat, 0f);
+            notes.Add(new Note(end, Bass, RobotColor.Blue, 0.7f, rings: true));
+            notes.Add(new Note(end, Root, RobotColor.Blue, 0.6f, rings: true));
+            foreach (int note in new[] { Fifth, Octave, Third })
+                if (note != home)
+                    notes.Add(new Note(end, note, winner, 0.6f, rings: true));
             return notes;
         }
 

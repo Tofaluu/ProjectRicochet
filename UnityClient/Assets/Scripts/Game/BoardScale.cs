@@ -11,6 +11,8 @@ namespace Ricochet.Client.Game
     {
         /// <summary>The lowest and highest note of any 16x16 board, whatever its target.</summary>
         public const int Lowest = -2, Highest = 17;
+        /// <summary>The bass under a shortest solve's last chord, below every tile's note.</summary>
+        public const int LowestBass = -5;
         private const int NotesPerOctave = 5;
         private const double Base = 196; // G3
         private static readonly int[] Semitones = { 0, 2, 4, 7, 9 };

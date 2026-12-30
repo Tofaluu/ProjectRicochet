@@ -35,7 +35,7 @@ namespace ClientLogic.Tests
                     int width = i % 2 == 0 ? 16 : 8;
                     var target = new GridPos(random.Next(width), random.Next(width));
                     List<SolveTune.Note> notes = SolveTune.Of(Slides(random, count, width), target, width);
-                    Assert.All(notes, note => Assert.InRange(note.Pitch, BoardScale.Lowest, BoardScale.Highest));
+                    Assert.All(notes, note => Assert.InRange(note.Pitch, note.Rings ? BoardScale.LowestBass : BoardScale.Lowest, BoardScale.Highest));
                     Assert.Equal(notes.OrderBy(note => note.At).Select(note => note.At), notes.Select(note => note.At));
 
                     List<SolveTune.Note> tune = notes.Where(note => note.Move >= 0).ToList();
@@ -61,7 +61,11 @@ namespace ClientLogic.Tests
             Assert.Equal((0f, -1), (notes[0].At, notes[0].Move));
             Assert.Equal(beats * 0.4f, notes.Last(note => note.Move >= 0).At, 3);
             float end = notes.Last().At;
-            Assert.Equal(5, notes.Count(note => note.At == end));
+            // Spread out: never two neighbours of the scale at once.
+            int[] chord = notes.Where(note => note.At == end).Select(note => note.Pitch).OrderBy(pitch => pitch).ToArray();
+            Assert.InRange(chord.Length, 5, 6);
+            for (int i = 1; i < chord.Length; i++)
+                Assert.InRange(chord[i] - chord[i - 1], 2, 8);
             Assert.All(notes, note => Assert.Equal(note.At == end, note.Rings));
             for (int beat = count < beats ? beats - count + 1 : 1; beat < beats; beat++)
                 Assert.Contains(notes, note => note.Move >= 0 && Math.Abs(note.At - beat * 0.4f) < 0.001f);

@@ -85,7 +85,7 @@ namespace Ricochet.Client.Board
             }
         }
 
-        private static readonly AudioClip[] NoteClips = new AudioClip[4 * (BoardScale.Highest - BoardScale.Lowest + 1)];
+        private static readonly AudioClip[] NoteClips = new AudioClip[4 * (BoardScale.Highest - BoardScale.LowestBass + 1)];
         private static int _warmed;
 
         /// <summary>One of the board's notes (<see cref="BoardScale"/>), in <paramref name="robot"/>'s own wooden sound.</summary>
@@ -104,7 +104,7 @@ namespace Ricochet.Client.Board
                 + 0.35f * Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 45f)));
         }
 
-        private static int NoteIndex(int note, RobotColor robot) => (note - BoardScale.Lowest) * 4 + (int)robot;
+        private static int NoteIndex(int note, RobotColor robot) => (note - BoardScale.LowestBass) * 4 + (int)robot;
 
         // High notes sound much louder than low ones at the same strength (at most what still doesn't distort).
         private static float Level(float level, float frequency) => 0.42f * Mathf.Min(1.6f, level * Mathf.Max(0.58f, 0.83f * Mathf.Pow(392f / frequency, 0.75f)));
@@ -141,7 +141,7 @@ namespace Ricochet.Client.Board
         /// <summary>Makes one note a frame ahead of time: a long slide needs several at once, which would stutter.</summary>
         public static void WarmNotes()
         {
-            if (_warmed >= NoteClips.Length)
+            if (_warmed >= 4 * (BoardScale.Highest - BoardScale.Lowest + 1))
                 return;
             Note(BoardScale.Lowest + _warmed / 4, (RobotColor)(_warmed % 4));
             _warmed++;
