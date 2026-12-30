@@ -17,7 +17,7 @@ namespace SharedLogic
         /// Bump whenever the wire contract changes (method names, arguments, DTOs, codecs). The server
         /// refuses joins from any other version with a clear "update your game" message.
         /// </summary>
-        public const int ProtocolVersion = 26;
+        public const int ProtocolVersion = 27;
 
         // Client -> server
 
@@ -314,8 +314,8 @@ namespace SharedLogic
     }
 
     /// <summary>
-    /// How a round ended, and what to replay. Clients replay the winner's solution, then the shortest
-    /// one if it's shorter (or only the shortest if nobody solved it), each from the round's start.
+    /// How a round ended, and what to replay (<see cref="Replays"/>): the winner's solution, or the shortest if nobody
+    /// solved it, each from the round's start.
     /// </summary>
     public class RoundResult
     {
@@ -329,6 +329,9 @@ namespace SharedLogic
 
         /// <summary><see cref="MoveCodec"/> bytes of a shortest solution; empty if the solver gave up on this board.</summary>
         public byte[] ShortestMoves { get; set; }
+
+        /// <summary>The match's setting: what clients replay.</summary>
+        public MatchReplays Replays { get; set; }
 
         public double ReplayStepSeconds { get; set; }
         public double ShortestReplayStepSeconds { get; set; }
@@ -371,6 +374,16 @@ namespace SharedLogic
         Finished = 2,
     }
 
+    /// <summary>What everyone watches after each board.</summary>
+    public enum MatchReplays
+    {
+        /// <summary>The winner's solution; the shortest if nobody solved the board.</summary>
+        Winner = 0,
+        /// <summary>The winner's solution, then the shortest if it's shorter.</summary>
+        WinnerAndShortest = 1,
+        Off = 2,
+    }
+
     /// <summary>Chosen by the host between matches.</summary>
     public class MatchSettings
     {
@@ -402,6 +415,8 @@ namespace SharedLogic
         /// and can watch them on their own board. Only shorter solutions count, so copying gains nothing.
         /// </summary>
         public bool ShowBestSolution { get; set; }
+
+        public MatchReplays Replays { get; set; }
 
         /// <summary>
         /// Boards are dealt with a shortest solution of <see cref="MinMoves"/> to <see cref="MaxMoves"/> moves. If
@@ -441,6 +456,7 @@ namespace SharedLogic
                 ExtensionSeconds = Clamp(ExtensionSeconds, MinTimerSeconds, MaxTimerSeconds),
                 RoundLimitSeconds = RoundLimitSeconds <= 0 ? 0 : Clamp(RoundLimitSeconds, MinRoundLimitSeconds, MaxRoundLimitSeconds),
                 ShowBestSolution = ShowBestSolution,
+                Replays = Replays == MatchReplays.WinnerAndShortest || Replays == MatchReplays.Off ? Replays : MatchReplays.Winner,
                 MinMoves = Clamp(MinMoves, MinMinMoves, maxMinMoves),
                 MaxMoves = Clamp(MaxMoves <= 0 ? DefaultMaxMoves : MaxMoves, Clamp(MinMoves, MinMinMoves, maxMinMoves), maxMinMoves),
             };

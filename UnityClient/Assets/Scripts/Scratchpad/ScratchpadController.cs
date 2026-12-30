@@ -750,6 +750,9 @@ namespace Ricochet.Client.Scratchpad
             _boardView.ShowSelection(Session.Selected, picked: true);
         }
 
+        /// <summary>A match with replays: a shortest solve's big burst and tune come in its replay, not on the solver's board.</summary>
+        public bool TuneWaits { get; set; }
+
         private void TryMove(Direction direction)
         {
             ClearShownSolution();
@@ -758,7 +761,7 @@ namespace Ricochet.Client.Scratchpad
                 _boardView.ShowRobots(Session.Robots, instant: false);
                 if (Session.IsSolved)
                 {
-                    if (IsShortest(Session.Moves.Count))
+                    if (!(TuneWaits && !Session.IsPractice) && IsShortest(Session.Moves.Count))
                         MarkShortest();
                     Solved?.Invoke(Session.Moves.Count);
                 }

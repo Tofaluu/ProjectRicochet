@@ -43,8 +43,14 @@ namespace BackendServer.Services
         /// <summary>Pause on the starting position before each replay.</summary>
         public double ReplayPauseSeconds { get; set; } = 1;
 
-        /// <summary>Room before the replays when a solution ends the round at once: the longest burst (<see cref="RoundResult.SolvedPauseSeconds"/>).</summary>
-        public double SolvedPauseSeconds { get; set; } = 2.7;
+        /// <summary>Room before the replays when a solution ends the round at once: its slide and burst (<see cref="RoundResult.SolvedPauseSeconds"/>).</summary>
+        public double SolvedPauseSeconds { get; set; } = 1.9;
+
+        /// <summary>The same for a shortest solve with its big burst, when no replay will show it.</summary>
+        public double BigBurstSeconds { get; set; } = 2.7;
+
+        /// <summary>Time to read the result before the next countdown when the match has no replays.</summary>
+        public double ResultSeconds { get; set; } = 2;
 
         /// <summary>Pause on the replay's final position before the next countdown (not after a skipped replay).</summary>
         public double AfterReplaySeconds { get; set; } = 1;
@@ -970,6 +976,7 @@ namespace BackendServer.Services
                     WinnerName = lobby.BestPlayerName, // null when the board was skipped without a solution
                     WinnerMoves = lobby.BestMoves,
                     ShortestMoves = lobby.Shortest != null ? MoveCodec.Encode(lobby.Shortest) : Array.Empty<byte>(),
+                    Replays = lobby.Settings.Replays,
                     ReplayStepSeconds = _options.ReplayStepSeconds,
                     // Sped up only when it follows the winner's replay; on its own it's the first
                     // solution anyone sees, so it plays at the normal pace.
@@ -978,7 +985,9 @@ namespace BackendServer.Services
                         : _options.ReplayStepSeconds,
                     ReplayPauseSeconds = _options.ReplayPauseSeconds,
                     SolvedPauseSeconds = !endedBySolution ? 0
-                        : IsShortest(lobby.BestMoves, lobby.Shortest?.Length) ? Math.Max(_options.SolvedPauseSeconds, SolvedSeconds(lobby.BestMoves.Length))
+                        // The tune is for everyone, in the replay; without one it plays on the solver's own board.
+                        : lobby.Settings.Replays == MatchReplays.Off && IsShortest(lobby.BestMoves, lobby.Shortest?.Length)
+                            ? Math.Max(_options.BigBurstSeconds, SolvedSeconds(lobby.BestMoves.Length))
                         : _options.SolvedPauseSeconds,
                     MatchWinnerName = matchWinner,
                     OutOfTime = outOfTime,
@@ -1051,17 +1060,18 @@ namespace BackendServer.Services
         }
 
         /// <summary>
-        /// How long the clients' replays take: the winner's solution, then the shortest one if it's
-        /// shorter (or only the shortest when nobody solved it), each after a pause.
+        /// How long the clients' replays take, each after a pause (<see cref="MatchReplays"/>).
         /// </summary>
         private static TimeSpan ReplayDuration(RoundResult result)
         {
             int winner = result.WinnerMoves.Length;
             int shortest = result.ShortestMoves.Length;
             double seconds = result.SolvedPauseSeconds;
+            if (result.Replays == MatchReplays.Off)
+                return TimeSpan.FromSeconds(seconds);
             if (winner > 0)
                 seconds += result.ReplayPauseSeconds + winner * result.ReplayStepSeconds;
-            if (shortest > 0 && (winner == 0 || winner > shortest))
+            if (shortest > 0 && (winner == 0 || (result.Replays == MatchReplays.WinnerAndShortest && winner > shortest)))
                 seconds += result.ReplayPauseSeconds + shortest * result.ShortestReplayStepSeconds;
             return TimeSpan.FromSeconds(seconds);
         }
@@ -1069,6 +1079,8 @@ namespace BackendServer.Services
         // A shortest solve's replay ends on its tune, which outlasts the usual pause.
         private TimeSpan AfterReplay(RoundResult result)
         {
+            if (result.Replays == MatchReplays.Off)
+                return TimeSpan.FromSeconds(_options.ResultSeconds);
             double seconds = _options.AfterReplaySeconds;
             if (IsShortest(result.WinnerMoves, result.ShortestMoves.Length))
                 seconds = Math.Max(seconds, SolvedSeconds(result.WinnerMoves.Length) - result.ReplayStepSeconds);

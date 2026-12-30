@@ -307,6 +307,7 @@ namespace Ricochet.Client.App
             ExtensionSeconds = settings.ExtensionSeconds,
             RoundLimitSeconds = settings.RoundLimitSeconds,
             ShowBestSolution = settings.ShowBestSolution,
+            Replays = settings.Replays,
             MinMoves = settings.MinMoves,
             MaxMoves = settings.MaxMoves,
             Mini = settings.Mini,
@@ -399,13 +400,14 @@ namespace Ricochet.Client.App
         // The server waits for these replays before dealing the next board.
         private void OnRoundEnded(RoundResult result, Move[] winnerMoves, Move[] shortest)
         {
-            Scratchpad.OnShortestKnown(shortest?.Length ?? 0);
+            if (result.Replays == MatchReplays.Off) // else its tune is for everyone, in the replay
+                Scratchpad.OnShortestKnown(shortest?.Length ?? 0);
             IReadOnlyList<ReplaySegment> replays = Match.OnRoundEnded(result, winnerMoves, shortest);
             if (replays == null)
                 return;
             if (result.WinnerName == null && !result.OutOfTime)
                 Scratchpad.View.PlaySkip(); // everyone skipped the board
-            if (replays.Count > 0)
+            if (replays.Count > 0 || result.SolvedPauseSeconds > 0)
                 StartCoroutine(PlayReplaysAfter((float)result.SolvedPauseSeconds, replays, (float)result.ReplayPauseSeconds));
             else
                 Scratchpad.EndRound();
@@ -423,7 +425,10 @@ namespace Ricochet.Client.App
                 if (!Match.InLobby || Match.Round != round || Match.Stage != MatchStage.RoundOver)
                     yield break; // left, or moved on meanwhile
             }
-            Scratchpad.PlayReplays(replays, pause);
+            if (replays.Count > 0)
+                Scratchpad.PlayReplays(replays, pause);
+            else
+                Scratchpad.EndRound();
         }
     }
 }

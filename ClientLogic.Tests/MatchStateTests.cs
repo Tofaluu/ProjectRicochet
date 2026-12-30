@@ -218,10 +218,16 @@ namespace ClientLogic.Tests
         }
 
         [Fact]
-        public void RoundEnded_ReplaysTheWinnerThenTheShortest()
+        public void RoundEnded_ReplaysOnlyTheWinner_UnlessTheMatchShowsTheShortestToo()
         {
+            var alone = InRound().OnRoundEnded(Result(7), Moves(6), Moves(4)).Single();
+            Assert.False(alone.IsShortest);
+            Assert.False(alone.IsPerfect);
+
             MatchState match = InRound();
-            var replays = match.OnRoundEnded(Result(7), Moves(6), Moves(4));
+            RoundResult result = Result(7);
+            result.Replays = MatchReplays.WinnerAndShortest;
+            var replays = match.OnRoundEnded(result, Moves(6), Moves(4));
             Assert.Equal(2, replays.Count);
             Assert.Equal("Bob's solution", replays[0].Label);
             Assert.False(replays[0].IsShortest);
@@ -232,6 +238,18 @@ namespace ClientLogic.Tests
             Assert.Equal("Bob wins the round", match.ResultTitle);
             Assert.Equal("6 moves. The shortest was 4.", match.ResultDetail);
             Assert.Equal("", match.Feedback); // the round's card says it, not the feedback line
+        }
+
+        [Fact]
+        public void RoundEnded_WithoutReplays_OnlyTellsTheResult()
+        {
+            MatchState match = InRound();
+            match.Settings.Replays = MatchReplays.Off;
+            RoundResult result = Result(7);
+            result.Replays = MatchReplays.Off;
+            Assert.Empty(match.OnRoundEnded(result, Moves(6), Moves(4)));
+            Assert.Equal("6 moves. The shortest was 4.", match.ResultDetail);
+            Assert.Equal(DoneAction.None, match.DoneAction); // nothing to skip
         }
 
         [Fact]

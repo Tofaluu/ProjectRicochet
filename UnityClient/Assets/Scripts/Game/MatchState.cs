@@ -159,6 +159,9 @@ namespace Ricochet.Client.Game
         /// <summary>A better solution just bought everyone more time.</summary>
         public bool TimeJustAdded(float now) => now < _timerExtendedUntil;
 
+        /// <summary>This match shows a replay after each board.</summary>
+        public bool HasReplays => Settings == null || Settings.Replays != MatchReplays.Off;
+
         public DoneAction DoneAction
         {
             get
@@ -167,7 +170,7 @@ namespace Ricochet.Client.Game
                 if ((IAmLeading && stage == MatchStage.Solving) || (stage != MatchStage.Solving && stage != MatchStage.RoundOver))
                     return DoneAction.None;
                 if (stage == MatchStage.RoundOver)
-                    return DoneAction.SkipReplay;
+                    return HasReplays ? DoneAction.SkipReplay : DoneAction.None;
                 return TimerRunning ? DoneAction.ImDone : DoneAction.SkipBoard;
             }
         }
@@ -308,8 +311,7 @@ namespace Ricochet.Client.Game
         public void OnRejected(string reason) => Feedback = "Rejected: " + reason;
 
         /// <summary>
-        /// The round's result. Returns the replays to show: the winner's solution, then the shortest if
-        /// it's shorter (only the shortest when nobody solved it). Null if it's for another round.
+        /// The round's result. Returns the replays to show (<see cref="MatchReplays"/>). Null if it's for another round.
         /// </summary>
         public IReadOnlyList<ReplaySegment> OnRoundEnded(RoundResult result, Move[] winnerMoves, Move[] shortest)
         {
@@ -345,7 +347,7 @@ namespace Ricochet.Client.Game
 
                 string whose = winner == MyName ? "Your solution" : $"{winner}'s solution";
                 replays.Add(new ReplaySegment(whose, winnerMoves, (float)result.ReplayStepSeconds, isPerfect: wasShortest));
-                if (shortest != null && !wasShortest)
+                if (shortest != null && !wasShortest && result.Replays == MatchReplays.WinnerAndShortest)
                     replays.Add(new ReplaySegment("Shortest possible", shortest, (float)result.ShortestReplayStepSeconds, isShortest: true));
             }
             else
@@ -360,6 +362,8 @@ namespace Ricochet.Client.Game
             MatchDecided = matchWinner != null;
             if (MatchDecided)
                 ResultTitle = matchWinner == MyName ? "You win the match!" : $"{matchWinner} wins the match!";
+            if (result.Replays == MatchReplays.Off)
+                replays.Clear();
             return replays;
         }
 

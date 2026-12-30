@@ -402,7 +402,7 @@ namespace Ricochet.Client.App
                     _game.Join(_codeField.value, _nameField.value);
             });
 
-            AddBoardChoice(_root.Q("practice-board-row"), () => PlayerSettings.PracticeMini, mini => Scratchpad.SetPracticeMini(mini));
+            AddChoice(_root.Q("practice-board-row"), "Board", () => PlayerSettings.PracticeMini, mini => Scratchpad.SetPracticeMini(mini), Boards);
             AddSwitch(_root.Q("practice-puzzle-row"), "Pick the length", () => PlayerSettings.PracticeExact,
                 () => Scratchpad.SetPracticeExact(!PlayerSettings.PracticeExact));
             AddStepper(_root.Q("practice-stepper-slot"));
@@ -480,7 +480,7 @@ namespace Ricochet.Client.App
             // The host's settings, in groups: steppers send the change at once (the server clamps it and echoes it back).
             VisualElement list = _root.Q("lobby-settings-list");
             AddSettingsGroup(list, "Match", first: true);
-            AddBoardChoice(AddRow(list), () => _game.Match.Settings != null && _game.Match.Settings.Mini, mini => EditSettings(s => s.UseMini(mini)));
+            AddChoice(AddRow(list), "Board", () => _game.Match.Settings != null && _game.Match.Settings.Mini, mini => EditSettings(s => s.UseMini(mini)), Boards);
             AddSettingStepper(list, "Points to win", s => s.PointsToWin, (s, v) => s.PointsToWin = v, 1,
                 MatchSettings.MinPointsToWin, MatchSettings.MaxPointsToWin, v => v.ToString());
             AddSettingsGroup(list, "Timers");
@@ -502,6 +502,9 @@ namespace Ricochet.Client.App
             AddSwitch(AddRow(list), "Watch the best so far", () => _game.Match.Settings != null && _game.Match.Settings.ShowBestSolution,
                 () => EditSettings(s => s.ShowBestSolution = !s.ShowBestSolution));
             AddSettingHint(list, "Players who are behind can replay the current best solution.");
+            AddSettingsGroup(list, "After a round");
+            AddChoice(AddRow(list), "Replays", () => _game.Match.Settings?.Replays ?? MatchReplays.Winner, replays => EditSettings(s => s.Replays = replays),
+                ("Off", MatchReplays.Off), ("Winner", MatchReplays.Winner), ("+ Shortest", MatchReplays.WinnerAndShortest));
 
             // Everyone else sees the same settings, read-only.
             VisualElement view = _root.Q("lobby-settings-view-list");
@@ -511,6 +514,7 @@ namespace Ricochet.Client.App
             AddSettingValue(view, "Countdown after a solution", s => $"{s.FirstTimerSeconds} s");
             AddSettingValue(view, "Board moves", s => s.MinMoves == s.MaxMoves ? s.MinMoves.ToString() : $"{s.MinMoves} to {s.MaxMoves}");
             AddSettingValue(view, "Watch the best so far", s => s.ShowBestSolution ? "On" : "Off");
+            AddSettingValue(view, "Replays", s => s.Replays == MatchReplays.Off ? "Off" : s.Replays == MatchReplays.Winner ? "Winner" : "Winner + shortest");
         }
 
         private static int LongestBoard(MatchSettings settings) => settings.Mini ? MiniBoard.MaxMoves : MatchSettings.MaxMinMoves;
@@ -699,27 +703,26 @@ namespace Ricochet.Client.App
         }
 
         // Full or mini boards.
-        private void AddBoardChoice(VisualElement row, Func<bool> isMini, Action<bool> choose)
+        private static readonly (string, bool)[] Boards = { ("Full", false), ("Mini", true) };
+
+        private void AddChoice<T>(VisualElement row, string label, Func<T> chosen, Action<T> choose, params (string Text, T Value)[] options)
         {
-            row.Add(SettingLabel("Board"));
+            row.Add(SettingLabel(label));
             var choice = new VisualElement();
             choice.AddToClassList("seg");
             row.Add(choice);
-            Add("Full", false);
-            Add("Mini", true);
-
-            void Add(string text, bool mini)
+            foreach ((string text, T value) in options)
             {
                 var button = new Button { text = text };
                 button.AddToClassList("seg-btn");
                 button.clicked += () =>
                 {
-                    if (isMini() != mini)
-                        choose(mini);
+                    if (!chosen().Equals(value))
+                        choose(value);
                     button.Blur();
                 };
                 choice.Add(button);
-                _switches.Add((button, () => isMini() == mini));
+                _switches.Add((button, () => chosen().Equals(value)));
             }
         }
 
@@ -936,6 +939,7 @@ namespace Ricochet.Client.App
             ShowBoardVisibility();
             // Picking a length is the Practice side's: Play with friends and the lobby get plain random boards.
             Scratchpad.PlainPractice = screen == Screen.Play || screen == Screen.Lobby || screen == Screen.Match;
+            Scratchpad.TuneWaits = _game.Match.InLobby && _game.Match.HasReplays;
             Scratchpad.PlainMini = _game.Match.InLobby && _game.Match.Settings != null && _game.Match.Settings.Mini;
             _main.EnableInClassList("main--home", screen == Screen.Home);
             _main.EnableInClassList("main--puzzles", screen == Screen.Puzzles);

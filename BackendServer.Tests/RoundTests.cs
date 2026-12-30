@@ -52,12 +52,12 @@ public class RoundTests
         await alice.SubmitShortestAsync();
         await LobbyHarness.Until(() => bob.Count(HubMethods.RoundEnded) == 1, "the round to end");
 
-        // The shortest solution ended the round at once: a moment for its slide and burst, then the winner's
-        // replay only (it is the shortest): a pause, then one step per move.
+        // The shortest solution ended the round at once: a moment for its slide and burst (the tune waits for the
+        // replay), then the winner's replay: a pause, then one step per move.
         RoundResult result = bob.LastResult;
         int moves = MoveCodec.Decode(result.WinnerMoves).Length;
         double tune = 0.5 + SolveChime.Seconds(moves);
-        Assert.Equal(Math.Max(h.Options.SolvedPauseSeconds, tune), result.SolvedPauseSeconds);
+        Assert.Equal(h.Options.SolvedPauseSeconds, result.SolvedPauseSeconds);
         double replay = result.SolvedPauseSeconds + result.ReplayPauseSeconds
             + moves * result.ReplayStepSeconds;
         // The replay's tune ends before the countdown starts.
@@ -189,6 +189,52 @@ public class RoundTests
         await LobbyHarness.Until(() => alice.Count(HubMethods.RoundEnded) == 1, "the round to end");
 
         Assert.Equal(h.Options.ShortestReplayStepSeconds, alice.LastResult.ShortestReplayStepSeconds);
+    }
+
+    private static async Task<(LobbyHarness, TestClient Alice, TestClient Bob)> MatchWithReplays(MatchReplays replays)
+    {
+        var h = new LobbyHarness();
+        TestClient alice = await h.JoinAsync("Alice"), bob = await h.JoinAsync("Bob");
+        MatchSettings settings = alice.State.Settings;
+        Assert.Equal(MatchReplays.Winner, settings.Replays);
+        settings.Replays = replays;
+        await h.Manager.UpdateSettingsAsync(alice.ConnectionId, settings);
+        Assert.Equal(replays, bob.State.Settings.Replays);
+        await h.StartMatchAsync(alice);
+        return (h, alice, bob);
+    }
+
+    [Theory]
+    [InlineData(MatchReplays.Winner)]
+    [InlineData(MatchReplays.WinnerAndShortest)]
+    [InlineData(MatchReplays.Off)]
+    public async Task TheReplaysSetting_DecidesHowLongTheResultStays(MatchReplays replays)
+    {
+        var (h, alice, bob) = await MatchWithReplays(replays);
+        await bob.SubmitLongerAsync();
+        await alice.SetDoneAsync();
+        await LobbyHarness.Until(() => alice.Count(HubMethods.RoundEnded) == 1, "the round to end");
+
+        RoundResult result = alice.LastResult;
+        Assert.Equal(replays, result.Replays);
+        double seconds = result.SolvedPauseSeconds + (replays == MatchReplays.Off ? h.Options.ResultSeconds
+            : result.ReplayPauseSeconds + result.WinnerMoves.Length * result.ReplayStepSeconds + h.Options.AfterReplaySeconds);
+        if (replays == MatchReplays.WinnerAndShortest)
+            seconds += result.ReplayPauseSeconds + result.ShortestMoves.Length * result.ShortestReplayStepSeconds;
+        await h.AdvanceAsync(seconds - 0.25);
+        Assert.Equal(1, alice.Count(HubMethods.RoundCountdown));
+        await h.AdvanceUntil(() => alice.Count(HubMethods.RoundCountdown) == 2, "the countdown", stepSeconds: 0.1, maxSeconds: 1);
+    }
+
+    [Fact]
+    public async Task WithoutReplays_AShortestSolveHasTimeForItsTune()
+    {
+        var (h, alice, _) = await MatchWithReplays(MatchReplays.Off);
+        await alice.SubmitShortestAsync();
+        await LobbyHarness.Until(() => alice.Count(HubMethods.RoundEnded) == 1, "the round to end");
+
+        RoundResult result = alice.LastResult;
+        Assert.Equal(Math.Max(h.Options.BigBurstSeconds, 0.5 + SolveChime.Seconds(result.WinnerMoves.Length)), result.SolvedPauseSeconds, 5);
     }
 
     [Fact]
