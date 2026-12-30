@@ -31,31 +31,47 @@
       #unity-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block;
         background: var(--bg); outline: none; touch-action: none; }
       #loading { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center;
-        justify-content: center; gap: 18px; padding: 0 16px; text-align: center; background: var(--bg);
+        justify-content: center; gap: 34px; padding: 0 16px; text-align: center; background: var(--bg);
         font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
         opacity: 1; transition: opacity 240ms ease-out; }
       #loading.finished { opacity: 0; pointer-events: none; }
-      #loading h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: 0.06em; text-shadow: 0 3px 0 #000; }
+      #loading h1 { margin: 0; font-size: 34px; line-height: 1; font-weight: 800; }
       #loading p { margin: 0; color: var(--muted); font-size: 15px; }
-      /* Loading milestones reveal a complete awake face; the eyes blink without moving. */
-      #robots { display: flex; gap: min(28px, 5vw); margin: 6px 0 2px; }
-      .rb { position: relative; width: min(72px, 17vw); padding-bottom: 12px; }
-      .rb::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: 0; height: 9px; border-radius: 50%; background: #000; opacity: 0.4; }
-      .rb svg { display: block; width: 100%; }
-      .rb .col { opacity: 0; transition: opacity 180ms ease-out; will-change: opacity; }
-      .rb .grey { opacity: 0.6; }
-      .rb.awake .col { opacity: 1; }
-      .rb .lids { opacity: 0; }
-      .rb.awake .eyes { animation: blink-open 1.2s steps(1, end) infinite; }
-      .rb.awake .lids { animation: blink-closed 1.2s steps(1, end) infinite; }
-      .rb.awake .eyes, .rb.awake .lids { animation-delay: calc(var(--wake-delay, 0ms) + 180ms); }
-      @keyframes blink-open { 0%, 98%, 100% { opacity: 1; } 90% { opacity: 0; } }
-      @keyframes blink-closed { 0%, 98%, 100% { opacity: 0; } 90% { opacity: 1; } }
-      #loading.failed .eyes, #loading.failed .lids { animation-play-state: paused; }
+      /* Each robot nudges the next one awake. The page freezes twice while the game starts, and only transform and opacity
+         on plain boxes keep moving then, so nothing here animates anything else (nor the insides of an SVG: Safari). */
+      #robots { display: flex; gap: min(16px, 3.6vw); min-height: calc(min(72px, 17vw) + 10px); }
+      .rb { position: relative; width: min(72px, 17vw); padding-bottom: 10px; }
+      .rb::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 2px; height: 9px; border-radius: 50%; background: #000; opacity: 0.4; }
+      .rb div { width: 100%; height: 100%; }
+      .rb .push { position: relative; aspect-ratio: 1; height: auto; }
+      .rb .layer { position: absolute; inset: 0; }
+      .rb svg { display: block; width: 100%; height: 100%; }
+      .rb .hop, .rb .breath { transform-origin: 50% 90%; }
+      .rb .breath { animation: breathe 2.4s infinite ease-in-out; }
+      .rb .grey { opacity: 0.75; }
+      .rb .open, .rb .happy { opacity: 0; }
+      .rb .zs { left: auto; right: -4%; top: -12%; width: 20px; height: 20px; }
+      .rb b { position: absolute; font-size: 17px; line-height: 1; font-weight: 800; color: var(--muted); opacity: 0; animation: snore 2.4s infinite linear; }
+      .rb b + b { font-size: 13px; animation-delay: 1.2s; }
+      .rb.awake .open { animation: show 160ms var(--wake) both; }
+      .rb.awake .grey, .rb.awake .zs { animation: hide 250ms var(--wake) both; }
+      .rb.awake .lids { animation: hide 120ms var(--wake) both; }
+      .rb.awake .hop { animation: wake 700ms var(--wake) both; }
+      .rb.awake .blink { animation: blink 3.4s calc(var(--wake) + 1.1s) infinite; transform-origin: 50% 45%; }
+      .rb.awake .pupils { animation: look 5.2s calc(var(--wake) + 0.5s) infinite; }
+      @keyframes show { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes hide { to { opacity: 0; } }
+      @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03, 0.95); } }
+      @keyframes snore { 0% { opacity: 0; transform: translate(0, 6px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -22px); } }
+      @keyframes wake { 0% { transform: none; } 18% { transform: scale(1.14, 0.82); } 45% { transform: translateY(-26%) scale(0.93, 1.09); } 72% { transform: scale(1.08, 0.92); } 100% { transform: none; } }
+      @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
+      @keyframes look { 0%, 12%, 64%, 100% { transform: none; } 18%, 34% { transform: translateX(-4.5%); } 40%, 58% { transform: translateX(3%); } }
+      #loading.failed * { animation-play-state: paused; }
       @media (prefers-reduced-motion: reduce) {
-        .rb.awake .eyes, .rb.awake .lids { animation: none; }
-        .rb .col, #loading { transition: none; }
+        .rb .breath, .rb b, .rb.awake .hop, .rb.awake .blink, .rb.awake .pupils { animation: none; }
+        #loading { transition: none; }
       }
+      #hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       #loading .privacy { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); font-size: 13px; }
       .privacy a { display: inline-block; padding: 12px; color: inherit; }
       #error { display: none; color: #f07a7a; max-width: 480px; }
@@ -94,7 +110,7 @@
     <div id="loading">
       <h1>Rocade</h1>
       <div id="robots" aria-hidden="true"></div>
-      <p id="hint" role="status">Waking up the robots...</p>
+      <p id="hint" role="status">Loading the game</p>
       <p id="error" role="alert"></p>
       <p class="privacy"><a href="/about.html">About</a><a href="/privacy.html">Privacy</a></p>
     </div>
@@ -104,39 +120,75 @@
     <script src="carry.js"></script>
     <script src="Build/{{{ LOADER_FILENAME }}}"></script>
     <script>
-      // Each state contains its own face: body and eyes crossfade together as one layer.
       var ROBOTS = [["#952e32", "#e6474d", "#b8393e", "#ea6a6d"], ["#25489a", "#3d7be0", "#2f5cb3", "#6a9bec"],
                     ["#1f6b38", "#3fb060", "#2b8a4a", "#6bcf88"], ["#a77f12", "#f2c230", "#c99a1c", "#f7d66a"]];
-      function body(c) {
-        return '<ellipse cx="32" cy="34.5" rx="28" ry="28" fill="' + c[0] + '"/><ellipse cx="32" cy="31.5" rx="28" ry="28" fill="' + c[1] + '"/>' +
-          '<ellipse cx="32" cy="29.5" rx="22" ry="22" fill="' + c[2] + '"/><ellipse cx="32" cy="29.5" rx="19" ry="19" fill="' + c[3] + '"/>';
+      function layer(name, svg) { return '<div class="layer ' + name + '"><svg viewBox="0 0 64 64">' + svg + '</svg></div>'; }
+      function ellipses(list) {
+        return list.map(function (e) { return '<ellipse cx="' + e[0] + '" cy="' + e[1] + '" rx="' + e[2] + '" ry="' + e[3] + '" fill="' + e[4] + '"/>'; }).join("");
       }
-      var robotsBox = document.querySelector("#robots"), robotEls = [];
-      ROBOTS.forEach(function (c) {
+      function body(c) { return ellipses([[32, 34.5, 28, 28, c[0]], [32, 31.5, 28, 28, c[1]], [32, 29.5, 22, 22, c[2]], [32, 29.5, 19, 19, c[3]]]); }
+      function line(path, width) { return '<path d="' + path + '" fill="none" stroke="#291708" stroke-width="' + width + '" stroke-linecap="round"/>'; }
+      var robotsBox = document.querySelector("#robots"), robots = ROBOTS.map(function (c, i) {
         var el = document.createElement("div"); el.className = "rb";
-        el.innerHTML = '<svg viewBox="0 0 64 64"><g class="grey">' + body(["#2e2822", "#5a5148", "#4a423a", "#6a6056"]) +
-          '<path d="M16 29h13M35 29h13" stroke="#291708" stroke-width="2.5" stroke-linecap="round"/></g><g class="col">' + body(c) +
-          '<g class="eyes"><ellipse cx="22.5" cy="28.5" rx="8" ry="9.5" fill="#fff"/><ellipse cx="41.5" cy="28.5" rx="8" ry="9.5" fill="#fff"/>' +
-          '<ellipse cx="23.5" cy="30.5" rx="4.6" ry="5.4" fill="#291708"/><ellipse cx="42.5" cy="30.5" rx="4.6" ry="5.4" fill="#291708"/></g><path class="lids" d="M16 29h13M35 29h13" stroke="#291708" stroke-width="2.5" stroke-linecap="round"/></g></svg>';
+        el.innerHTML = '<div class="nudged"><div class="push"><div class="hop"><div class="breath" style="animation-delay:' + -0.7 * i + 's">' +
+          layer("", body(c)) + layer("grey", body(["#2e2822", "#5a5148", "#4a423a", "#6a6056"])) +
+          '<div class="layer open"><div class="blink">' + layer("", ellipses([[22.5, 28.5, 8, 9.5, "#fff"], [41.5, 28.5, 8, 9.5, "#fff"]])) +
+          layer("pupils", ellipses([[23.5, 30.5, 4.6, 5.4, "#291708"], [42.5, 30.5, 4.6, 5.4, "#291708"]])) + '</div></div>' +
+          layer("lids", line("M16 29h13M35 29h13", 2.5)) + layer("happy", line("M15.5 31q7-10 14 0M34.5 31q7-10 14 0", 3)) +
+          '</div></div><div class="layer zs"><b>z</b><b>z</b></div></div></div>';
         robotsBox.appendChild(el);
-        robotEls.push(el);
+        return { el: el, push: el.querySelector(".push"), nudged: el.querySelector(".nudged"), hop: el.querySelector(".hop"), loops: [] };
       });
-      var queued = [false, false, false, false], nextWakeAt = 0;
-      function showProgress(progress) {
-        // Unity reports download progress up to 0.9 before its startup work completes.
-        // Reveal all four at the end of the download, while the page can still paint.
-        robotEls.forEach(function (el, i) {
-          if (queued[i] || progress < 0.9 * (i + 1) / 4 - 0.0001) return;
-          queued[i] = true;
-          var now = performance.now();
-          var delay = Math.max(0, nextWakeAt - now);
-          // CSS handles the stagger even while Unity occupies the main thread.
-          el.querySelector(".col").style.transitionDelay = delay + "ms";
-          el.style.setProperty("--wake-delay", delay + "ms");
-          el.classList.add("awake");
-          nextWakeAt = now + delay + 300;
-        });
+      var still = matchMedia("(prefers-reduced-motion: reduce)").matches, awake = 0, free = 0;
+      function play(el, frames, ms, delay, repeat) {
+        return el.animate(frames, { duration: ms, delay: delay, iterations: repeat ? Infinity : 1, fill: repeat ? "none" : "both" });
       }
+      function moving(el) { return { transform: getComputedStyle(el).transform }; }
+
+      // Robot i keeps nudging the next one, who doesn't wake until there's something to wake up for.
+      function nudge(i, delay) {
+        if (still) return;
+        robots[i].loops = [
+          play(robots[i].push, [{ transform: "none" }, { transform: "none", offset: 0.3 }, { transform: "translateX(-7%) scale(1.03, 0.97)", offset: 0.42 },
+            { transform: "translateX(24%) scale(0.95, 1.04)", offset: 0.56 }, { transform: "none", offset: 0.72 }, { transform: "none" }], 1150, delay, true),
+          play(robots[i + 1].nudged, [{ transform: "none" }, { transform: "none", offset: 0.54 }, { transform: "translateX(9%) rotate(7deg)", offset: 0.62 },
+            { transform: "none", offset: 0.8 }, { transform: "none" }], 1150, delay, true)];
+      }
+      function wake(i, delay) {
+        robots[i].el.style.setProperty("--wake", delay + "ms");
+        robots[i].el.classList.add("awake");
+      }
+      // Wakes the robots up to and including the given one, a beat apart. All of it is handed to the browser at once, so
+      // it also plays while the game's startup keeps the page busy. Returns when the last one is awake (ms from now).
+      function wakeUpTo(last) {
+        var now = performance.now();
+        for (; awake < last; free = now + delay + 900) {
+          var i = ++awake, delay = Math.max(0, free - now), before = robots[i - 1];
+          if (!still) {
+            var push = moving(before.push), nudged = moving(robots[i].nudged);
+            before.loops.forEach(function (loop) { loop.cancel(); });
+            play(before.push, [push, { transform: "translateX(-9%) scale(1.03, 0.97)", offset: 0.35 },
+              { transform: "translateX(26%) scale(0.94, 1.05)", offset: 0.62 }, { transform: "none" }], 480, delay);
+            play(robots[i].nudged, [nudged, { transform: "translateX(12%) rotate(8deg)", offset: 0.5 }, { transform: "none" }], 260, delay + 290);
+          }
+          wake(i, delay + 300);
+          if (i < 3 && i === last) nudge(i, delay + 1400);
+        }
+        return Math.max(0, free - 600 - now);
+      }
+      wake(0, 300);
+      nudge(0, 1300);
+      free = performance.now() + 1100;
+
+      // Blue wakes for the data file and Green for the code, the big one (the loader's own progress leaves that out).
+      try {
+        new PerformanceObserver(function (list) {
+          list.getEntries().forEach(function (entry) {
+            if (/\/Build\/[^/]*\.data/.test(entry.name)) wakeUpTo(Math.max(awake, 1));
+            if (/\/Build\/[^/]*\.wasm/.test(entry.name)) wakeUpTo(2);
+          });
+        }).observe({ type: "resource", buffered: true });
+      } catch (e) { }
       var canvas = document.querySelector("#unity-canvas");
       (window.rocadeCarry ? rocadeCarry.take() : Promise.resolve()).then(function () { return createUnityInstance(canvas, {
         arguments: [],
@@ -152,19 +204,38 @@
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-      }, showProgress); }).then(function () {
+      }); }).then(function () {
         reportLoad("load_done");
-        showProgress(1);
-        // Let the final robot finish its 180ms color/eye fade before opening the game.
-        setTimeout(openGame, Math.max(0, nextWakeAt - 300 + 180 - performance.now()));
+        wakeUpTo(2);
+        whenDrawn(finish);
       }).catch(function (message) {
         reportLoad("load_fail");
         document.querySelector("#loading").classList.add("failed");
-        document.querySelector("#hint").style.display = "none";
+        document.querySelector("#hint").textContent = "";
         var error = document.querySelector("#error");
         error.textContent = "The game couldn't start: " + message;
         error.style.display = "block";
       });
+      // The game's first frame freezes the page for a second or more: three quick frames in a row mean it's over.
+      function whenDrawn(then) {
+        var last = performance.now(), quick = 0, frames = 0;
+        requestAnimationFrame(function next(now) {
+          quick = now - last < 100 ? quick + 1 : 0;
+          last = now;
+          if (quick >= 3 || ++frames > 40) then(); else requestAnimationFrame(next);
+        });
+      }
+      // Yellow wakes up, everyone hops, and the game opens.
+      function finish() {
+        var up = wakeUpTo(3);
+        robots.forEach(function (robot, i) {
+          if (i < 3 && !still) play(robot.hop, [{ transform: "none" }, { transform: "scale(1.1, 0.86)", offset: 0.15 }, { transform: "translateY(-30%) scale(0.95, 1.07)", offset: 0.5 },
+            { transform: "scale(1.07, 0.93)", offset: 0.82 }, { transform: "none" }], 500, up + 150);
+          play(robot.el.querySelector(".happy"), [{ opacity: 0 }, { opacity: 1 }], 60, up + (i < 3 ? 200 : 450));
+          play(robot.el.querySelector(".open"), [{ opacity: 1 }, { opacity: 0 }], 60, up + (i < 3 ? 200 : 450));
+        });
+        setTimeout(openGame, up + 700);
+      }
       function openGame() {
         var loading = document.querySelector("#loading");
         loading.classList.add("finished");
