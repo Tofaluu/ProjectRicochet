@@ -56,6 +56,21 @@ public class BoardSearchTests
         Assert.Equal(moves, Solver.Solve(search.Longest).Moves.Length);
     }
 
+    [Theory]
+    [InlineData(4, 1, 1)]
+    [InlineData(8, 2, 2)]
+    public void CanLimitHowManyRobotsABoardTakes(int moves, int min, int max)
+    {
+        for (int seed = 0; seed < 10; seed++)
+        {
+            var search = new BoardSearch(moves, new Random(seed), TimeSpan.FromSeconds(5), moves, min, maxRobots: max);
+            while (!search.Step()) { }
+
+            Assert.Equal(moves, search.LongestMoves.Length);
+            Assert.InRange(Solver.FewestRobots(search.Longest, moves), min, max);
+        }
+    }
+
     [Fact]
     public void CanRequireEveryShortestSolutionToMoveSeveralRobots()
     {

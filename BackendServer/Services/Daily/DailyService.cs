@@ -60,15 +60,16 @@ namespace BackendServer.Services
         public TimeZoneInfo Zone => _zone;
 
         /// <summary>
-        /// How many robots every shortest solution of the day's puzzle must move (user, 2026-11-04): Monday to Wednesday
-        /// any, Thursday to Sunday not the target robot alone (2+). Preferred &gt; required tries for more robots for
-        /// <see cref="DailyOptions.PreferSeconds"/> first (unused now). Earlier: Mon-Thu 2+, Fri-Sun 3+ (Sunday preferring
-        /// all 4 until 2026-11-02: too hard to find, 2 of 222 boards measured).
+        /// How many robots the day's puzzle takes (<see cref="Solver.FewestRobots"/>), building up over the week like its
+        /// length: Monday one robot is enough, Tuesday and Wednesday one or two, Thursday two, Friday to
+        /// Sunday two or more.
         /// </summary>
-        public static (int Required, int Preferred) Robots(DayOfWeek day) => day switch
+        public static (int Min, int Max) Robots(DayOfWeek day) => day switch
         {
-            DayOfWeek.Monday or DayOfWeek.Tuesday or DayOfWeek.Wednesday => (1, 1),
-            _ => (2, 2),
+            DayOfWeek.Monday => (1, 1),
+            DayOfWeek.Tuesday or DayOfWeek.Wednesday => (1, 2),
+            DayOfWeek.Thursday => (2, 2),
+            _ => (2, Robot.Count),
         };
 
         /// <summary>The puzzle day at <paramref name="utc"/> (its date where the puzzle changes).</summary>
@@ -470,36 +471,23 @@ namespace BackendServer.Services
             var random = new Random(seed);
             int wanted = PickLength(min, max, random);
             // A length override (testing) drops the robots rule unless it's given too: tiny boards rarely need 3 robots.
-            (int needRobots, int preferRobots) = _options.MinRobots.HasValue ? (_options.MinRobots.Value, _options.MinRobots.Value)
-                : _options.MinMoves.HasValue ? (1, 1) : Robots(day.DayOfWeek);
+            (int minRobots, int maxRobots) = _options.MinRobots.HasValue ? (_options.MinRobots.Value, Robot.Count)
+                : _options.MinMoves.HasValue ? (1, Robot.Count) : Robots(day.DayOfWeek);
             var solverLimit = TimeSpan.FromSeconds(_options.SolverTimeLimitSeconds);
             // Sunday's long boards can take a while to find on the server; there's a day to spare.
             var budget = TimeSpan.FromSeconds(wanted >= DailyOptions.LongBoardMoves ? _options.LongSearchSeconds : _options.SearchSeconds);
             var clock = Stopwatch.StartNew();
-            BoardSearch search = null;
-            if (preferRobots > needRobots)
+            var search = new BoardSearch(wanted, random, solverLimit, wanted, minRobots, maxRobots: maxRobots);
+            // Out of time: the longest board found, whatever robots it takes (never no puzzle).
+            while (!search.Step(noTimeLimit: clock.Elapsed >= budget && search.Longest == null))
             {
-                // First try for the preferred number of robots for part of the budget.
-                var preferred = new BoardSearch(wanted, random, solverLimit, wanted, preferRobots);
-                var preferBudget = TimeSpan.FromSeconds(Math.Min(_options.PreferSeconds, budget.TotalSeconds));
-                while (!preferred.Step() && clock.Elapsed < preferBudget) { }
-                if (preferred.Found)
-                    search = preferred;
-            }
-            if (search == null)
-            {
-                search = new BoardSearch(wanted, random, solverLimit, wanted, needRobots);
-                // Out of time: the longest board found, even if fewer robots can solve it (never no puzzle).
-                while (!search.Step(noTimeLimit: clock.Elapsed >= budget && search.Longest == null))
-                {
-                    if (clock.Elapsed >= budget && search.Longest != null)
-                        break;
-                }
+                if (clock.Elapsed >= budget && search.Longest != null)
+                    break;
             }
             int robots = search.Found && search.FoundRobots > 0 ? search.FoundRobots
                 : Solver.FewestRobots(search.Longest, search.LongestMoves.Length, solverLimit);
-            _log.LogInformation("Daily #{Number} ({Day:yyyy-MM-dd}, {Weekday}): shortest {Moves} moves needing {Robots} robots, wanted {Wanted} of {Min}-{Max} and {Need}+ robots ({Solves} solves, {Ms} ms)",
-                number, day, day.DayOfWeek, search.LongestMoves.Length, robots, wanted, min, max, needRobots, search.Solves, clock.ElapsedMilliseconds);
+            _log.LogInformation("Daily #{Number} ({Day:yyyy-MM-dd}, {Weekday}): shortest {Moves} moves needing {Robots} robots, wanted {Wanted} of {Min}-{Max} and {MinRobots}-{MaxRobots} robots ({Solves} solves, {Ms} ms)",
+                number, day, day.DayOfWeek, search.LongestMoves.Length, robots, wanted, min, max, minRobots, maxRobots, search.Solves, clock.ElapsedMilliseconds);
             return new DailyPuzzleRecord
             {
                 Number = number,

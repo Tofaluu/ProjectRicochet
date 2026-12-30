@@ -31,18 +31,21 @@ namespace SharedLogic
         /// Only boards whose every shortest solution moves at least this many robots count as found
         /// (<see cref="Solver.FewestRobots"/>); 1 = any.
         /// </param>
+        /// <param name="maxRobots">Only boards that this many robots can solve in the shortest length count as found.</param>
         /// <param name="mini">
         /// Looks for a <see cref="MiniBoard"/> instead, of one length picked from the range up front (short ones are so
         /// much more common that the first board in range would nearly always be one).
         /// </param>
-        public BoardSearch(int minMoves, Random random, TimeSpan? solverTimeLimit, int maxMoves = int.MaxValue, int minRobots = 1, bool mini = false)
+        public BoardSearch(int minMoves, Random random, TimeSpan? solverTimeLimit, int maxMoves = int.MaxValue, int minRobots = 1, bool mini = false, int maxRobots = Robot.Count)
         {
             if (random == null) throw new ArgumentNullException(nameof(random));
             if (maxMoves < minMoves) throw new ArgumentOutOfRangeException(nameof(maxMoves));
             if (minRobots < 1 || minRobots > Robot.Count) throw new ArgumentOutOfRangeException(nameof(minRobots));
+            if (maxRobots < minRobots || maxRobots > Robot.Count) throw new ArgumentOutOfRangeException(nameof(maxRobots));
             MinMoves = minMoves;
             MaxMoves = maxMoves;
             MinRobots = minRobots;
+            MaxRobots = maxRobots;
             _random = random;
             _solverTimeLimit = solverTimeLimit;
             _mini = mini;
@@ -57,8 +60,9 @@ namespace SharedLogic
         public int MinMoves { get; }
         public int MaxMoves { get; }
         public int MinRobots { get; }
+        public int MaxRobots { get; }
 
-        /// <summary>The found board's <see cref="Solver.FewestRobots"/> (0 until checked: when <see cref="MinRobots"/> is 1, never).</summary>
+        /// <summary>The found board's <see cref="Solver.FewestRobots"/> (0 until checked: never when any number will do).</summary>
         public int FoundRobots { get; private set; }
 
         /// <summary>Solves so far.</summary>
@@ -113,7 +117,7 @@ namespace SharedLogic
                     Longest = candidate;
                     LongestMoves = solved.Moves;
                 }
-                if (_currentLength >= MinMoves && HasEnoughRobots(candidate))
+                if (_currentLength >= MinMoves && HasRightRobots(candidate))
                 {
                     // The board that's in range (an earlier, equally long one may be Longest).
                     Longest = candidate;
@@ -141,13 +145,13 @@ namespace SharedLogic
             return Found;
         }
 
-        // Long enough boards that a smaller group of robots can solve as quickly keep the search going (nudged further).
-        private bool HasEnoughRobots(RoundSetup candidate)
+        // Long enough boards that need too few or too many robots keep the search going (nudged further).
+        private bool HasRightRobots(RoundSetup candidate)
         {
-            if (MinRobots <= 1)
+            if (MinRobots <= 1 && MaxRobots >= Robot.Count)
                 return true;
             FoundRobots = Solver.FewestRobots(candidate, _currentLength, _solverTimeLimit);
-            return FoundRobots >= MinRobots;
+            return FoundRobots >= MinRobots && FoundRobots <= MaxRobots;
         }
     }
 }

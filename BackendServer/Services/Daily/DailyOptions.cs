@@ -21,12 +21,6 @@ namespace BackendServer.Services
 
         public const int LongBoardMoves = 12;
 
-        /// <summary>
-        /// Time spent looking for a board needing the day's preferred number of robots (Sunday: all 4) before settling for the
-        /// required number (<see cref="DailyService.Robots"/>).
-        /// </summary>
-        public double PreferSeconds { get; set; } = 900;
-
         /// <summary>Time the solver gets per candidate board (boards it gives up on are skipped).</summary>
         public double SolverTimeLimitSeconds { get; set; } = 5;
 
