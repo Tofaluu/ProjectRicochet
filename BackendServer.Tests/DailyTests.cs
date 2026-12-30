@@ -58,21 +58,21 @@ public class DailyTests
         time.SetUtcNow(new DateTimeOffset(2026, 10, 13, 3, 59, 0, TimeSpan.Zero)); // 23:59 in Toronto
         DailyPuzzleInfo monday = await daily.GetDailyAsync(Alice, "Alice");
         Assert.Equal(1, monday.Number);
-        Assert.Equal(5, monday.ShortestLength);
+        Assert.InRange(monday.ShortestLength, 3, 4);
 
         time.Advance(TimeSpan.FromMinutes(2));
         DailyPuzzleInfo tuesday = await daily.GetDailyAsync(Alice, "Alice");
         Assert.Equal(2, tuesday.Number);
-        Assert.InRange(tuesday.ShortestLength, 6, 7);
+        Assert.InRange(tuesday.ShortestLength, 5, 6);
 
         time.Advance(TimeSpan.FromDays(2));
         DailyPuzzleInfo thursday = await daily.GetDailyAsync(Alice, "Alice");
         Assert.Equal(4, thursday.Number);
-        Assert.InRange(thursday.ShortestLength, 10, 11);
+        Assert.InRange(thursday.ShortestLength, 8, 9);
         Assert.True(Solver.FewestRobots(BoardCodec.Decode(thursday.Board), thursday.ShortestLength) >= 2); // not the target robot alone
-        Assert.Equal((5, 5), DailyService.Difficulty(DayOfWeek.Monday));
-        Assert.Equal((8, 9), DailyService.Difficulty(DayOfWeek.Wednesday));
-        Assert.Equal((15, 16), DailyService.Difficulty(DayOfWeek.Sunday));
+        Assert.Equal((3, 4), DailyService.Difficulty(DayOfWeek.Monday));
+        Assert.Equal((7, 8), DailyService.Difficulty(DayOfWeek.Wednesday));
+        Assert.Equal((12, 13), DailyService.Difficulty(DayOfWeek.Sunday));
         Assert.Equal((1, 1), DailyService.Robots(DayOfWeek.Wednesday));
         Assert.Equal((2, 2), DailyService.Robots(DayOfWeek.Thursday));
         Assert.Equal((2, 2), DailyService.Robots(DayOfWeek.Sunday));

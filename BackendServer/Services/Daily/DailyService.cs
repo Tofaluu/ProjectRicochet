@@ -47,7 +47,7 @@ namespace BackendServer.Services
         /// <summary>
         /// The day's board length (shortest solution), easy on Monday to hard on Sunday like a newspaper crossword. Each
         /// puzzle gets one of these lengths, picked at random with equal odds (<see cref="PickLength"/>): a search for the
-        /// whole range would mostly stop at its lower end. Eased after playtests (user, 2026-11-04; was Mon 9 ... Sun 16-17).
+        /// whole range would mostly stop at its lower end. Eased twice (user): 2026-11-04 from Mon 9 ... Sun 16-17, 2026-12-30 from Mon 5 ... Sun 15-16.
         /// </summary>
         public static (int Min, int Max) Difficulty(DayOfWeek day) => DailyRules.Lengths(day);
 
@@ -473,7 +473,7 @@ namespace BackendServer.Services
             (int needRobots, int preferRobots) = _options.MinRobots.HasValue ? (_options.MinRobots.Value, _options.MinRobots.Value)
                 : _options.MinMoves.HasValue ? (1, 1) : Robots(day.DayOfWeek);
             var solverLimit = TimeSpan.FromSeconds(_options.SolverTimeLimitSeconds);
-            // 15+ move boards (Saturday, Sunday) can take minutes to find on the server; there's a day to spare.
+            // Sunday's long boards can take a while to find on the server; there's a day to spare.
             var budget = TimeSpan.FromSeconds(wanted >= DailyOptions.LongBoardMoves ? _options.LongSearchSeconds : _options.SearchSeconds);
             var clock = Stopwatch.StartNew();
             BoardSearch search = null;

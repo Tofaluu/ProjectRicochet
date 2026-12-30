@@ -38,9 +38,9 @@ namespace ClientLogic.Tests
             Assert.Equal(WeekBarKind.Today, week[2].Kind);
             Assert.True(week[2].IsToday);
             Assert.All(week[3..], b => Assert.Equal(WeekBarKind.Future, b.Kind));
-            // Heights: a past puzzle's own length, else the weekday's usual one (Wednesday 8-9 -> 9, Sunday 15-16 -> 16) -
+            // Heights: a past puzzle's own length, else the weekday's usual one (Wednesday 7-8 -> 8, Sunday 12-13 -> 13) -
             // today's too while unsolved: its length stays hidden until it's solved.
-            Assert.Equal(new[] { 5, 7, 9, 11, 13, 15, 16 }, Array.ConvertAll(week, b => b.Moves));
+            Assert.Equal(new[] { 5, 7, 8, 9, 10, 11, 13 }, Array.ConvertAll(week, b => b.Moves));
         }
 
         [Fact]
@@ -156,7 +156,7 @@ namespace ClientLogic.Tests
             Assert.Equal("Medium", home.Headline);
             WeekBar[] week = home.Week();
             Assert.Equal(WeekBarKind.Today, week[3].Kind);
-            Assert.Equal(11, week[3].Moves);
+            Assert.Equal(9, week[3].Moves);
         }
 
         [Fact]
@@ -176,14 +176,14 @@ namespace ClientLogic.Tests
             Assert.True(home.IsLive);
             home.Predict(new DateTime(2026, 12, 18, 15, 0, 0));
             Assert.Equal(62, home.Number);
-            Assert.Equal(11, home.Week()[3].Moves); // unsolved: Thursday's usual height, not the puzzle's 10
+            Assert.Equal(9, home.Week()[3].Moves); // unsolved: Thursday's usual height, not the puzzle's 10
         }
 
         [Fact]
         public void WeekdayLengths_ComeFromSharedRules()
         {
-            Assert.Equal((5, 5), DailyRules.Lengths(DayOfWeek.Monday));
-            Assert.Equal((15, 16), DailyRules.Lengths(DayOfWeek.Sunday));
+            Assert.Equal((3, 4), DailyRules.Lengths(DayOfWeek.Monday));
+            Assert.Equal((12, 13), DailyRules.Lengths(DayOfWeek.Sunday));
         }
 
         [Fact]

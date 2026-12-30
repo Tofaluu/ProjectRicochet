@@ -19,7 +19,7 @@ namespace BackendServer.Services
         /// they're generated a day ahead in the background, so they can take their time.</summary>
         public double LongSearchSeconds { get; set; } = 1800;
 
-        public const int LongBoardMoves = 15;
+        public const int LongBoardMoves = 12;
 
         /// <summary>
         /// Time spent looking for a board needing the day's preferred number of robots (Sunday: all 4) before settling for the
