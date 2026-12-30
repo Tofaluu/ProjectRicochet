@@ -139,7 +139,7 @@
         robotsBox.appendChild(el);
         return { el: el, push: el.querySelector(".push"), nudged: el.querySelector(".nudged"), hop: el.querySelector(".hop"), loops: [] };
       });
-      var still = matchMedia("(prefers-reduced-motion: reduce)").matches, awake = 0, free = 0;
+      var still = matchMedia("(prefers-reduced-motion: reduce)").matches, awake = 0, free = 0, upAt = 0;
       function play(el, frames, ms, delay, repeat) {
         return el.animate(frames, { duration: ms, delay: delay, iterations: repeat ? Infinity : 1, fill: repeat ? "none" : "both" });
       }
@@ -158,11 +158,12 @@
         robots[i].el.style.setProperty("--wake", delay + "ms");
         robots[i].el.classList.add("awake");
       }
-      // Wakes the robots up to and including the given one, a beat apart. All of it is handed to the browser at once, so
+      // Wakes the robots up to and including the given one, quickly one after the other: a fast
+      // load never waits for them. All of it is handed to the browser at once, so
       // it also plays while the game's startup keeps the page busy. Returns when the last one is awake (ms from now).
       function wakeUpTo(last) {
         var now = performance.now();
-        for (; awake < last; free = now + delay + 900) {
+        for (; awake < last; free = now + delay + 350) {
           var i = ++awake, delay = Math.max(0, free - now), before = robots[i - 1];
           if (!still) {
             var push = moving(before.push), nudged = moving(robots[i].nudged);
@@ -172,13 +173,14 @@
             play(robots[i].nudged, [nudged, { transform: "translateX(12%) rotate(8deg)", offset: 0.5 }, { transform: "none" }], 260, delay + 290);
           }
           wake(i, delay + 300);
+          upAt = now + delay + 300;
           if (i < 3 && i === last) nudge(i, delay + 1400);
         }
-        return Math.max(0, free - 600 - now);
+        return Math.max(0, upAt - now);
       }
-      wake(0, 300);
-      nudge(0, 1300);
-      free = performance.now() + 1100;
+      wake(0, 100);
+      nudge(0, 1100);
+      free = performance.now() + 450;
 
       // Blue wakes for the data file and Green for the code, the big one (the loader's own progress leaves that out).
       try {
