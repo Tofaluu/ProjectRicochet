@@ -304,7 +304,7 @@ namespace Ricochet.Client.Game
             }
             if (boardSolution < 0 || boardSolution < moves)
                 return false;
-            Feedback = $"{player} found {moves} moves — your board was reset, try to beat it!";
+            Feedback = $"{player} found {moves} moves. Your board was reset, try to beat it!";
             return true;
         }
 

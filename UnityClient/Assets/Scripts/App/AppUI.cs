@@ -2199,7 +2199,7 @@ namespace Ricochet.Client.App
                         return $"{board}  ·  {moves} {(moves == 1 ? "move" : "moves")}";
                     // A practice board of a known length says how the solve compares.
                     int best = Scratchpad.PracticeShortest;
-                    string verdict = best <= 0 ? "!" : moves <= best ? ": optimal!" : $"  ·  best is {best}";
+                    string verdict = best <= 0 ? "!" : moves <= best ? ", the shortest!" : $"  ·  best is {best}";
                     return $"{board}  ·  solved in {moves}{verdict}";
             }
         }

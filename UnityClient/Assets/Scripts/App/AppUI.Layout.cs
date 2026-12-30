@@ -436,7 +436,7 @@ namespace Ricochet.Client.App
                     if (!session.IsSolved)
                         return $"{moves} {(moves == 1 ? "move" : "moves")}";
                     int best = Scratchpad.PracticeShortest;
-                    return best <= 0 ? $"Solved in {moves}!" : moves <= best ? $"Solved in {moves}: optimal!" : $"Solved in {moves} · best is {best}";
+                    return best <= 0 ? $"Solved in {moves}!" : moves <= best ? $"Solved in {moves}, the shortest!" : $"Solved in {moves} · best is {best}";
             }
         }
 
