@@ -37,31 +37,28 @@
       #loading.finished { opacity: 0; pointer-events: none; }
       #loading h1 { margin: 0; font-size: 34px; line-height: 1; font-weight: 800; }
       #loading p { margin: 0; color: var(--muted); font-size: 15px; }
-      /* Red pushes the others along the bar. The page freezes twice while the game starts, and only transform and opacity on
+      /* Each robot nudges the next one awake. The page freezes twice while the game starts, and only transform and opacity on
          plain boxes keep moving then, so nothing here animates anything else (nor the insides of an SVG: Safari). */
-      #robots { --size: min(52px, 13vw); position: relative; width: min(420px, 88vw); height: calc(var(--size) + 16px); }
-      .rb { position: absolute; left: 0; top: 0; width: var(--size); height: var(--size); }
+      #robots { --size: min(64px, 15vw); display: flex; gap: calc(var(--size) * 0.24); height: calc(var(--size) + 12px); }
+      .rb { position: relative; width: var(--size); height: var(--size); }
+      .rb::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: -7px; height: 8px; border-radius: 50%; background: #000; opacity: 0.4; }
       .rb div { width: 100%; height: 100%; }
       .rb .layer { position: absolute; inset: 0; }
       .rb svg { display: block; width: 100%; height: 100%; }
-      .rb .hop, .rb .breath { transform-origin: 50% 90%; }
+      .rb .hop, .rb .breath, .rb .push, .rb .nudged { transform-origin: 50% 90%; }
       .rb .breath { animation: breathe 2.4s infinite ease-in-out; }
-      .rb:first-child .breath { animation: lean 0.5s infinite alternate ease-in-out; }
       .rb .blink { animation: blink 3.4s infinite; transform-origin: 50% 45%; }
       .rb .grey { opacity: 0.75; }
       .rb .open, .rb .happy { opacity: 0; }
       .rb .zs { left: auto; right: -4%; top: -12%; width: 20px; height: 20px; }
       .rb b { position: absolute; font-size: 17px; line-height: 1; font-weight: 800; color: var(--muted); opacity: 0; animation: snore 2.4s infinite linear; }
       .rb b + b { font-size: 13px; animation-delay: -1.2s; }
-      #track { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; border-radius: 5px; overflow: hidden; background: var(--track); }
-      #fill { height: 100%; border-radius: 5px; background: #e6474d; transform: translateX(-100%); }
       @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03, 0.95); } }
-      @keyframes lean { from { transform: rotate(4deg); } to { transform: rotate(11deg); } }
       @keyframes snore { 0% { opacity: 0; transform: translate(0, 6px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -22px); } }
       @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
       #loading.failed * { animation-play-state: paused; }
       @media (prefers-reduced-motion: reduce) {
-        .rb .breath, .rb:first-child .breath, .rb b, .rb .blink { animation: none; }
+        .rb .breath, .rb b, .rb .blink { animation: none; }
         #loading { transition: none; }
       }
       #hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -104,7 +101,7 @@
     <canvas id="unity-canvas" tabindex="-1"></canvas>
     <div id="loading">
       <h1>Rocade</h1>
-      <div id="robots" aria-hidden="true"><div id="track"><div id="fill"></div></div></div>
+      <div id="robots" aria-hidden="true"></div>
       <p id="hint" role="status">Loading the game</p>
       <p id="error" role="alert"></p>
       <button id="retry" type="button" onclick="location.reload()">Try again</button>
@@ -126,78 +123,76 @@
       function line(path, width) { return '<path d="' + path + '" fill="none" stroke="#291708" stroke-width="' + width + '" stroke-linecap="round"/>'; }
       var robotsBox = document.querySelector("#robots"), robots = ROBOTS.map(function (c, i) {
         var el = document.createElement("div"); el.className = "rb";
-        el.innerHTML = '<div class="hop"><div class="breath">' +
+        el.innerHTML = '<div class="nudged"><div class="push"><div class="hop"><div class="breath">' +
           layer("", body(c)) + layer("grey", body(["#2e2822", "#5a5148", "#4a423a", "#6a6056"])) +
           '<div class="layer open"><div class="blink">' + layer("", ellipses([[22.5, 28.5, 8, 9.5, "#fff"], [41.5, 28.5, 8, 9.5, "#fff"]])) +
           layer("", ellipses([[23.5, 30.5, 4.6, 5.4, "#291708"], [42.5, 30.5, 4.6, 5.4, "#291708"]])) + '</div></div>' +
           layer("lids", line("M16 29h13M35 29h13", 2.5)) + layer("happy", line("M15.5 31q7-10 14 0M34.5 31q7-10 14 0", 3)) +
-          '</div></div><div class="layer zs"><b>z</b><b>z</b></div>';
-        robotsBox.insertBefore(el, robotsBox.lastElementChild);
+          '</div></div><div class="layer zs"><b>z</b><b>z</b></div></div></div>';
+        robotsBox.appendChild(el);
         return el;
       });
-      var still = matchMedia("(prefers-reduced-motion: reduce)").matches, fill = document.querySelector("#fill");
-      var size = robots[0].offsetWidth, width = robotsBox.offsetWidth, road = width - 4 * size, HOP = 520;
-      // Where the others sleep: how far along its road Red is when it reaches each of them.
-      var MEET = [0, 0.18, 0.45, 0.75];
-      // How long the last visit took says how fast to go: Red slows down towards the end, and never quite gets there.
-      var expected = 9000, started = performance.now(), running = [];
+      var still = matchMedia("(prefers-reduced-motion: reduce)").matches, started = performance.now(), running = [];
+      // The last visit's loading time says when Blue and Green should wake.
+      var expected = 9000;
       try { expected = Math.min(30000, Math.max(1200, +localStorage.getItem("ricochet.loadTime") || expected)); } catch (e) { }
 
-      // Plays [ms, value] steps. Every part starts moving at once with its waiting time written into the steps, never as a
-      // delay: Safari may not begin a delayed animation while the page is frozen, and then shows it half over.
-      function play(el, property, steps, total) {
-        var frames = steps.map(function (step) { var f = { offset: Math.min(1, step[0] / total) }; f[property] = step[1]; return f; });
-        var last = {}; last[property] = steps[steps.length - 1][1]; frames.push(last);
-        running.push(el.animate(frames, { duration: total, fill: "forwards" }));
+      // The whole story is worked out up front, as [ms since the start, value, easing] steps for each part of each robot,
+      // and handed to the browser as one long animation. Nothing has to start while the page is frozen, and there are no
+      // delays (the waiting is part of the steps): Safari may not begin a delayed animation then, and shows it half over.
+      var WAIT = 60000, BEAT = 1150, HOP = 520, NEVER = 1e9;
+      var SMOOTH = "cubic-bezier(.45,0,.55,1)", OUT = "cubic-bezier(.2,.7,.3,1)", IN = "cubic-bezier(.6,0,.9,.5)";
+      var RESTING = { push: "none", nudged: "none", hop: "none", open: 0, grey: 0.75, lids: 1, zs: 1, happy: 0 };
+      var plans = robots.map(function () { var plan = {}; for (var part in RESTING) plan[part] = []; return plan; });
+      var woke = [-1, NEVER, NEVER, NEVER], nudges = [];
+      function add(i, part, steps) { plans[i][part] = plans[i][part].concat(steps); }
+      function fade(i, part, from, to, time, ms) { add(i, part, [[time, from], [time + ms, to]]); }
+      function hop(i, time, height) {
+        if (!still) add(i, "hop", [[time, "none", OUT], [time + 0.15 * HOP, "scale(1.12, 0.84)", OUT], [time + 0.5 * HOP, "translateY(-" + height + "%) scale(0.95, 1.07)", IN],
+          [time + 0.82 * HOP, "scale(1.07, 0.93)", SMOOTH], [time + HOP, "none"]]);
       }
-      function now(el, property) { return getComputedStyle(el)[property]; }
-      function at(x) { return "translateX(" + x + "px)"; }
+      function wake(i, time) {
+        woke[i] = time;
+        hop(i, time, 20);
+        fade(i, "open", 0, 1, time, 120);
+        fade(i, "grey", 0.75, 0, time, 200);
+        fade(i, "lids", 1, 0, time, 100);
+        fade(i, "zs", 1, 0, time, 200);
+      }
+      function rock(i, time) {
+        if (!still) add(i, "nudged", [[time - 20, "none", OUT], [time + 70, "translateX(10%) rotate(7deg)", SMOOTH], [time + 260, "none"]]);
+      }
+      // Robot i leans back, bumps into the next one at "time", and settles.
+      function nudge(i, time) {
+        nudges.push({ who: i, from: time - 300, hit: time, to: time + 270 });
+        rock(i + 1, time);
+        if (!still) add(i, "push", [[time - 300, "none", SMOOTH], [time - 160, "translateX(-9%) scale(1.03, 0.97)", IN], [time, "translateX(26%) scale(0.95, 1.04)", OUT], [time + 190, "none"]]);
+      }
+      // Plays the plans from one moment on. A part that is already moving carries on from where it is.
+      function play(from, ms, first) {
+        plans.forEach(function (plan, i) {
+          for (var part in plan) {
+            var el = robots[i].querySelector("." + part), property = typeof RESTING[part] === "number" ? "opacity" : "transform";
+            var frames = [[from, first ? RESTING[part] : getComputedStyle(el)[property]]].concat(plan[part].filter(function (step) { return step[0] > from && step[0] <= from + ms; })
+              .sort(function (a, b) { return a[0] - b[0]; }));
+            frames.push([from + ms, frames[frames.length - 1][1]]);
+            running.push(el.animate(frames.map(function (step) {
+              var frame = { offset: (step[0] - from) / ms, easing: step[2] || "linear" };
+              frame[property] = step[1];
+              return frame;
+            }), { duration: ms, fill: "forwards" }));
+          }
+        });
+      }
 
-      // Red's way as [ms, 0-1 along the road] points; the others move once it reaches them. "woke" holds when that was
-      // or will be, for each robot; "cheer" is when they all hop (not yet known on the first run).
-      function drive(way, total, woke, cheer) {
-        var first = cheer === undefined;
-        robots.forEach(function (robot, i) {
-          var parts = { hop: robot.querySelector(".hop"), open: robot.querySelector(".open"), grey: robot.querySelector(".grey"),
-            lids: robot.querySelector(".lids"), zs: robot.querySelector(".zs"), happy: robot.querySelector(".happy") };
-          var hop = [[0, first ? "none" : now(parts.hop, "transform")]];
-          function hopAt(from, ms, high) {
-            [[0, "none"], [0.15, "scale(1.12, 0.84)"], [0.5, "translateY(" + -high + "%) scale(0.95, 1.07)"], [0.82, "scale(1.07, 0.93)"], [1, "none"]]
-              .forEach(function (step) { if (from + step[0] * ms > 0) hop.push([from + step[0] * ms, step[1]]); });
-          }
-          if (i && !still) hopAt(woke[i], HOP, 18);
-          if (!first && !still) hopAt(cheer, HOP, 30);
-          function fade(part, from, to, start, ms, back) {
-            var steps = [[0, !first ? now(parts[part], "opacity") : start + ms <= 0 ? to : from]];
-            if (start > 0) steps.push([start, from]);
-            if (start + ms > 0) steps.push([start + ms, to]);
-            if (back) steps.push([cheer, to], [cheer + 60, from]);
-            play(parts[part], "opacity", steps, total);
-          }
-          play(robot, "transform", way.map(function (p) { return [p[0], at(i * size + road * Math.max(MEET[i], p[1]))]; }), total);
-          play(parts.hop, "transform", hop, total);
-          fade("open", 0, 1, woke[i], 120, !first);
-          fade("grey", 0.75, 0, woke[i], 200);
-          fade("lids", 1, 0, woke[i], 100);
-          fade("zs", 1, 0, woke[i], 200);
-          if (!first) fade("happy", 0, 1, cheer, 60);
-        });
-        play(fill, "transform", way.map(function (p) { return [p[0], "translateX(" + (((p[1] * road + (0.5 + 3.5 * p[1]) * size) / width) * 100 - 100) + "%)"]; }), total);
+      // Red has just woken up; Green keeps nudging Yellow for as long as it takes.
+      wake(0, 1);
+      for (var time = 900, nudger = 0; time < WAIT - 2000;) {
+        nudge(nudger, time);
+        if (nudger < 2 && time >= (nudger + 1) * 0.32 * expected) { wake(++nudger, time + 40); time += HOP + 500; }
+        else time += BEAT;
       }
-      function meets(way) {
-        return MEET.map(function (place, i) {
-          for (var k = 1; k < way.length; k++) if (way[k][1] >= place)
-            return i ? way[k - 1][0] + (way[k][0] - way[k - 1][0]) * (place - way[k - 1][1]) / (way[k][1] - way[k - 1][1]) : -9999;
-          return Infinity;
-        });
-      }
-      var WAIT = 60000, way = [], ahead;
-      for (var step = 0; step <= 80; step++) {
-        var ms = WAIT * Math.pow(step / 80, 2.5);
-        way.push([ms, 0.93 * (1 - Math.exp(-ms / (0.5 * expected)))]);
-      }
-      ahead = meets(way);
-      drive(way, WAIT, ahead.map(function (ms) { return Math.min(ms, WAIT); }));
+      play(0, WAIT, true);
 
       var canvas = document.querySelector("#unity-canvas");
       (window.rocadeCarry ? rocadeCarry.take() : Promise.resolve()).then(function () { return createUnityInstance(canvas, {
@@ -239,18 +234,32 @@
           if (quick >= 3 || ++frames > 40) then(); else requestAnimationFrame(next);
         });
       }
-      // Red goes the rest of the way, waking whoever is left as it reaches them; everyone hops and the game opens.
+      // The nudge under way is finished first, then the next one wakes whoever is left, they all hop and the game opens.
       function finish() {
-        var gone = performance.now() - started, old = running, ms = 650, points = [];
-        try { localStorage.setItem("ricochet.loadTime", Math.round(gone)); } catch (e) { }
-        var from = (new DOMMatrix(now(robots[0], "transform")).e) / road;
-        for (var k = 0; k <= 26; k++) points.push([ms * k / 26, from + (1 - from) * (1 - Math.cos(Math.PI * k / 26)) / 2]);
-        var rest = meets(points), woke = rest.map(function (time, i) { return from >= MEET[i] ? (i ? ahead[i] - gone : -9999) : time; });
-        var cheer = Math.max(ms, Math.max.apply(null, woke) + (still ? 0 : HOP)), total = cheer + (still ? 300 : HOP) + 60;
+        var now = performance.now() - started, before = running, last = 0;
+        try { localStorage.setItem("ricochet.loadTime", Math.round(now)); } catch (e) { }
+        var current = nudges.filter(function (n) { return n.from <= now && n.to > now; })[0], end = current ? current.to : now;
+        // "last" is the last robot awake, or being woken by that nudge.
+        while (last < 3 && (woke[last + 1] <= now || (current && woke[last + 1] === current.hit + 40))) last++;
+        end = Math.max(end, woke[last] + HOP + 40);
+        var hit = current && current.who === last && current.hit > now + 60 ? current.hit : 0;
+        plans.forEach(function (plan) { for (var part in plan) plan[part] = plan[part].filter(function (step) { return step[0] <= end; }); });
+        if (last < 3 && !hit) nudge(last, hit = end + 310);
+        for (var i = last + 1; i < 4; i++) {
+          var bump = hit + (i - last - 1) * 170;
+          if (i > last + 1) rock(i, bump);
+          wake(i, bump + 40);
+        }
+        var cheer = Math.max(end, woke[3] + HOP + 60), length = cheer + (still ? 200 : HOP) + 60 - now;
+        robots.forEach(function (robot, i) {
+          hop(i, cheer, 30);
+          fade(i, "open", 1, 0, cheer, 60);
+          fade(i, "happy", 0, 1, cheer, 60);
+        });
         running = [];
-        drive(points, total, woke, cheer);
-        old.forEach(function (animation) { animation.cancel(); });
-        setTimeout(openGame, total);
+        play(now, length, false);
+        before.forEach(function (animation) { animation.cancel(); });
+        setTimeout(openGame, length);
       }
       function openGame() {
         var loading = document.querySelector("#loading");
