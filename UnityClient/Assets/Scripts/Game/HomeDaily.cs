@@ -207,8 +207,8 @@ namespace Ricochet.Client.Game
             return week;
         }
 
-        /// <summary>"DAILY · WED, DEC 16".</summary>
-        public string Kicker => HasData ? "DAILY · " + Date.ToString("ddd, MMM d", CultureInfo.InvariantCulture).ToUpperInvariant() : "DAILY";
+        /// <summary>"Wednesday, December 16".</summary>
+        public string Kicker => HasData ? Date.ToString("dddd, MMMM d", CultureInfo.InvariantCulture) : "Daily";
 
         /// <summary>How hard the day is before solving ("Medium": the move count stays hidden until then), "Solved in 9" after.</summary>
         public string Headline => Solved ? $"Solved in {MyMoves}" : Difficulty(Date.DayOfWeek);

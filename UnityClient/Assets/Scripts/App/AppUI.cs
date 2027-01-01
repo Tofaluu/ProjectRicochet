@@ -183,6 +183,8 @@ namespace Ricochet.Client.App
 
             Bind();
             _root.Query<Button>(className: "btn").ForEach(AddShadow);
+            _root.Query(className: "card--press").ForEach(AddShadow);
+            _root.Query(className: "home-link").ForEach(AddShadow);
             InitLayout();
             _app.EnableInClassList("app--still", _still);
             ApplyPalette();
@@ -357,6 +359,7 @@ namespace Ricochet.Client.App
             _homeDailyPlay = Click("home-daily-play", OpenDaily);
             _homeDailyShare = Click("home-daily-share", ShareFromHome);
             Click("home-daily-again", OpenDaily);
+            PressCard("home-daily", OpenDaily);
             Click("home-play", () => Choose(Screen.Play));
             Click("home-practice", () => Choose(Screen.Practice));
             _homePlayTitle = _root.Q<Label>("home-play-title");
@@ -643,12 +646,30 @@ namespace Ricochet.Client.App
             return button;
         }
 
+        // A whole card as a button; buttons inside it keep their own clicks.
+        private void PressCard(string name, Action action) => _root.Q(name).AddManipulator(new Clickable(action));
+
+        private void DrawGoArrow(string name) => _root.Q(name).generateVisualContent += context =>
+        {
+            Rect box = context.visualElement.contentRect;
+            Painter2D painter = context.painter2D;
+            painter.strokeColor = context.visualElement.resolvedStyle.color;
+            painter.lineWidth = 3f;
+            painter.lineCap = LineCap.Round;
+            painter.lineJoin = LineJoin.Round;
+            painter.BeginPath();
+            painter.MoveTo(new Vector2(box.width * 0.34f, box.height * 0.12f));
+            painter.LineTo(new Vector2(box.width * 0.72f, box.height * 0.5f));
+            painter.LineTo(new Vector2(box.width * 0.34f, box.height * 0.88f));
+            painter.Stroke();
+        };
+
         // A press-down shadow under the button in palettes that have one (Toybox night): the button's rounded bottom
         // edge repeated a few pixels lower, drawn as the band between the two (USS has no box-shadow; a child element
         // would change how the button is sized).
         private const float PressShadowDepth = 4f;
 
-        private static void AddShadow(Button button) => button.generateVisualContent += DrawPressShadow;
+        private static void AddShadow(VisualElement element) => element.generateVisualContent += DrawPressShadow;
 
         private static void DrawPressShadow(MeshGenerationContext context)
         {
@@ -1108,7 +1129,7 @@ namespace Ricochet.Client.App
         {
             DailyState daily = _daily.State;
             float now = Time.time;
-            _dailyHeader.text = daily.Number > 0 ? $"DAILY PUZZLE #{daily.Number}  ·  {daily.Weekday.ToUpperInvariant()}" : "DAILY PUZZLE";
+            _dailyHeader.text = daily.Number > 0 ? $"Daily puzzle {daily.Number}, {daily.Weekday}" : "Daily puzzle";
             bool error = daily.Stage == DailyStage.Error, loading = daily.Stage == DailyStage.Loading;
             bool solved = daily.Stage == DailyStage.Playing && daily.HasSolved;
 
@@ -1388,7 +1409,7 @@ namespace Ricochet.Client.App
                 cell.AddToClassList("cal-cell");
                 cell.AddToClassList("strip-day");
                 AddMark(cell, day, archive.Today);
-                var dow = new Label(date.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant());
+                var dow = new Label(date.ToString("ddd", CultureInfo.InvariantCulture));
                 dow.AddToClassList("strip-dow");
                 var num = new Label(date.Day.ToString());
                 num.AddToClassList("strip-num");
@@ -1432,7 +1453,7 @@ namespace Ricochet.Client.App
                 return;
             DailyArchive.TryParse(day?.Date ?? "", out DateTime date);
             _archiveDayTitle.text = day != null
-                ? $"{date.ToString("dddd, MMM d", CultureInfo.InvariantCulture).ToUpperInvariant()}  ·  #{day.Number}" : $"#{shown}";
+                ? $"{date.ToString("dddd, MMM d", CultureInfo.InvariantCulture)}  ·  #{day.Number}" : $"#{shown}";
             string miss = past != null ? _daily.Miss(past.Number) : null;
             _archiveDayHeadline.EnableInClassList("is-miss", miss != null);
             _archiveDayHeadline.text = miss != null ? miss : past != null && past.Submitting && _daily.SendingSlowly ? "Sending..." : past == null ? (archive.LoadingPast ? "Loading..." : "Couldn't load it")
@@ -1655,7 +1676,7 @@ namespace Ricochet.Client.App
                 _homeBars[i] = new VisualElement();
                 _homeBars[i].AddToClassList("home-bar");
                 // The bars rise one after another.
-                _homeBars[i].style.transitionDelay = new List<TimeValue> { new TimeValue(0.05f * i), new TimeValue(0f), new TimeValue(0f), new TimeValue(0f) };
+                _homeBars[i].style.transitionDelay = new List<TimeValue> { new TimeValue(0.05f * i), new TimeValue(0f), new TimeValue(0f) };
                 day.Add(_homeBars[i]);
                 _homeLetters[i] = new Label();
                 _homeLetters[i].AddToClassList("home-day-letter");

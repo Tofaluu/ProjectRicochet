@@ -47,7 +47,7 @@ namespace ClientLogic.Tests
         public void UnsolvedToday_ShowsTheRange_AndHowOthersDid()
         {
             HomeDaily home = Home(todayBest: 0);
-            Assert.Equal("DAILY · WED, DEC 16", home.Kicker);
+            Assert.Equal("Wednesday, December 16", home.Kicker);
             Assert.Equal("Medium", home.Headline); // how hard, not how many moves
             Assert.Equal("", home.Subline); // the bars say how hard it is
             Assert.Equal("", home.Corner); // leaderboard not loaded yet
@@ -127,7 +127,7 @@ namespace ClientLogic.Tests
             var home = new HomeDaily();
             Assert.False(home.HasData);
             Assert.All(home.Week(), Assert.Null);
-            Assert.Equal("DAILY", home.Kicker);
+            Assert.Equal("Daily", home.Kicker);
         }
 
         [Theory]

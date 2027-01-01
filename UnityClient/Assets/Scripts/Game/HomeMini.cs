@@ -32,7 +32,7 @@ namespace Ricochet.Client.Game
             };
         }
 
-        // Phones: beside "Keep going" there's only room for the short title, so the line under it has the result.
+        // Phones only have room for the short title, so the line under it has the result.
         public string Title(bool narrow) => Solved && (Perfect || !narrow) ? $"Mini solved in {_status.BestMoves}" : "Mini daily";
 
         public string Subline(bool narrow) => Perfect ? $"Perfect · {DailyState.Clock(_status.BestSeconds)}"

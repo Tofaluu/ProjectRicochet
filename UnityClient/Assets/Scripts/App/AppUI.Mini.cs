@@ -13,7 +13,7 @@ namespace Ricochet.Client.App
         private VisualElement _homeMini, _homeMiniStreakRow, _miniStats, _miniSquares, _miniBoard, _miniRows, _miniPast, _miniStrip;
         private Label _homeMiniTitle, _homeMiniSub, _homeMiniStreak;
         private Label _miniHeader, _miniHeadline, _miniMoves, _miniMovesLabel, _miniTime, _miniStreak, _miniDetail, _miniNotice, _miniNextIn, _miniBoardEmpty;
-        private Button _homeMiniPlay, _miniOn, _miniShare, _miniRetry, _miniAll;
+        private Button _miniOn, _miniShare, _miniRetry, _miniAll;
         private StreakFlame _homeMiniFlame, _miniFlame;
         private string _shownMiniSquares, _shownMiniRows, _shownMiniStrip;
         private bool _allMiniRows;
@@ -25,10 +25,10 @@ namespace Ricochet.Client.App
             _screens[Screen.Mini] = _root.Q("screen-mini");
             _homeMini = _root.Q("home-mini");
             _homeMini.Insert(0, new MiniIcon(Theme, 62f));
-            _homeMini.RegisterCallback<ClickEvent>(_ => OpenMini());
+            PressCard("home-mini", OpenMini);
+            DrawGoArrow("home-mini-go");
             _homeMiniTitle = _root.Q<Label>("home-mini-title");
             _homeMiniSub = _root.Q<Label>("home-mini-sub");
-            _homeMiniPlay = Click("home-mini-play", OpenMini);
             _homeMiniStreak = _root.Q<Label>("home-mini-streak");
             _homeMiniStreakRow = _homeMiniStreak.parent;
             _homeMiniFlame = new StreakFlame(Theme, 28f);
@@ -103,8 +103,6 @@ namespace Ricochet.Client.App
             _homeMiniTitle.text = home.Title(Compact);
             _homeMiniSub.text = home.Subline(Compact);
             _homeMini.EnableInClassList("is-perfect", home.Perfect);
-            _homeMiniPlay.text = home.Solved ? "Keep going" : "Play";
-            Display(_homeMiniPlay, !home.Perfect);
             Display(_homeMiniStreakRow, home.Perfect && home.Streak > 0);
             _homeMiniStreak.text = home.StreakLine;
             _homeMiniFlame.Show(home.Solved ? FlameState.Lit : FlameState.Waiting, _still);
@@ -116,7 +114,7 @@ namespace Ricochet.Client.App
             float now = Time.time;
             bool error = mini.Stage == DailyStage.Error, loading = mini.Stage == DailyStage.Loading;
             bool solved = mini.Stage == DailyStage.Playing && mini.HasSolved;
-            _miniHeader.text = mini.Number > 0 ? $"MINI DAILY  ·  {mini.Weekday.ToUpperInvariant()}" : "MINI DAILY";
+            _miniHeader.text = mini.Number > 0 ? $"Mini daily, {mini.Weekday}" : "Mini daily";
             string miss = solved ? _mini.Miss : null;
             _miniHeadline.EnableInClassList("is-miss", miss != null);
             _miniHeadline.text = miss ?? (_mini.SendingSlowly ? "Sending..." : loading ? "Loading today's mini..." : error ? "Couldn't load the mini"

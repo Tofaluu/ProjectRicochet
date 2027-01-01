@@ -633,7 +633,7 @@ namespace Ricochet.Client.App
         private RatedController _rated;
         private ReminderController _reminder;
         private RatingView _homeRating, _puzzlesRating, _dailyRating, _ratedNow, _ratedAfter;
-        private Button _homeRated, _puzzlesPlay, _ratedGiveUp, _ratedNext, _ratedWatch, _ratedRetry, _ratedShare, _ratedNextLevel;
+        private Button _puzzlesPlay, _ratedGiveUp, _ratedNext, _ratedWatch, _ratedRetry, _ratedShare, _ratedNextLevel;
         private VisualElement _ratedNowCard, _ratedBoardCard, _ratedResultCard, _ratedLevelCard, _ratedSquares, _dailyRatedSlot;
         private Label _speedGone, _ratedHeadline, _ratedDetail, _ratedFacts, _ratedNotice, _ratedLevelTitle, _ratedLevelNumber, _ratedLevelChange;
         private VisualElement _speedFill, _sheetBar, _sheetBarFill, _puzzlesRows;
@@ -668,7 +668,8 @@ namespace Ricochet.Client.App
             _dailyRating = new RatingView(Theme, _dailyRatedSlot);
             _ratedNow = new RatingView(Theme, _root.Q("rated-now-slot"));
             _ratedAfter = new RatingView(Theme, _root.Q("rated-after-slot"));
-            _homeRated = Click("home-rated", OpenRated);
+            PressCard("home-rated", OpenRated);
+            DrawGoArrow("home-rated-go");
             Click("daily-one-more", OpenRated);
 
             _ratedNowCard = _root.Q("rated-now");
@@ -922,10 +923,7 @@ namespace Ricochet.Client.App
                 avatar.EnableInClassList("is-ranked", status.Played > 0);
             Display(_sheetBar, screen == Screen.Rated && _rated.State.Stage == RatedStage.Playing);
             if (screen == Screen.Home)
-            {
                 _homeRating.Show(status);
-                _homeRated.text = PuzzleWaiting ? "Keep going" : "Play a puzzle";
-            }
             else if (screen == Screen.Puzzles)
                 ShowPuzzles();
             else if (screen == Screen.Daily)

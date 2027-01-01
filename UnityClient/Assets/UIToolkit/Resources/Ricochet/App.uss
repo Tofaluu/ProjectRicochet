@@ -161,9 +161,14 @@
    Toybox night: cream ink lines weighted by importance (bold on the main buttons, softer on cards, faint on the rest); the
    buttons' black press-down shadow is drawn by AppUI (Palette.PressShadow). */
 .app.palette--toynight .card, .app.palette--toynight .popover, .app.palette--toynight .sheet-head { border-width: 2px; border-color: var(--card-border); }
-.app.palette--toynight .card--daily { border-color: var(--daily-border); }
+/* An outline means it can be pressed: other cards are plain (the clear border keeps their size). */
+.app.palette--toynight .card { border-color: rgba(0, 0, 0, 0); }
+.app.palette--toynight .card--press { border-color: var(--card-border); }
+.app.palette--toynight .card--press.card--daily { border-color: var(--daily-border); }
 .app.palette--toynight .btn { border-width: 2px; border-color: rgba(236, 222, 193, 0.45); }
 .app.palette--toynight .btn--primary, .app.palette--toynight .btn--daily { border-width: 3px; border-color: var(--ink); }
+.app.palette--night .card--press { border-width: 2px; border-color: var(--line); }
+.app.palette--night .card--press.card--daily { border-width: 3px; border-color: var(--daily-border); }
 .app.palette--table .card { border-width: 1px; border-color: var(--card-border); }
 .app.palette--toybox .card, .app.palette--toybox .popover, .app.palette--toybox .sheet-head { border-width: 3px; border-color: var(--card-border); }
 .app.palette--table .card--daily, .app.palette--toybox .card--daily { border-color: var(--daily-border); }
@@ -306,7 +311,7 @@
 /* ---- Text ---- */
 .h1 { font-size: 34px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); white-space: normal; }
 .h2 { font-size: 22px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); white-space: normal; }
-.h3 { font-size: 13px; color: var(--muted); letter-spacing: 1px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.h3 { font-size: 15px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .body { font-size: 16px; white-space: normal; color: var(--body); }
 .muted { color: var(--muted); white-space: normal; }
 .small { font-size: 14px; }
@@ -323,7 +328,7 @@
 /* ---- Home v2 (2026-12-17): the daily card leads; friends and practice step back ---- */
 .home-daily { padding: 20px 22px 22px; border-width: 3px; border-radius: 22px; }
 .home-daily-top { flex-direction: row; justify-content: space-between; align-items: center; }
-.home-daily-kicker { font-size: 12px; letter-spacing: 1px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.home-daily-kicker { font-size: 15px; color: var(--daily-text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .home-daily-corner { font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); transition-property: opacity; transition-duration: 0.25s; }
 /* Fades in when the server's numbers arrive. */
 .home-daily-corner.is-empty { opacity: 0; }
@@ -337,19 +342,18 @@
 /* The week: one column per day, Monday first (the puzzles get longer to Sunday). Bars are sized in code. */
 .home-week { flex-direction: row; justify-content: space-between; align-items: flex-end; height: 128px; margin-top: 16px; }
 .home-day { width: 38px; align-items: center; justify-content: flex-end; }
-.home-bar { width: 38px; border-radius: 6px; border-width: 2px; transform-origin: bottom; transition-property: scale, height, background-color, border-color; transition-duration: 0.36s, 0.3s, 0.3s, 0.3s; transition-timing-function: ease-out-back, ease-out, ease-out, ease-out; }
-.home-bar--perfect { background-color: #2f9455; border-color: var(--ink); }
-.home-bar--solved { background-color: #e6a92a; border-color: var(--ink); }
-.home-bar--missed { background-color: rgba(236, 222, 193, 0.1); border-color: rgba(236, 222, 193, 0.3); }
-.home-bar--today { background-color: rgba(255, 194, 51, 0.16); border-color: var(--daily); border-width: 3px; }
-.home-bar--today-solved { background-color: #e6a92a; border-color: var(--daily-text); border-width: 3px; }
-.home-bar--today-perfect { background-color: #2f9455; border-color: var(--daily-text); border-width: 3px; }
-.home-bar--future { background-color: rgba(236, 222, 193, 0.05); border-color: rgba(236, 222, 193, 0.22); }
-.home-bar--none { background-color: rgba(0, 0, 0, 0); border-color: rgba(236, 222, 193, 0.1); }
+.home-bar { width: 38px; border-radius: 6px; transform-origin: bottom; transition-property: scale, height, background-color; transition-duration: 0.36s, 0.3s, 0.3s; transition-timing-function: ease-out-back, ease-out, ease-out; }
+.home-bar--perfect, .home-bar--today-perfect { background-color: #2f9455; }
+.home-bar--solved, .home-bar--today-solved { background-color: #e6a92a; }
+.home-bar--missed { background-color: rgba(236, 222, 193, 0.26); }
+/* Full gold would read as solved. */
+.home-bar--today { background-color: #96752a; }
+.home-bar--future { background-color: rgba(236, 222, 193, 0.12); }
+.home-bar--none { background-color: rgba(236, 222, 193, 0.06); }
 /* The light palettes: ink instead of cream, which vanished on their cards. */
-.app.palette--table .home-bar--missed, .app.palette--toybox .home-bar--missed { background-color: rgba(43, 33, 23, 0.1); border-color: rgba(43, 33, 23, 0.35); }
-.app.palette--table .home-bar--future, .app.palette--toybox .home-bar--future { background-color: rgba(43, 33, 23, 0.05); border-color: rgba(43, 33, 23, 0.25); }
-.app.palette--table .home-bar--none, .app.palette--toybox .home-bar--none { border-color: rgba(43, 33, 23, 0.15); }
+.app.palette--table .home-bar--missed, .app.palette--toybox .home-bar--missed { background-color: rgba(43, 33, 23, 0.3); }
+.app.palette--table .home-bar--future, .app.palette--toybox .home-bar--future { background-color: rgba(43, 33, 23, 0.14); }
+.app.palette--table .home-bar--none, .app.palette--toybox .home-bar--none { background-color: rgba(43, 33, 23, 0.07); }
 .home-day-letter { margin-top: 6px; font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .home-day-letter.is-today { color: var(--daily-text); }
 /* Before the bars rise (Home opening): flat, then each grows in turn (delays set in code). */
@@ -387,22 +391,29 @@
 .home-crew-pawn.is-first { margin-left: 0; }
 .home-link .home-link-title { margin: 0; padding: 0; }
 .home-link-title { font-size: 17px; color: var(--text); white-space: nowrap; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-/* The mini daily: one row, all of it a button. */
+/* Home's cards are buttons, all of each. */
+.card--press { transition-property: background-color; transition-duration: 0.12s; }
+.card--press:hover { background-color: var(--panel-2); }
+.card--press.card--daily:hover { background-color: #3b2e1b; }
+.app.palette--table .card--press.card--daily:hover, .app.palette--toybox .card--press.card--daily:hover { background-color: var(--daily-soft); }
+.card--press:active { translate: 0 2px; }
+.card-go { width: 18px; height: 18px; flex-shrink: 0; margin-left: 14px; color: var(--muted); }
+.card--press:hover .card-go { color: var(--text); }
+/* The mini daily: one row. */
 .home-mini { flex-direction: row; align-items: center; padding: 11px 20px 11px 12px; }
-.home-mini:hover { background-color: var(--panel-2); }
 .home-mini-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 12px 0 14px; }
 .home-mini-title { font-size: 20px; margin: 0; padding: 0; color: var(--text); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .home-mini-sub { font-size: 14px; margin: 0; padding: 0; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 .home-mini.is-perfect .home-mini-sub { color: var(--good); }
 .home-mini-streak { flex-direction: row; align-items: center; }
 .home-mini-streak .home-daily-streak { font-size: 17px; }
-.app .btn.home-mini-play { height: 46px; min-width: 132px; margin: 0; flex-shrink: 0; }
 .mini-next-in { -unity-text-align: middle-center; }
 .home-daily-foot { flex-direction: row; justify-content: center; align-items: center; margin-top: 12px; }
 .home-daily-freeze { font-size: 14px; margin-left: 7px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-Bold.ttf"); }
 
 /* ---- Rating: the tile, the number, how far to the next rank ---- */
-.home-rating { padding: 18px 20px; }
+.home-rating { flex-direction: row; align-items: center; padding: 18px 20px; }
+#home-rating-slot { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .rating-row { flex-direction: row; align-items: center; }
 .rating-text { flex-grow: 1; flex-shrink: 1; margin-left: 12px; }
 .rating-top { flex-direction: row; align-items: center; }
@@ -425,7 +436,6 @@
 .rank-replay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(20, 13, 8, 0.82); display: none; }
 .rank-replay.is-open { display: flex; }
 .rank-moment-name, .rank-moment-line { margin: 0; padding: 0; white-space: nowrap; -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
-.app .btn.rating-play { margin-top: 14px; }
 .daily-rating { border-top-width: 1px; border-color: var(--line); padding-top: 14px; margin-bottom: 16px; }
 .app .btn.daily-one-more { flex-grow: 1.4; flex-basis: 0; padding: 0 8px; }
 .app .btn.daily-share { flex-grow: 1; flex-basis: 0; margin-left: 10px; padding: 0 8px; }
@@ -501,7 +511,7 @@
 .app .rated-wide { align-self: stretch; }
 
 /* ---- The streak freeze and the reminder ---- */
-.home-bar--frozen { background-color: #24405f; border-color: #9cc7f5; }
+.home-bar--frozen { background-color: #5b8fc4; }
 .saved-days { flex-direction: row; justify-content: space-between; }
 .saved-day { align-items: center; }
 .saved-day Label { margin-top: 5px; font-size: 13px; color: var(--muted); -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
@@ -679,9 +689,6 @@
 .app.app--short .home-daily-done .btn { height: 44px; }
 .app--short .home-daily-foot { margin-top: 5px; }
 .app--short .home-rating { padding: 12px 20px; }
-.app--short .home-rating { flex-direction: row; align-items: center; }
-.app--short #home-rating-slot { flex-grow: 1; flex-shrink: 1; min-width: 0; }
-.app.app--short .home-rating .btn.rating-play { margin: 0 0 0 16px; height: 46px; min-width: 132px; flex-shrink: 0; }
 .app--short .home-rating .rating-line { width: 104px; }
 .app--short.app--medium .home-rating .rating-side { display: none; }
 .app.app--short .home-link { height: 50px; }
@@ -763,7 +770,7 @@
 .app.app--compact .home-link { margin-right: 10px; padding: 0 12px; height: 58px; }
 .app.app--compact .home-link--last { margin-right: 0; }
 .app.app--compact .home-mini { padding: 10px 14px 10px 10px; }
-.app.app--compact .btn.home-mini-play { min-width: 88px; }
+.app--compact .home-rating .rating-side { display: none; }
 .app--compact .card { padding: 16px; border-radius: 16px; margin-bottom: 12px; }
 .app--compact .popover { left: 12px; right: 12px; top: 60px; bottom: auto; width: auto; }
 
@@ -825,7 +832,7 @@
     -unity-text-align: middle-center; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .app .cal-cell:hover { border-color: var(--line); }
 .app .strip-day { height: 52px; flex-direction: column; justify-content: center; align-items: center; }
-.strip-dow { font-size: 10px; letter-spacing: 1px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
+.strip-dow { font-size: 12px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 .strip-num { font-size: 16px; -unity-font: url("/Assets/Fonts/Nunito-ExtraBold.ttf"); }
 /* Like Wordle: green = exactly right (perfect), yellow = close (solved, not the shortest). */
 .app .cal-cell--solved { background-color: var(--daily); color: var(--on-daily); }

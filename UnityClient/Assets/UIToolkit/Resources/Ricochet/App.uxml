@@ -91,9 +91,9 @@
 
                 <ui:VisualElement name="screen-home" class="screen">
                     <!-- Home v2 (2026-12-17): today's daily leads - its number, the week as bars, how others did. -->
-                    <ui:VisualElement name="home-daily" class="card card--daily home-daily">
+                    <ui:VisualElement name="home-daily" class="card card--daily card--press home-daily">
                         <ui:VisualElement class="home-daily-top">
-                            <ui:Label name="home-daily-kicker" text="DAILY" class="home-daily-kicker" />
+                            <ui:Label name="home-daily-kicker" text="Daily" class="home-daily-kicker" />
                             <ui:Label name="home-daily-corner" text="" class="home-daily-corner" />
                         </ui:VisualElement>
                         <ui:VisualElement class="home-daily-mid">
@@ -125,7 +125,7 @@
                         <ui:VisualElement name="home-saved-days" class="saved-days" />
                     </ui:VisualElement>
 
-                    <ui:VisualElement name="home-mini" class="card home-mini">
+                    <ui:VisualElement name="home-mini" class="card card--press home-mini">
                         <ui:VisualElement class="home-mini-text" picking-mode="Ignore">
                             <ui:Label name="home-mini-title" text="Mini daily" class="home-mini-title" picking-mode="Ignore" />
                             <ui:Label name="home-mini-sub" text="" class="home-mini-sub" picking-mode="Ignore" />
@@ -133,12 +133,12 @@
                         <ui:VisualElement class="home-mini-streak" picking-mode="Ignore">
                             <ui:Label name="home-mini-streak" text="" class="home-daily-streak" picking-mode="Ignore" />
                         </ui:VisualElement>
-                        <ui:Button name="home-mini-play" text="Play" class="btn home-mini-play" />
+                        <ui:VisualElement name="home-mini-go" class="card-go" picking-mode="Ignore" />
                     </ui:VisualElement>
 
-                    <ui:VisualElement class="card home-rating">
+                    <ui:VisualElement name="home-rated" class="card card--press home-rating">
                         <ui:VisualElement name="home-rating-slot" />
-                        <ui:Button name="home-rated" text="Play a puzzle" class="btn rating-play" />
+                        <ui:VisualElement name="home-rated-go" class="card-go" picking-mode="Ignore" />
                     </ui:VisualElement>
 
                     <ui:VisualElement class="home-links">
@@ -157,14 +157,14 @@
                 <ui:VisualElement name="screen-practice" class="screen">
                     <ui:Label text="Practice" class="h1 gap-s" />
                     <ui:VisualElement class="card">
-                        <ui:Label text="BOARDS" class="h3 gap-s" />
+                        <ui:Label text="Boards" class="h3 gap-s" />
                         <ui:VisualElement name="practice-board-row" class="setting-row" />
                         <ui:VisualElement name="practice-puzzle-row" class="setting-row gap-s" />
                         <ui:VisualElement name="practice-stepper-slot" />
                     </ui:VisualElement>
                     <ui:VisualElement class="card card--last">
                         <ui:VisualElement class="row row--spread howto-head">
-                            <ui:Label text="HOW TO PLAY" class="h3" />
+                            <ui:Label text="How to play" class="h3" />
                             <ui:Button name="practice-tutorial" text="Try the tutorial" class="btn btn--small" />
                         </ui:VisualElement>
                         <ui:Label text="Robots stop at walls and other robots. Get the marked robot to its target in the fewest moves." class="body howto-text" />
@@ -209,7 +209,7 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-daily" class="screen">
-                    <ui:Label name="daily-header" text="DAILY PUZZLE" class="h3 gap-s" />
+                    <ui:Label name="daily-header" text="Daily puzzle" class="h3 gap-s" />
                     <ui:VisualElement class="card card--daily">
                         <ui:Label name="daily-headline" text="" class="h2 gap-m" />
                         <ui:VisualElement name="daily-stats" class="row gap-m">
@@ -252,7 +252,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="daily-past" class="card">
                         <ui:VisualElement class="row row--spread gap-m">
-                            <ui:Label text="PAST PUZZLES" class="h3" />
+                            <ui:Label text="Past puzzles" class="h2" />
                             <ui:Button name="daily-see-all" text="See all" class="btn btn--small btn--ghost" />
                         </ui:VisualElement>
                         <ui:VisualElement name="daily-strip" class="strip gap-m" />
@@ -261,7 +261,7 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement name="screen-mini" class="screen">
-                    <ui:Label name="mini-header" text="MINI DAILY" class="h3 gap-s" />
+                    <ui:Label name="mini-header" text="Mini daily" class="h3 gap-s" />
                     <ui:VisualElement class="card card--daily">
                         <ui:Label name="mini-headline" text="" class="h2 gap-m" />
                         <ui:VisualElement name="mini-stats" class="row gap-m">
@@ -286,7 +286,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="mini-past" class="card">
                         <ui:VisualElement class="row row--spread gap-m">
-                            <ui:Label text="PAST MINIS" class="h3" />
+                            <ui:Label text="Past minis" class="h2" />
                             <ui:Button name="mini-see-all" text="See all" class="btn btn--small btn--ghost" />
                         </ui:VisualElement>
                         <ui:VisualElement name="mini-strip" class="strip gap-m" />
@@ -309,7 +309,7 @@
                             </ui:VisualElement>
                             <ui:VisualElement name="puzzles-ranks-card" class="card card--last">
                                 <ui:VisualElement class="row row--spread gap-s">
-                                    <ui:Label text="RANKS" class="h3" />
+                                    <ui:Label text="Ranks" class="h3" />
                                     <ui:Label name="puzzles-ranks-hint" text="" class="muted small" />
                                 </ui:VisualElement>
                                 <ui:VisualElement name="puzzles-ranks" />
@@ -317,7 +317,7 @@
                         </ui:VisualElement>
                         <ui:VisualElement name="puzzles-right" class="puzzle-column puzzle-column--last">
                             <ui:VisualElement class="card card--last puzzles-board">
-                                <ui:Label text="LEADERBOARD" class="h3 gap-s" />
+                                <ui:Label text="Leaderboard" class="h3 gap-s" />
                                 <ui:VisualElement name="puzzles-rows" />
                                 <ui:Label name="puzzles-board-note" text="" class="muted small puzzles-note" />
                             </ui:VisualElement>
@@ -511,7 +511,7 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="settings" class="popover">
-            <ui:Label text="SETTINGS" class="h3 gap-s" />
+            <ui:Label text="Settings" class="h3 gap-s" />
             <ui:VisualElement name="settings-list" />
             <ui:VisualElement name="settings-reminder" />
             <ui:Label name="palette-label" class="setting-label palette-label" />
@@ -520,7 +520,7 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="feedback-popover" class="popover">
-            <ui:Label text="FEEDBACK" class="h3 gap-s" />
+            <ui:Label text="Feedback" class="h3 gap-s" />
             <ui:Label text="What should we fix or add?" class="field-label" />
             <ui:TextField name="feedback-text" multiline="true" max-length="1000" class="field feedback-text" />
             <ui:Label text="Email, if you'd like a reply" class="field-label feedback-email-label" />
@@ -534,7 +534,7 @@
 
         <ui:VisualElement name="profile-popover" class="popover">
             <ui:VisualElement name="profile-details">
-                <ui:Label text="PROFILE" class="h3 gap-s" />
+                <ui:Label text="Profile" class="h3 gap-s" />
                 <ui:Label text="Your name" class="field-label" />
                 <ui:TextField name="profile-name-field" max-length="20" class="field" />
                 <ui:Label name="account-title" text="Playing as a guest" class="setting-label" style="margin-top: 16px;" />
